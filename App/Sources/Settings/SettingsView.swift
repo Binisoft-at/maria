@@ -1,0 +1,359 @@
+import SwiftUI
+import SwiftData
+import AVFoundation
+import MariaCore
+
+struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+    var embedded = false
+
+    var body: some View {
+        NavigationStack {
+            SettingsForm()
+                .navigationTitle("Settings")
+                .inlineNavigationTitle()
+                .toolbar {
+                    if !embedded {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                    }
+                }
+        }
+    }
+}
+
+struct SettingsForm: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(sort: \Reminder.hour) private var reminders: [Reminder]
+    @Query(filter: #Predicate<Practice> { !$0.isArchived }, sort: \Practice.title) private var practices: [Practice]
+
+    @AppStorage(Prefs.voiceProvider) private var provider = "elevenlabs"
+    @AppStorage(Prefs.defaultVoiceChoice) private var defaultChoice = "primary"
+    @AppStorage(Prefs.breathVoiceCycles) private var breathCycles = 3
+    @AppStorage(Prefs.ambientVolume) private var ambientVolume = 0.45
+    @AppStorage(Prefs.voiceVolume) private var voiceVolume = 1.0
+    @AppStorage(Prefs.bellVolume) private var bellVolume = 0.7
+    @AppStorage(Prefs.mixWithOthers) private var mixWithOthers = false
+    @AppStorage(Prefs.breathChimes) private var breathChimes = true
+    @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
+    @AppStorage(Prefs.haptics) private var haptics = true
+    @AppStorage(Prefs.countdown) private var countdown = 3
+    @AppStorage(Prefs.autoDim) private var autoDim = true
+    @AppStorage(Prefs.captions) private var captions = true
+    @AppStorage(Prefs.healthEnabled) private var healthEnabled = false
+    @AppStorage(Prefs.dailyGoalMinutes) private var dailyGoal = 15
+    @AppStorage(Prefs.appearance) private var appearance = "system"
+    @AppStorage(Prefs.focusWorkMinutes) private var workMinutes = 50
+    @AppStorage(Prefs.focusBlocks) private var focusBlocks = 2
+    @AppStorage(Prefs.focusShortID) private var shortID = "ultra-rest-short"
+    @AppStorage(Prefs.focusLongID) private var longID = "ultra-rest-long"
+    @AppStorage(Prefs.onboardingDone) private var onboardingDone = true
+
+    @State private var keyDraft = ""
+    @State private var manualVoiceID = ""
+    @State private var testing = false
+    @State private var cacheText = ""
+    @State private var showRestoreConfirm = false
+
+    var body: some View {
+        Form {
+            voiceSection
+            soundSection
+            sessionSection
+            focusSection
+            remindersSection
+            #if os(iOS)
+            Section {
+                Toggle("Save sessions as mindful minutes", isOn: $healthEnabled)
+                    .onChange(of: healthEnabled) { _, on in
+                        if on { Task { _ = await HealthService.shared.requestAuthorization() } }
+                    }
+            } header: { Text("Apple Health") } footer: {
+                Text("Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria.")
+            }
+            #endif
+            Section("Goal & look") {
+                Stepper(value: $dailyGoal, in: 1...180) { Text("Daily goal: \(dailyGoal) min") }
+                Picker("Appearance", selection: $appearance) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
+            }
+            dataSection
+            Section("About") {
+                Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .guide } } label: {
+                    Label("Guide & tutorial", systemImage: "book")
+                }
+                Button { onboardingDone = false } label: { Label("Show welcome again", systemImage: "sparkles") }
+                LabeledContent("Version", value: AppConfig.version)
+                LabeledContent("Sync", value: MariaStore.isSyncing ? "iCloud" : "This device")
+                Text(MariaStore.syncDescription).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { cacheText = app.voice.cacheSizeText }
+        .task { if app.voice.hasAPIKey && app.voice.voices.isEmpty { await app.voice.refreshAccount() } }
+        .confirmationDialog("Restore all built-in practices?", isPresented: $showRestoreConfirm) {
+            Button("Restore") { restoreBuiltIns() }
+        } message: {
+            Text("Hidden built-ins come back. Practices you edited stay as they are.")
+        }
+    }
+
+    // MARK: Voice
+
+    private var voiceSection: some View {
+        Section {
+            Picker("Voice engine", selection: $provider) {
+                Text("ElevenLabs").tag("elevenlabs")
+                Text("Apple (offline, free)").tag("apple")
+            }
+            .pickerStyle(.segmented)
+            if provider == "elevenlabs" {
+                if app.voice.hasAPIKey {
+                    LabeledContent("API key", value: app.voice.maskedKey)
+                    if let sub = app.voice.subscription {
+                        LabeledContent("Credits left", value: "\(sub.remaining.formatted()) of \(sub.limit.formatted()) characters")
+                    }
+                    if app.voice.isLoadingVoices { ProgressView() }
+                    voicePicker(title: "Main voice", id: app.voice.primaryVoiceID) { v in
+                        app.voice.primaryVoiceID = v.id
+                        app.voice.primaryVoiceName = v.name
+                    }
+                    voicePicker(title: "Second voice", id: app.voice.alternateVoiceID) { v in
+                        app.voice.alternateVoiceID = v.id
+                        app.voice.alternateVoiceName = v.name
+                    }
+                    HStack {
+                        TextField("Or paste a voice ID", text: $manualVoiceID)
+                            .autocorrectionDisabled()
+                        Button("Use as main") {
+                            app.voice.primaryVoiceID = manualVoiceID.trimmingCharacters(in: .whitespaces)
+                            app.voice.primaryVoiceName = "Custom voice"
+                            manualVoiceID = ""
+                        }
+                        .disabled(manualVoiceID.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    Picker("Model", selection: Binding(get: { app.voice.modelID }, set: { app.voice.modelID = $0 })) {
+                        ForEach(ElevenLabsModel.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    Picker("Default voice", selection: $defaultChoice) {
+                        Text(app.voice.displayName(for: .primary)).tag("primary")
+                        Text(app.voice.displayName(for: .alternate)).tag("alternate")
+                        Text("Apple").tag("apple")
+                    }
+                    Button {
+                        Task { await testVoice() }
+                    } label: {
+                        Label(testing ? "Generating…" : "Test the voice", systemImage: "play.circle")
+                    }
+                    .disabled(testing)
+                    Button("Remove API key", role: .destructive) { app.voice.saveAPIKey("") }
+                } else {
+                    SecureField("ElevenLabs API key", text: $keyDraft)
+                        .autocorrectionDisabled()
+                    Button("Save key") {
+                        app.voice.saveAPIKey(keyDraft)
+                        keyDraft = ""
+                        Task { await app.voice.refreshAccount() }
+                    }
+                    .disabled(keyDraft.trimmingCharacters(in: .whitespaces).count < 10)
+                    Link(destination: URL(string: "https://elevenlabs.io/app/settings/api-keys")!) {
+                        Label("Get a key at elevenlabs.io", systemImage: "arrow.up.right.square")
+                    }
+                }
+                if let error = app.voice.lastError {
+                    Text(error).font(.caption).foregroundStyle(.orange)
+                }
+            } else {
+                Picker("Apple voice", selection: Binding(get: { app.voice.appleVoiceID }, set: { app.voice.appleVoiceID = $0 })) {
+                    Text("Best available").tag("")
+                    ForEach(VoiceService.bestAppleVoices.prefix(30), id: \.identifier) { v in
+                        Text("\(v.name) (\(v.language))").tag(v.identifier)
+                    }
+                }
+                Button { Task { await testVoice() } } label: { Label("Test the voice", systemImage: "play.circle") }
+            }
+            Stepper(value: $breathCycles, in: 0...20) {
+                Text(breathCycles == 0 ? "No spoken breath cues" : "Speak breath cues for \(breathCycles) breaths")
+            }
+            LabeledContent("Voice cache", value: cacheText)
+            Button("Clear voice cache", role: .destructive) {
+                app.voice.clearCache()
+                cacheText = app.voice.cacheSizeText
+            }
+        } header: {
+            Text("Voice")
+        } footer: {
+            Text("Your key is stored in the iCloud Keychain – never in the app’s data or on GitHub. Generated audio is cached on each device so every line costs credits only once per device.")
+        }
+    }
+
+    @ViewBuilder
+    private func voicePicker(title: String, id: String, onPick: @escaping (ElevenLabsVoice) -> Void) -> some View {
+        Menu {
+            ForEach(app.voice.voices) { v in
+                Button {
+                    onPick(v)
+                } label: {
+                    if v.id == id { Label("\(v.name) · \(v.gender) \(v.accent)", systemImage: "checkmark") }
+                    else { Text("\(v.name) · \(v.gender) \(v.accent)") }
+                }
+            }
+        } label: {
+            LabeledContent(title, value: app.voice.voices.first { $0.id == id }?.name ?? (id.isEmpty ? "Choose…" : "Custom"))
+        }
+    }
+
+    private func testVoice() async {
+        testing = true
+        defer { testing = false }
+        let item = SpeechItem(id: "test", text: "Hi, I'm your Maria voice. [pause 1s] Let the shoulders drop… and breathe out slowly.", style: .calm)
+        let voiceID = app.voice.voiceID(for: VoiceChoice(rawValue: defaultChoice) ?? .primary)
+        _ = await app.voice.prepare([item], voiceID: voiceID) { _ in }
+        app.voice.speak(item, voiceID: voiceID, volume: Float(voiceVolume)) {}
+        cacheText = app.voice.cacheSizeText
+    }
+
+    // MARK: Sound & session
+
+    private var soundSection: some View {
+        Section("Sound") {
+            slider("Background", value: $ambientVolume, symbol: "cloud.rain")
+            slider("Voice", value: $voiceVolume, symbol: "waveform")
+            slider("Bells", value: $bellVolume, symbol: "bell")
+            Toggle("Soft chimes on each breath phase", isOn: $breathChimes)
+            #if os(iOS)
+            Toggle("Mix with music from other apps", isOn: $mixWithOthers)
+            #endif
+        }
+    }
+
+    private func slider(_ title: String, value: Binding<Double>, symbol: String) -> some View {
+        HStack {
+            Label(title, systemImage: symbol).frame(width: 130, alignment: .leading)
+            Slider(value: value, in: 0...1)
+        }
+    }
+
+    private var sessionSection: some View {
+        Section("Sessions") {
+            Toggle("Mood check-in before & after", isOn: $moodCheckIn)
+            Toggle("Captions of what is spoken", isOn: $captions)
+            Toggle("Dim the screen after 25 s (eyes-closed mode)", isOn: $autoDim)
+            Toggle("Haptics", isOn: $haptics)
+            Picker("Countdown before start", selection: $countdown) {
+                Text("None").tag(0)
+                Text("3 s").tag(3)
+                Text("5 s").tag(5)
+                Text("10 s").tag(10)
+            }
+        }
+    }
+
+    private var focusSection: some View {
+        Section {
+            Stepper(value: $workMinutes, in: 10...120, step: 5) { Text("Work block: \(workMinutes) min") }
+            Stepper(value: $focusBlocks, in: 1...6) { Text("Long break every \(focusBlocks). block") }
+            Picker("Short break", selection: $shortID) {
+                ForEach(practices.filter { $0.kind == .breakProtocol || $0.kind == .movement || $0.kind == .anchor || $0.kind == .breathing }) { Text($0.title).tag($0.externalID) }
+            }
+            Picker("Long break", selection: $longID) {
+                ForEach(practices.filter { $0.kind == .breakProtocol || $0.kind == .movement || $0.kind == .anchor || $0.kind == .breathing }) { Text($0.title).tag($0.externalID) }
+            }
+        } header: {
+            Text("Focus cycle")
+        } footer: {
+            Text("From the Ultra-Rest protocol: short break after 50 min of work, long break after 100 min.")
+        }
+    }
+
+    private var remindersSection: some View {
+        Section {
+            ForEach(reminders) { reminder in
+                ReminderRow(reminder: reminder, practices: practices)
+            }
+            .onDelete { offsets in
+                for i in offsets { context.delete(reminders[i]) }
+                try? context.save()
+            }
+            Button {
+                let r = Reminder(spec: ReminderSpec(practiceID: "morning-arrival", title: "", weekdays: [], hour: 7, minute: 30))
+                context.insert(r)
+                try? context.save()
+            } label: { Label("Add reminder", systemImage: "plus") }
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text("Reminders sync to all your devices; each device schedules its own notifications.")
+        }
+    }
+
+    // MARK: Data
+
+    private var dataSection: some View {
+        Section {
+            Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .aiPrompt(nil) } } label: {
+                Label("Import from AI / CSV", systemImage: "square.and.arrow.down")
+            }
+            ShareLink(item: CSVExport.fileURL(csv: LibraryService.exportAll(in: context, includeJournal: false), name: "maria-library")) {
+                Label("Export library as CSV", systemImage: "square.and.arrow.up")
+            }
+            ShareLink(item: CSVExport.fileURL(csv: LibraryService.exportAll(in: context, includeJournal: true), name: "maria-everything")) {
+                Label("Export everything (incl. journal)", systemImage: "archivebox")
+            }
+            Button { showRestoreConfirm = true } label: { Label("Restore built-in practices", systemImage: "arrow.counterclockwise") }
+        } header: {
+            Text("Data")
+        } footer: {
+            Text("Everything syncs privately through your iCloud. Exports use the same CSV format the AI writes.")
+        }
+    }
+
+    private func restoreBuiltIns() {
+        for p in LibraryService.allPractices(in: context) where p.source == .builtIn {
+            p.isArchived = false
+        }
+        LibraryService.seedIfNeeded(context, force: true)
+        app.show("Built-ins restored")
+    }
+}
+
+private struct ReminderRow: View {
+    @Bindable var reminder: Reminder
+    let practices: [Practice]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Toggle(isOn: $reminder.isEnabled) {
+                    Text(practices.first { $0.externalID == reminder.practiceExternalID }?.title ?? "Any practice")
+                        .font(.body.weight(.medium))
+                }
+            }
+            HStack {
+                DatePicker("Time", selection: Binding(
+                    get: { Calendar.current.date(bySettingHour: reminder.hour, minute: reminder.minute, second: 0, of: Date()) ?? Date() },
+                    set: {
+                        let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                        reminder.hour = c.hour ?? 8
+                        reminder.minute = c.minute ?? 0
+                    }
+                ), displayedComponents: .hourAndMinute)
+                .labelsHidden()
+                Picker("Days", selection: Binding(get: { reminder.weekdaysRaw }, set: { reminder.weekdaysRaw = $0 })) {
+                    Text("Every day").tag("")
+                    Text("Weekdays").tag("2,3,4,5,6")
+                    Text("Weekends").tag("1,7")
+                }
+                .labelsHidden()
+                Picker("Practice", selection: $reminder.practiceExternalID) {
+                    ForEach(practices) { Text($0.title).tag($0.externalID) }
+                }
+                .labelsHidden()
+            }
+        }
+    }
+}

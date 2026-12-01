@@ -1,5 +1,7 @@
 name: CI
 
+# One macOS job builds iOS (+ embedded watch app) and macOS unsigned.
+# macOS minutes count 10x on private repos – only main pushes and PRs, superseded runs are cancelled.
 on:
   push:
     branches: [main]
@@ -12,13 +14,9 @@ concurrency:
 
 jobs:
   apple:
-    name: Build (${{ matrix.platform }})
+    name: Build iOS + watchOS + macOS
     runs-on: macos-26
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [ios, macos]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -27,12 +25,12 @@ jobs:
         run: brew install xcodegen
       - name: Generate project
         run: xcodegen generate
-      - name: Build
-        run: scripts/ci/build.sh ${{ matrix.platform }}
-      - name: Upload log
+      - name: Build all platforms
+        run: scripts/ci/build-all.sh
+      - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-${{ matrix.platform }}
+          name: build-logs
           path: build/logs/
           retention-days: 5

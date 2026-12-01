@@ -1,0 +1,65 @@
+import Foundation
+import SwiftData
+import MariaCore
+
+/// Builds the SwiftData container. Private CloudKit database in Maria's OWN container,
+/// named explicitly because `.automatic` would pick the first container in the entitlements.
+enum MariaStore {
+    static let schema = Schema([
+        Practice.self,
+        PracticeCollection.self,
+        Situation.self,
+        SessionLog.self,
+        Reminder.self,
+    ])
+
+    enum SyncState: Equatable {
+        case iCloud(String)
+        case localOnly(String)
+    }
+
+    private(set) static var syncState: SyncState = .localOnly("Not started")
+
+    @MainActor
+    static let shared: ModelContainer = makeContainer()
+
+    static func makeContainer(inMemory: Bool = false) -> ModelContainer {
+        if inMemory {
+            let config = ModelConfiguration("Maria-Preview", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            // swiftlint:disable:next force_try
+            return try! ModelContainer(for: schema, configurations: [config])
+        }
+        let containerID = AppConfig.appCloudKitContainer
+        do {
+            let config = ModelConfiguration("Maria", schema: schema, cloudKitDatabase: .private(containerID))
+            let container = try ModelContainer(for: schema, configurations: [config])
+            syncState = .iCloud(containerID)
+            return container
+        } catch {
+            print("[Maria] CloudKit store unavailable: \(error). Falling back to a local store.")
+            syncState = .localOnly(error.localizedDescription)
+        }
+        do {
+            let local = ModelConfiguration("Maria-Local", schema: schema, cloudKitDatabase: .none)
+            return try ModelContainer(for: schema, configurations: [local])
+        } catch {
+            print("[Maria] Local store failed: \(error). Using memory only.")
+            syncState = .localOnly("Memory only: \(error.localizedDescription)")
+            let memory = ModelConfiguration("Maria-Memory", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+            // swiftlint:disable:next force_try
+            return try! ModelContainer(for: schema, configurations: [memory])
+        }
+    }
+
+    static var syncDescription: String {
+        switch syncState {
+        case .iCloud(let id): return "Syncing with iCloud (\(id))"
+        case .localOnly(let reason): return "On this device only – \(reason)"
+        }
+    }
+
+    static var isSyncing: Bool {
+        if case .iCloud = syncState { return true }
+        return false
+    }
+}

@@ -1,0 +1,120 @@
+import Foundation
+
+struct GuideArticle: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let symbol: String
+    let body: String
+    var isExtra = false
+}
+
+/// The in-app tutorial. "Extras" explain features that were added on top of the brief – and why.
+enum GuideContent {
+    static let basics: [GuideArticle] = [
+        GuideArticle(id: "start", title: "Getting started", symbol: "sparkles", body: """
+        **Today** suggests what fits the moment (mornings → arrival, work hours → breaks, nights → sleep) and holds your quick actions, the focus cycle and your progress.
+
+        **Library** has everything: meditations, breathwork, breaks, prayers, anchors, timers. Filter with the glass chips, sort and group with the ⧩ menu, switch between cards and a list, and select several at once to favorite, prioritise, plan or export them.
+
+        **Anchors** answer “how are you right now?”. **Journal** shows streaks, minutes, moods and everything you did – also in other apps.
+        """),
+        GuideArticle(id: "ultra-rest", title: "Ultra-Rest", symbol: "cup.and.saucer", body: """
+        Your protocol is built in twice: **Short Break** (8 min, after 50 min of work) and **Long Break** (16 min, after 100 min).
+
+        Each starts with 15 s to write the next step of your task on paper, then the phases exactly as in the PDF – release, passive awareness (or body scan, do nothing, defuse), simply rest – and the workout with a bell, halfway call and “back to work”.
+
+        Gentle reminders like “Watch the river – don’t swim in it” come in as cues. “No ‘me’”, “Label, don’t follow” and “Wander, don’t ruminate” are in the field notes on the practice page.
+
+        Phone face down: audio keeps running with the screen locked, and the screen dims itself after 25 s.
+        """),
+        GuideArticle(id: "voices", title: "Voices (ElevenLabs & Apple)", symbol: "waveform", body: """
+        1. Create an API key at elevenlabs.io → Settings → API Keys.
+        2. In Maria: Settings → Voice → paste the key.
+        3. Maria loads your voices and picks **Dallin** as main voice if he is in your library, plus a female voice as second voice. Change both any time.
+
+        Each line is generated once and cached, so the next time it’s instant and offline. Tap **Download voice for offline use** on a practice to prepare it in advance.
+
+        In the player (⚙ slider icon) you can switch voice and **style** live: meditative, calm, neutral, motivational, prayerful, sleepy. Without a key, Maria uses the best Apple voice on your device.
+
+        Write pauses into any text with **[pause 2s]**.
+        """),
+        GuideArticle(id: "ai", title: "Create anything with an AI", symbol: "wand.and.stars", body: """
+        1. Tap **Ask an AI**, choose a preset (e.g. “Turn a document into a session”) and describe what you want.
+        2. **Copy prompt** and paste it into ChatGPT, Claude or Gemini – attach your PDF or notes there.
+        3. Copy the CSV it answers with, come back and tap **Paste**.
+        4. Check the preview (errors and timing notes are shown) and **Import**. Maria builds the practices, timelines, cues, notes, anchors, reminders and journal entries – and can generate the voice right away.
+
+        Re-importing the same practice_id updates it instead of duplicating it. The format is documented in the repo under docs/CSV_FORMAT.md.
+        """),
+        GuideArticle(id: "anchors", title: "Anchors for situations", symbol: "lifepreserver", body: """
+        An anchor links a recurring situation (“Before a hard conversation”, “Anger spike”) to practices that help. Pick the tone – calm or motivational – and the same practice is spoken that way.
+
+        Let an AI write them: Anchors → **Create with AI** lists your situations and asks for a calm and a motivational version of each.
+        """),
+        GuideArticle(id: "breaks", title: "Break protocols", symbol: "timer", body: """
+        Create → **Break protocol** starts with a template (arrive · rest · move). Add segments (guided, breathe, rest, activity, prayer, silent), set each length, write what the voice says, add bells.
+
+        **Fit to X min** scales the whole protocol to a new length while keeping the proportions – a 16-min protocol becomes a 10-min one in one tap.
+        """),
+        GuideArticle(id: "gestures", title: "Gestures & shortcuts", symbol: "hand.tap", body: """
+        **Player:** tap the orb or halo to pause · swipe left/right to skip parts · swipe down to minimise · double-tap for eyes-closed mode · hold the controls to end · tap the timeline to jump.
+
+        **Library:** swipe right to favorite or pin · swipe left to play or delete · long-press for the full menu (priority, plan, collections, share as CSV).
+
+        **Mac:** space = play/pause · ←/→ = previous/next part · esc = minimise · ⌘N new · ⌘I import · ⌘1/⌘2 short/long break · ⌘B breathe. The menu bar icon runs the focus cycle while you work.
+
+        **Siri & Shortcuts:** “Start a short break in Maria”, “Breathe with Maria”, “Start a focus block in Maria”.
+        """),
+        GuideArticle(id: "watch", title: "Apple Watch", symbol: "applewatch", body: """
+        The watch app syncs through iCloud. It starts Ultra-Rest short/long, breathing patterns and silent timers with haptic guidance (works wrist-down), shows today’s minutes and streak, and logs sessions from anywhere: kind, minutes with the Digital Crown, source and mood.
+        """),
+    ]
+
+    static let extras: [GuideArticle] = [
+        GuideArticle(id: "x-focus", title: "Focus cycle", symbol: "scope", body: """
+        **What:** a 50-minute work timer that hands over to the right Ultra-Rest break – short after each block, long after every second block – with a notification when it’s time.
+
+        **Why:** your protocol is built around work blocks (“after 50 min”, “after 100 min”). Without a timer the break is the first thing that gets skipped.
+        """, isExtra: true),
+        GuideArticle(id: "x-mood", title: "Mood check-ins", symbol: "sun.max", body: """
+        **What:** one tap before and after a session (heavy → bright). The Journal shows your average “mood lift”.
+
+        **Why:** it shows which practices actually help you in which situations – useful data for choosing anchors and for asking an AI to improve them.
+        """, isExtra: true),
+        GuideArticle(id: "x-health", title: "Apple Health mindful minutes", symbol: "heart.text.square", body: """
+        **What:** finished sessions (and manual logs) are saved as mindful minutes.
+
+        **Why:** Health becomes the shared place for all your apps (Insight Timer, Calm and Maria write there), and your watch rings see it.
+        """, isExtra: true),
+        GuideArticle(id: "x-journal", title: "One journal for every app", symbol: "book.closed", body: """
+        **What:** log sessions from Insight Timer, Calm, The Breathing App or freestyle sits in seconds (also on the watch), or let an AI convert an export into log rows.
+
+        **Why:** you use several apps. Streaks and insights only mean something if everything is in one place.
+        """, isExtra: true),
+        GuideArticle(id: "x-eyes", title: "Eyes-closed mode", symbol: "moon", body: """
+        **What:** after 25 s the screen fades to black with only a tiny breathing dot; double-tap toggles it.
+
+        **Why:** Ultra-Rest says “eyes off the screen”. A bright UI during rest works against that.
+        """, isExtra: true),
+        GuideArticle(id: "x-sound", title: "Generated soundscapes & bells", symbol: "cloud.rain", body: """
+        **What:** rain, ocean, wind, summer night, warm drone, singing bowls, brown and pink noise – synthesized live on the device, plus real-sounding bowl strikes.
+
+        **Why:** endless and seamless (no loop you start to recognise), no licences, no downloads, tiny app size. Your protocol says “no music with lyrics” – these never have any.
+        """, isExtra: true),
+        GuideArticle(id: "x-breath", title: "Spoken breath cues", symbol: "wind", body: """
+        **What:** for the first breaths of a breathing segment the voice says “breathe in … hold … and out”, then lets you continue with the orb, soft chimes and haptics.
+
+        **Why:** you learn the rhythm with guidance, then the voice gets out of the way – like a good teacher.
+        """, isExtra: true),
+        GuideArticle(id: "x-plan", title: "Priority, plans & pins", symbol: "calendar.badge.plus", body: """
+        **What:** give practices a priority, plan them for a time (“tomorrow 07:00”) or pin them to Today. Overdue plans glow orange in “Up next”.
+
+        **Why:** the brief asked for task-app-level organisation – priority and deadline translate to “what matters most” and “when I want to do it”.
+        """, isExtra: true),
+        GuideArticle(id: "x-mac", title: "Mac menu bar & Now Playing", symbol: "menubar.rectangle", body: """
+        **What:** on the Mac a menu bar icon shows the work block countdown and starts breaks; on every device the lock screen, Control Center and AirPods can pause and skip.
+
+        **Why:** breaks happen at the desk – they should be one click away, not a window away.
+        """, isExtra: true),
+    ]
+}

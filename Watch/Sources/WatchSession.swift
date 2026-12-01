@@ -1,0 +1,259 @@
+import SwiftUI
+import SwiftData
+import WatchKit
+import Observation
+import MariaCore
+
+/// Haptic-guided session on the wrist. Keeps running with the wrist down via a mindfulness runtime session.
+@MainActor
+@Observable
+final class WatchSessionModel: Identifiable {
+    let id = UUID()
+    let spec: PracticeSpec
+    let timeline: Timeline
+    let practice: Practice?
+    private(set) var elapsed: TimeInterval = 0
+    private(set) var segmentIndex = 0
+    private(set) var line = ""
+    private(set) var breath: BreathState?
+    private(set) var isPaused = false
+    private(set) var isFinished = false
+    private(set) var startedAt = Date()
+
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var clockStart = Date()
+    @ObservationIgnored private var accumulated: TimeInterval = 0
+    @ObservationIgnored private var nextEvent = 0
+    @ObservationIgnored private var lastBreathKey = ""
+    @ObservationIgnored private let runtime = RuntimeSession()
+
+    init(spec: PracticeSpec, practice: Practice?, context: ModelContext) {
+        self.spec = spec
+        self.timeline = Timeline(spec: spec)
+        self.practice = practice
+        self.context = context
+    }
+
+    var remaining: TimeInterval { max(0, timeline.duration - elapsed) }
+    var segment: Segment? { spec.segments.indices.contains(segmentIndex) ? spec.segments[segmentIndex] : nil }
+    var segmentRemaining: TimeInterval { timeline.segmentRemaining(at: elapsed) }
+
+    func start() {
+        startedAt = Date()
+        clockStart = Date()
+        accumulated = 0
+        runtime.start()
+        WKInterfaceDevice.current().play(.start)
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    func togglePause() {
+        if isPaused {
+            clockStart = Date()
+            isPaused = false
+        } else {
+            accumulated += Date().timeIntervalSince(clockStart)
+            isPaused = true
+        }
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    private func tick() {
+        guard !isPaused, !isFinished else { return }
+        elapsed = min(timeline.duration, accumulated + Date().timeIntervalSince(clockStart))
+        let events = timeline.events
+        while nextEvent < events.count, events[nextEvent].time <= elapsed {
+            handle(events[nextEvent])
+            nextEvent += 1
+            if isFinished { return }
+        }
+        if let current = timeline.breath(at: elapsed) {
+            let state = current.pattern.state(at: current.elapsed)
+            breath = state
+            let key = "\(segmentIndex)-\(state.cycle)-\(state.phase.rawValue)"
+            if key != lastBreathKey {
+                lastBreathKey = key
+                switch state.phase {
+                case .inhale, .topUp: WKInterfaceDevice.current().play(.directionUp)
+                case .exhale: WKInterfaceDevice.current().play(.directionDown)
+                case .holdIn, .holdOut: WKInterfaceDevice.current().play(.click)
+                }
+            }
+        } else {
+            breath = nil
+        }
+    }
+
+    private func handle(_ event: TimelineEvent) {
+        switch event.kind {
+        case .segmentStart(let index):
+            segmentIndex = index
+            line = spec.segments[index].caption
+            if index > 0 { WKInterfaceDevice.current().play(.notification) }
+        case .speak(let item):
+            line = SpeechScript.plainText(item.text)
+        case .bell:
+            WKInterfaceDevice.current().play(.retry)
+        case .end:
+            finish(completed: true)
+        }
+    }
+
+    func finish(completed: Bool) {
+        guard !isFinished else { return }
+        isFinished = true
+        timer?.invalidate()
+        runtime.stop()
+        WKInterfaceDevice.current().play(completed ? .success : .stop)
+        if elapsed >= 30 {
+            LibraryService.logSession(spec: spec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: 0, moodAfter: 0, note: "", source: .watch, in: context)
+            let start = startedAt
+            let end = startedAt.addingTimeInterval(elapsed)
+            Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
+        }
+    }
+}
+
+final class RuntimeSession: NSObject, WKExtendedRuntimeSessionDelegate {
+    private var session: WKExtendedRuntimeSession?
+
+    func start() {
+        let s = WKExtendedRuntimeSession()
+        s.delegate = self
+        s.start()
+        session = s
+    }
+
+    func stop() {
+        session?.invalidate()
+        session = nil
+    }
+
+    func extendedRuntimeSession(_ extendedRuntimeSession: WKExtendedRuntimeSession, didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason, error: Error?) {}
+    func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
+    func extendedRuntimeSessionWillExpire(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
+}
+
+struct WatchSessionView: View {
+    @Bindable var model: WatchSessionModel
+    let onClose: () -> Void
+
+    var body: some View {
+        let palette = model.spec.palette
+        ZStack {
+            MariaBackdrop(palette: palette, animated: false)
+            if model.isFinished {
+                VStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal").font(.largeTitle)
+                    Text("Well done").font(.headline)
+                    Text(TimeCode.short(model.elapsed)).font(.caption)
+                    Button("Done", action: onClose).buttonStyle(.glassProminent)
+                }
+                .foregroundStyle(palette.ink)
+            } else {
+                VStack(spacing: 6) {
+                    if let breath = model.breath {
+                        Circle()
+                            .fill(.white.opacity(0.25))
+                            .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
+                            .frame(width: 96, height: 96)
+                            .scaleEffect(breath.orbScale)
+                            .animation(.easeInOut(duration: 0.15), value: breath.orbScale)
+                            .overlay(Text(breath.phase.title).font(.caption2.weight(.semibold)))
+                    } else {
+                        Text(model.segment?.title ?? "")
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                        Text(TimeCode.clock(model.segmentRemaining))
+                            .font(.system(size: 34, weight: .light, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    if !model.line.isEmpty {
+                        Text(model.line)
+                            .font(.caption2)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                            .opacity(0.85)
+                    }
+                    HStack {
+                        Button {
+                            model.togglePause()
+                        } label: {
+                            Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
+                        }
+                        .buttonStyle(.glass)
+                        Button {
+                            model.finish(completed: false)
+                        } label: {
+                            Image(systemName: "stop.fill")
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    Text("−" + TimeCode.clock(model.remaining)).font(.caption2.monospacedDigit()).opacity(0.7)
+                }
+                .foregroundStyle(palette.ink)
+                .padding(.horizontal, 4)
+            }
+        }
+        .onAppear { model.start() }
+    }
+}
+
+struct WatchQuickLogView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var minutes = 10.0
+    @State private var kind: PracticeKind = .meditation
+    @State private var source: LogSource = .freestyle
+    @State private var mood = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 10) {
+                Text("\(Int(minutes)) min")
+                    .font(.system(size: 36, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .focusable()
+                    .digitalCrownRotation($minutes, from: 1, through: 180, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+                Picker("Kind", selection: $kind) {
+                    ForEach([PracticeKind.meditation, .breathing, .mindfulness, .prayer, .breakProtocol, .bodyScan, .sleep, .movement], id: \.self) {
+                        Label($0.title, systemImage: $0.symbol).tag($0)
+                    }
+                }
+                .frame(height: 50)
+                Picker("Where", selection: $source) {
+                    ForEach(LogSource.allCases) { Text($0.title).tag($0) }
+                }
+                .frame(height: 50)
+                HStack(spacing: 4) {
+                    ForEach(Mood.allCases) { m in
+                        Button {
+                            mood = m.rawValue
+                        } label: {
+                            Image(systemName: m.symbol)
+                                .symbolVariant(mood == m.rawValue ? .fill : .none)
+                                .foregroundStyle(mood == m.rawValue ? m.color : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Button("Save") {
+                    let start = Date().addingTimeInterval(-minutes * 60)
+                    context.insert(SessionLog(startedAt: start, durationSeconds: minutes * 60, title: "\(kind.title) · \(source.title)", kind: kind, source: source, plannedSeconds: minutes * 60, moodAfter: mood, deviceName: DeviceInfo.name))
+                    try? context.save()
+                    WKInterfaceDevice.current().play(.success)
+                    let end = Date()
+                    Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
+                    dismiss()
+                }
+                .buttonStyle(.glassProminent)
+            }
+        }
+        .navigationTitle("Log")
+    }
+}

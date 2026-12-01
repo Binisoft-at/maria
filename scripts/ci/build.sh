@@ -11,7 +11,7 @@ esac
 mkdir -p build/logs
 log="build/logs/$platform.log"
 set +e
-xcodebuild -project Maria.xcodeproj -scheme "$scheme" -destination "$dest" \
+xcodebuild -project Maria.xcodeproj -scheme "$scheme" -destination "$dest" -skipMacroValidation -skipPackagePluginValidation \
   -derivedDataPath build/DerivedData \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
   build > "$log" 2>&1

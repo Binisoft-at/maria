@@ -1,0 +1,435 @@
+import SwiftUI
+import SwiftData
+import MariaCore
+
+/// Create or edit any practice: guided session, breathing, break protocol, prayer …
+struct PracticeEditorView: View {
+    let practice: Practice?
+    let initialKind: PracticeKind
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
+    @Query(sort: \PracticeCollection.sortIndex) private var collections: [PracticeCollection]
+
+    @State private var spec: PracticeSpec
+    @State private var tagsText: String
+    @State private var selectedCollections: Set<String>
+    @State private var editingSegment: Segment?
+    @State private var targetMinutes: Double
+    @State private var newCueTimeText = "1:00"
+    @State private var newCueText = ""
+
+    init(practice: Practice?, initialKind: PracticeKind) {
+        self.practice = practice
+        self.initialKind = initialKind
+        let base = practice?.spec ?? PracticeEditorView.template(for: initialKind)
+        _spec = State(initialValue: base)
+        _tagsText = State(initialValue: base.tags.joined(separator: ", "))
+        _selectedCollections = State(initialValue: Set(practice?.collectionList.map(\.name) ?? []))
+        _targetMinutes = State(initialValue: max(1, (base.duration / 60).rounded()))
+    }
+
+    static func template(for kind: PracticeKind) -> PracticeSpec {
+        let id = "custom-\(UUID().uuidString.prefix(8).lowercased())"
+        switch kind {
+        case .breakProtocol:
+            return PracticeSpec(id: id, title: "New Break", subtitle: "", kind: .breakProtocol, segments: [
+                Segment(kind: .speak, title: "Arrive", duration: 30, text: "Stop. Phone face down. [pause 2s] Let the shoulders drop.", bell: BellPlan(atStart: true)),
+                Segment(kind: .rest, title: "Rest", duration: 180, text: "Nothing to do. Let thoughts come and go."),
+                Segment(kind: .activity, title: "Move", duration: 300, text: "Time to move. Go straight into it.", bell: BellPlan(atStart: true)),
+            ])
+        case .breathing:
+            return PracticeSpec(id: id, title: "New Breathing", kind: .breathing, segments: [
+                Segment(kind: .speak, title: "Arrive", duration: 15, text: "Sit tall and soft. Follow the circle."),
+                Segment(kind: .breathe, title: "Breathe", duration: 240, breath: .coherent),
+                Segment(kind: .rest, title: "Settle", duration: 15, text: "Let the breath return to its own rhythm."),
+            ])
+        case .prayer:
+            return PracticeSpec(id: id, title: "New Prayer", kind: .prayer, segments: [
+                Segment(kind: .speak, title: "Be still", duration: 30, text: "Let's be still for a moment."),
+                Segment(kind: .prayer, title: "Prayer", duration: 90, text: ""),
+                Segment(kind: .rest, title: "Silence", duration: 60),
+            ])
+        case .timer:
+            return PracticeSpec(id: id, title: "Silent Timer", kind: .timer, segments: [
+                Segment(kind: .timer, title: "Sit", duration: 600, bell: BellPlan(atStart: true)),
+            ])
+        default:
+            return PracticeSpec(id: id, title: "New Session", kind: kind, segments: [
+                Segment(kind: .speak, title: "Arrive", duration: 60, text: "Find a comfortable position and close your eyes."),
+                Segment(kind: .rest, title: "Rest", duration: 240),
+                Segment(kind: .speak, title: "Return", duration: 60, text: "Slowly come back. Open your eyes when you're ready."),
+            ])
+        }
+    }
+
+    private var warnings: [PracticeWarning] { PracticeValidator.warnings(for: spec) }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $spec.title)
+                        .font(.headline)
+                    TextField("Subtitle (e.g. “8 min · after work”)", text: $spec.subtitle)
+                    TextField("Description", text: $spec.summary, axis: .vertical)
+                        .lineLimit(2...6)
+                    Picker("Kind", selection: $spec.kind) {
+                        ForEach(PracticeKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                }
+
+                Section("Look") {
+                    PaletteSwatchPicker(palette: $spec.palette)
+                    DisclosureGroup {
+                        SymbolPicker(symbol: $spec.symbol)
+                    } label: {
+                        Label("Symbol", systemImage: spec.symbol)
+                    }
+                }
+
+                Section("Sound & voice") {
+                    Picker("Voice style", selection: $spec.style) {
+                        ForEach(VoiceStyle.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                    Picker("Voice", selection: $spec.voice) {
+                        Text("Default").tag("")
+                        Text(app.voice.displayName(for: .primary)).tag("male")
+                        Text(app.voice.displayName(for: .alternate)).tag("female")
+                        Text("Apple voice").tag("apple")
+                        if !["", "male", "female", "apple"].contains(spec.voice) {
+                            Text("Custom ID \(spec.voice.prefix(6))…").tag(spec.voice)
+                        }
+                    }
+                    Picker("Background", selection: $spec.soundscape) {
+                        ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                }
+
+                Section {
+                    ForEach(Array(spec.segments.enumerated()), id: \.element.id) { index, segment in
+                        Button {
+                            editingSegment = segment
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: segment.kind.symbol)
+                                    .frame(width: 24)
+                                    .foregroundStyle(spec.palette.tint)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(segment.title.isEmpty ? segment.kind.title : segment.title)
+                                        .foregroundStyle(.primary)
+                                    Text(segment.text.isEmpty ? segment.kind.title : SpeechScript.plainText(segment.text))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Text("\(TimeCode.clock(spec.segmentStarts[index])) · \(TimeCode.short(segment.duration))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .onMove { spec.segments.move(fromOffsets: $0, toOffset: $1) }
+                    .onDelete { spec.segments.remove(atOffsets: $0) }
+                    Menu {
+                        ForEach(SegmentKind.allCases) { kind in
+                            Button { addSegment(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
+                        }
+                    } label: {
+                        Label("Add segment", systemImage: "plus.circle.fill")
+                    }
+                } header: {
+                    HStack {
+                        Text("Timeline")
+                        Spacer()
+                        Text(TimeCode.short(spec.duration)).monospacedDigit()
+                    }
+                } footer: {
+                    Text("Segments play one after another. Spoken text starts the segment; the rest is quiet. Use [pause 2s] for pauses.")
+                }
+
+                Section("Length") {
+                    TimelineBar(segments: spec.segments, palette: spec.palette, height: 10)
+                    Stepper(value: $targetMinutes, in: 1...180, step: 1) {
+                        Text("Fit to \(Int(targetMinutes)) min").monospacedDigit()
+                    }
+                    Button("Scale all segments to \(Int(targetMinutes)) min") {
+                        spec = spec.scaled(to: targetMinutes * 60)
+                    }
+                    .disabled(abs(spec.duration - targetMinutes * 60) < 1)
+                }
+
+                Section {
+                    ForEach(spec.cues) { cue in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(TimeCode.clock(cue.at)).monospacedDigit().foregroundStyle(.secondary)
+                            Text(cue.text)
+                        }
+                    }
+                    .onDelete { spec.cues.remove(atOffsets: $0) }
+                    HStack {
+                        TextField("m:ss", text: $newCueTimeText)
+                            .frame(width: 70)
+                            .monospacedDigit()
+                        TextField("Reminder to speak", text: $newCueText)
+                        Button {
+                            spec.cues.append(Cue(at: TimeCode.parse(newCueTimeText) ?? 60, text: newCueText))
+                            spec.cues.sort { $0.at < $1.at }
+                            newCueText = ""
+                        } label: { Image(systemName: "plus.circle.fill") }
+                            .disabled(newCueText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                } header: {
+                    Text("Cues")
+                } footer: {
+                    Text("Extra spoken lines at an exact time, e.g. “Watch the river – don’t swim in it.” at 1:45.")
+                }
+
+                Section("Organize") {
+                    TextField("Tags (comma separated)", text: $tagsText)
+                    Picker("Priority", selection: $spec.priority) {
+                        Text("None").tag(0)
+                        Text("Low").tag(1)
+                        Text("Medium").tag(2)
+                        Text("High").tag(3)
+                    }
+                    if !collections.isEmpty {
+                        ForEach(collections) { collection in
+                            Toggle(isOn: Binding(
+                                get: { selectedCollections.contains(collection.name) },
+                                set: { on in if on { selectedCollections.insert(collection.name) } else { selectedCollections.remove(collection.name) } }
+                            )) {
+                                Label(collection.name, systemImage: collection.symbol)
+                            }
+                        }
+                    }
+                }
+
+                if !spec.notes.isEmpty {
+                    Section("Field notes") {
+                        ForEach($spec.notes) { $note in
+                            VStack(alignment: .leading) {
+                                TextField("Title", text: $note.title).font(.headline)
+                                TextField("Text", text: $note.text, axis: .vertical).lineLimit(2...8)
+                            }
+                        }
+                        .onDelete { spec.notes.remove(atOffsets: $0) }
+                    }
+                }
+
+                if !warnings.isEmpty {
+                    Section("Check") {
+                        ForEach(warnings, id: \.message) { w in
+                            Label(w.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(practice == nil ? "New \(spec.kind.title)" : "Edit")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(spec.title.trimmingCharacters(in: .whitespaces).isEmpty || spec.segments.isEmpty)
+                }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { app.closePlayer(); app.play(spec: currentSpec, context: context) } label: { Label("Preview", systemImage: "play") }
+                }
+            }
+            .sheet(item: $editingSegment) { segment in
+                SegmentEditorView(segment: segment, practiceStyle: spec.style) { updated in
+                    if let i = spec.segments.firstIndex(where: { $0.id == updated.id }) {
+                        spec.segments[i] = updated
+                    }
+                } onDelete: {
+                    spec.segments.removeAll { $0.id == segment.id }
+                }
+            }
+        }
+    }
+
+    private var currentSpec: PracticeSpec {
+        var s = spec
+        s.tags = tagsText.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        s.collections = Array(selectedCollections)
+        return s
+    }
+
+    private func addSegment(_ kind: SegmentKind) {
+        var segment = Segment(kind: kind, title: kind.title, duration: kind == .activity ? 300 : 60)
+        if kind == .breathe { segment.breath = .coherent }
+        if kind == .timer { segment.bell = BellPlan(atStart: true) }
+        spec.segments.append(segment)
+        editingSegment = segment
+    }
+
+    private func save() {
+        let final = currentSpec
+        let target: Practice
+        if let practice {
+            practice.apply(final)
+            practice.priority = final.priority
+            practice.userEdited = true
+            target = practice
+        } else {
+            target = Practice(spec: final, source: .custom)
+            context.insert(target)
+        }
+        target.collections = collections.filter { selectedCollections.contains($0.name) }
+        try? context.save()
+        app.show(practice == nil ? "Created “\(final.title)”" : "Saved")
+        dismiss()
+    }
+}
+
+struct SegmentEditorView: View {
+    @State var segment: Segment
+    let practiceStyle: VoiceStyle
+    let onSave: (Segment) -> Void
+    let onDelete: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var breathText: String = ""
+    @State private var intervalMinutes: Int = 0
+
+    init(segment: Segment, practiceStyle: VoiceStyle, onSave: @escaping (Segment) -> Void, onDelete: @escaping () -> Void) {
+        _segment = State(initialValue: segment)
+        self.practiceStyle = practiceStyle
+        self.onSave = onSave
+        self.onDelete = onDelete
+        _breathText = State(initialValue: segment.breath?.notation ?? "")
+        _intervalMinutes = State(initialValue: Int((segment.bell.interval ?? 0) / 60))
+    }
+
+    private var spokenEstimate: TimeInterval {
+        SpeechScript.estimatedDuration(segment.text, style: segment.style ?? practiceStyle)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Kind", selection: $segment.kind) {
+                        ForEach(SegmentKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                    TextField("Title", text: $segment.title)
+                    DurationPicker(seconds: $segment.duration)
+                }
+                Section {
+                    TextField("Spoken at the start", text: $segment.text, axis: .vertical)
+                        .lineLimit(3...12)
+                    HStack {
+                        Button("Insert [pause 2s]") { segment.text += segment.text.isEmpty ? "[pause 2s]" : " [pause 2s] " }
+                            .font(.caption)
+                        Spacer()
+                        Text("≈ \(Int(spokenEstimate.rounded())) s spoken")
+                            .font(.caption)
+                            .foregroundStyle(spokenEstimate > segment.duration ? Color.orange : Color.secondary)
+                    }
+                    TextField("On-screen caption (not spoken)", text: $segment.caption, axis: .vertical)
+                        .lineLimit(1...4)
+                    Picker("Voice style", selection: $segment.style) {
+                        Text("Practice default (\(practiceStyle.title))").tag(VoiceStyle?.none)
+                        ForEach(VoiceStyle.allCases) { Text($0.title).tag(VoiceStyle?.some($0)) }
+                    }
+                } header: {
+                    Text("Voice")
+                }
+                if segment.kind == .breathe {
+                    Section {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(BreathPattern.presets) { preset in
+                                    Button(preset.name) {
+                                        segment.breath = preset.pattern
+                                        breathText = preset.pattern.notation
+                                    }
+                                    .buttonStyle(.glass)
+                                }
+                            }
+                        }
+                        TextField("Pattern in-hold-out-hold, e.g. 4-7-8", text: $breathText)
+                            .onChange(of: breathText) { _, value in
+                                if let p = BreathPattern(string: value) { segment.breath = p }
+                            }
+                        if let breath = segment.breath {
+                            Text("\(breath.summary) · \(String(format: "%.1f", breath.breathsPerMinute)) breaths/min · \(breath.cycles(in: segment.duration)) cycles")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    } header: { Text("Breathing pattern") }
+                }
+                Section("Bells") {
+                    Toggle("Bell at the start", isOn: $segment.bell.atStart)
+                    Toggle("Bell at the end", isOn: $segment.bell.atEnd)
+                    Picker("Interval bell", selection: $intervalMinutes) {
+                        Text("None").tag(0)
+                        ForEach([1, 2, 3, 5, 10, 15], id: \.self) { Text("Every \($0) min").tag($0) }
+                    }
+                    .onChange(of: intervalMinutes) { _, value in
+                        segment.bell.interval = value > 0 ? TimeInterval(value * 60) : nil
+                    }
+                }
+                Section {
+                    Button("Delete segment", role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(segment.title.isEmpty ? "Segment" : segment.title)
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        onSave(segment)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 520, minHeight: 560)
+        #endif
+    }
+}
+
+struct CollectionEditorView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
+    @Query private var collections: [PracticeCollection]
+    @State private var name = ""
+    @State private var symbol = "square.stack"
+    @State private var palette: Palette = .dusk
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Name", text: $name)
+                PaletteSwatchPicker(palette: $palette)
+                Section("Symbol") { SymbolPicker(symbol: $symbol) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("New Collection")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        context.insert(PracticeCollection(name: name.trimmingCharacters(in: .whitespaces), symbol: symbol, palette: palette, sortIndex: collections.count))
+                        try? context.save()
+                        app.show("Collection “\(name)” created")
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}

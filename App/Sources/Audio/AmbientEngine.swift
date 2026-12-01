@@ -1,0 +1,143 @@
+import AVFoundation
+import MariaCore
+
+/// Real-time procedural ambience (rain, ocean, drone …) via AVAudioEngine + AVAudioSourceNode.
+@MainActor
+final class AmbientEngine {
+    private let engine = AVAudioEngine()
+    private let mixer = AVAudioMixerNode()
+    private var source: AVAudioSourceNode?
+    private(set) var soundscape: Soundscape = .silence
+    private var baseVolume: Float = 0.45
+    private var ducked = false
+    private var fadeTask: Task<Void, Never>?
+
+    init() {
+        engine.attach(mixer)
+        engine.connect(mixer, to: engine.mainMixerNode, format: nil)
+        mixer.outputVolume = 0
+    }
+
+    var volume: Float {
+        get { baseVolume }
+        set {
+            baseVolume = max(0, min(1, newValue))
+            applyVolume(animated: true)
+        }
+    }
+
+    func start(_ soundscape: Soundscape) {
+        AudioSessionManager.activate()
+        setSoundscape(soundscape)
+        if !engine.isRunning {
+            do {
+                engine.prepare()
+                try engine.start()
+            } catch {
+                print("[Maria] Audio engine failed to start: \(error)")
+            }
+        }
+        applyVolume(animated: true)
+    }
+
+    func setSoundscape(_ kind: Soundscape) {
+        guard kind != soundscape || source == nil else { return }
+        soundscape = kind
+        let old = source
+        let sampleRate = engine.outputNode.outputFormat(forBus: 0).sampleRate > 0 ? engine.outputNode.outputFormat(forBus: 0).sampleRate : 44_100
+        let node = AmbientEngine.makeSourceNode(kind: kind, sampleRate: sampleRate)
+        engine.attach(node)
+        engine.connect(node, to: mixer, format: AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2))
+        source = node
+        if let old {
+            engine.disconnectNodeOutput(old)
+            engine.detach(old)
+        }
+    }
+
+    /// Lowers the ambience while the voice speaks.
+    func duck(_ on: Bool) {
+        guard on != ducked else { return }
+        ducked = on
+        applyVolume(animated: true)
+    }
+
+    func pause() {
+        engine.pause()
+    }
+
+    func resume() {
+        guard !engine.isRunning else { return }
+        try? engine.start()
+    }
+
+    func stop() {
+        fadeTask?.cancel()
+        mixer.outputVolume = 0
+        engine.stop()
+        if let source {
+            engine.disconnectNodeOutput(source)
+            engine.detach(source)
+        }
+        source = nil
+        soundscape = .silence
+    }
+
+    private func applyVolume(animated: Bool) {
+        let target = soundscape == .silence ? 0 : baseVolume * (ducked ? 0.45 : 1)
+        fadeTask?.cancel()
+        guard animated else {
+            mixer.outputVolume = target
+            return
+        }
+        let start = mixer.outputVolume
+        fadeTask = Task { @MainActor [weak self] in
+            let steps = 20
+            for step in 1...steps {
+                if Task.isCancelled { return }
+                try? await Task.sleep(nanoseconds: 40_000_000)
+                self?.mixer.outputVolume = start + (target - start) * Float(step) / Float(steps)
+            }
+        }
+    }
+
+    /// Built outside the main actor so the render block is never treated as main-actor isolated.
+    nonisolated private static func makeSourceNode(kind: Soundscape, sampleRate: Double) -> AVAudioSourceNode {
+        let generator = SoundscapeGenerator(kind: kind, sampleRate: sampleRate)
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
+        return AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList -> OSStatus in
+            let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
+            let frames = Int(frameCount)
+            if buffers.count >= 2,
+               let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
+               let right = buffers[1].mData?.assumingMemoryBound(to: Float.self) {
+                generator.render(left: left, right: right, frames: frames)
+            } else if buffers.count == 1, let mono = buffers[0].mData?.assumingMemoryBound(to: Float.self) {
+                generator.render(left: mono, right: mono, frames: frames)
+            }
+            return noErr
+        }
+    }
+}
+
+/// iOS audio session handling (no-op on macOS).
+enum AudioSessionManager {
+    static func activate() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        let mix = UserDefaults.standard.bool(forKey: Prefs.mixWithOthers)
+        do {
+            try session.setCategory(.playback, mode: .default, options: mix ? [.mixWithOthers] : [])
+            try session.setActive(true)
+        } catch {
+            print("[Maria] Audio session error: \(error)")
+        }
+        #endif
+    }
+
+    static func deactivate() {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        #endif
+    }
+}

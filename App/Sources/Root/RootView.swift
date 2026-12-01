@@ -1,0 +1,265 @@
+import SwiftUI
+import SwiftData
+import MariaCore
+
+extension Notification.Name {
+    static let mariaLaunchPractice = Notification.Name("maria.launch.practice")
+    static let mariaLaunchRoute = Notification.Name("maria.launch.route")
+}
+
+struct RootView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Prefs.appearance) private var appearance = "system"
+    @AppStorage(Prefs.onboardingDone) private var onboardingDone = false
+    @Query private var reminders: [Reminder]
+    @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
+
+    var body: some View {
+        @Bindable var app = app
+        content
+            .sheet(item: $app.sheet) { route in
+                SheetHost(route: route)
+                    .environment(app)
+            }
+            #if os(iOS)
+            .fullScreenCover(isPresented: $app.isPlayerPresented) {
+                if let player = app.player {
+                    PlayerView(player: player).environment(app)
+                }
+            }
+            #else
+            .sheet(isPresented: $app.isPlayerPresented) {
+                if let player = app.player {
+                    PlayerView(player: player)
+                        .environment(app)
+                        .frame(minWidth: 760, idealWidth: 860, minHeight: 600, idealHeight: 680)
+                }
+            }
+            #endif
+            .overlay(alignment: .bottom) { MiniPlayerPill() }
+            .overlay(alignment: .top) { ToastView() }
+            .preferredColorScheme(colorScheme)
+            .onOpenURL { app.handle(url: $0, context: context) }
+            .task { await startUp() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    app.focus.refresh()
+                    LibraryService.deduplicate(context)
+                    consumePendingLaunch()
+                }
+            }
+            .onChange(of: reminders.map { "\($0.uuid)\($0.hour)\($0.minute)\($0.weekdaysRaw)\($0.isEnabled)" }) { _, _ in
+                rescheduleReminders()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchPractice)) { _ in consumePendingLaunch() }
+            .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        @Bindable var app = app
+        #if os(iOS)
+        TabView(selection: $app.tab) {
+            Tab(MainTab.today.title, systemImage: MainTab.today.symbol, value: MainTab.today) {
+                NavigationStack { TodayView() }
+            }
+            Tab(MainTab.library.title, systemImage: MainTab.library.symbol, value: MainTab.library) {
+                NavigationStack { LibraryView() }
+            }
+            Tab(MainTab.anchors.title, systemImage: MainTab.anchors.symbol, value: MainTab.anchors) {
+                NavigationStack { AnchorsView() }
+            }
+            Tab(MainTab.journal.title, systemImage: MainTab.journal.symbol, value: MainTab.journal) {
+                NavigationStack { JournalView() }
+            }
+            Tab(value: MainTab.search, role: .search) {
+                NavigationStack { SearchView() }
+            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .fullScreenCover(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
+            OnboardingView { onboardingDone = true }
+        }
+        #else
+        NavigationSplitView {
+            MacSidebar()
+                .navigationSplitViewColumnWidth(min: 210, ideal: 230)
+        } detail: {
+            NavigationStack {
+                switch app.macSelection ?? .today {
+                case .today: TodayView()
+                case .library, .search: LibraryView()
+                case .anchors: AnchorsView()
+                case .journal: JournalView()
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
+            OnboardingView { onboardingDone = true }
+                .frame(width: 620, height: 640)
+        }
+        #endif
+    }
+
+    private var colorScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
+    private func startUp() async {
+        LibraryService.seedIfNeeded(context)
+        NotificationService.shared.configure()
+        NotificationService.shared.onOpenPractice = { id in
+            app.startPractice(externalID: id, context: context)
+        }
+        rescheduleReminders()
+        SharedSummary.update(context: context)
+        consumePendingLaunch()
+        if app.voice.hasAPIKey {
+            await app.voice.refreshAccount()
+        }
+    }
+
+    private func rescheduleReminders() {
+        let titles = Dictionary(practices.map { ($0.externalID, $0.title) }, uniquingKeysWith: { a, _ in a })
+        let snapshot = reminders
+        Task { await NotificationService.shared.reschedule(reminders: snapshot, titles: titles) }
+    }
+
+    private func consumePendingLaunch() {
+        if let id = PendingLaunch.practiceID {
+            PendingLaunch.practiceID = nil
+            app.startPractice(externalID: id, context: context)
+        }
+        if let route = PendingLaunch.route, let url = URL(string: "maria://\(route)") {
+            PendingLaunch.route = nil
+            app.handle(url: url, context: context)
+        }
+    }
+}
+
+#if os(macOS)
+struct MacSidebar: View {
+    @Environment(AppModel.self) private var app
+    @Query(sort: \PracticeCollection.sortIndex) private var collections: [PracticeCollection]
+
+    var body: some View {
+        @Bindable var app = app
+        List(selection: $app.macSelection) {
+            Section("Maria") {
+                ForEach([MainTab.today, .library, .anchors, .journal], id: \.self) { tab in
+                    Label(tab.title, systemImage: tab.symbol).tag(tab)
+                }
+            }
+            if !collections.isEmpty {
+                Section("Collections") {
+                    ForEach(collections) { collection in
+                        Button {
+                            app.libraryCollectionFilter = collection.name
+                            app.macSelection = .library
+                        } label: {
+                            Label(collection.name, systemImage: collection.symbol)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Section("Create") {
+                Button { app.sheet = .breathe } label: { Label("Breathe…", systemImage: "wind") }.buttonStyle(.plain)
+                Button { app.sheet = .timer } label: { Label("Timer…", systemImage: "timer") }.buttonStyle(.plain)
+                Button { app.sheet = .importCSV(nil) } label: { Label("Import from AI…", systemImage: "square.and.arrow.down") }.buttonStyle(.plain)
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("Maria")
+    }
+}
+#endif
+
+struct SheetHost: View {
+    let route: SheetRoute
+
+    var body: some View {
+        Group {
+            switch route {
+            case .newPractice(let kind): PracticeEditorView(practice: nil, initialKind: kind)
+            case .editPractice(let practice): PracticeEditorView(practice: practice, initialKind: practice.kind)
+            case .importCSV(let text): ImportView(initialText: text, preset: nil)
+            case .aiPrompt(let preset): ImportView(initialText: nil, preset: preset)
+            case .breathe: BreatheSetupView()
+            case .timer: TimerSetupView()
+            case .logEntry(let log): LogEditorView(log: log)
+            case .settings: SettingsView()
+            case .guide: GuideView()
+            case .newSituation: SituationEditorView(situation: nil)
+            case .editSituation(let situation): SituationEditorView(situation: situation)
+            case .newCollection: CollectionEditorView()
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 620, idealWidth: 700, minHeight: 560, idealHeight: 720)
+        #endif
+    }
+}
+
+/// Floating glass pill for a running session while the full player is hidden.
+struct MiniPlayerPill: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let player = app.player, !app.isPlayerPresented, player.isActive {
+            HStack(spacing: 12) {
+                Image(systemName: player.spec.symbol)
+                    .font(.headline)
+                    .foregroundStyle(player.spec.palette.tint)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(player.spec.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Button { player.togglePlay() } label: {
+                    Image(systemName: player.phase == .playing ? "pause.fill" : "play.fill")
+                        .font(.headline).frame(width: 36, height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(player.phase == .playing ? "Pause" : "Play")
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 10)
+            .padding(.vertical, 8)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .padding(.horizontal, 20)
+            #if os(iOS)
+            .padding(.bottom, 72)
+            #else
+            .padding(.bottom, 16)
+            .frame(maxWidth: 460)
+            #endif
+            .onTapGesture { app.isPlayerPresented = true }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+struct ToastView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        if let toast = app.toast {
+            Text(toast)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .glassEffect(.regular, in: .capsule)
+                .padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .onTapGesture { app.toast = nil }
+        }
+    }
+}

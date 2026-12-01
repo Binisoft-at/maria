@@ -1,0 +1,146 @@
+import SwiftUI
+import SwiftData
+import Observation
+import MariaCore
+
+enum MainTab: String, Hashable, CaseIterable {
+    case today, library, anchors, journal, search
+
+    var title: String {
+        switch self {
+        case .today: return "Today"
+        case .library: return "Library"
+        case .anchors: return "Anchors"
+        case .journal: return "Journal"
+        case .search: return "Search"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .today: return "sun.horizon"
+        case .library: return "square.stack"
+        case .anchors: return "lifepreserver"
+        case .journal: return "book.closed"
+        case .search: return "magnifyingglass"
+        }
+    }
+}
+
+enum SheetRoute: Identifiable {
+    case newPractice(PracticeKind)
+    case editPractice(Practice)
+    case importCSV(String?)
+    case aiPrompt(AIPrompt.Preset?)
+    case breathe
+    case timer
+    case logEntry(SessionLog?)
+    case settings
+    case guide
+    case newSituation
+    case editSituation(Situation)
+    case newCollection
+
+    var id: String {
+        switch self {
+        case .newPractice(let kind): return "new-\(kind.rawValue)"
+        case .editPractice(let p): return "edit-\(p.uuid)"
+        case .importCSV: return "import"
+        case .aiPrompt: return "ai"
+        case .breathe: return "breathe"
+        case .timer: return "timer"
+        case .logEntry(let log): return "log-\(log?.uuid.uuidString ?? "new")"
+        case .settings: return "settings"
+        case .guide: return "guide"
+        case .newSituation: return "new-situation"
+        case .editSituation(let s): return "situation-\(s.uuid)"
+        case .newCollection: return "new-collection"
+        }
+    }
+}
+
+/// App-wide state: navigation, the running session, voice, focus timer.
+@MainActor
+@Observable
+final class AppModel {
+    var tab: MainTab = .today
+    var macSelection: MainTab? = .today
+    var sheet: SheetRoute?
+    var player: PlayerModel?
+    var isPlayerPresented = false
+    var toast: String?
+    var libraryCollectionFilter: String?
+
+    let voice = VoiceService()
+    let focus = FocusTimer()
+
+    @ObservationIgnored private var toastTask: Task<Void, Never>?
+
+    // MARK: Playing
+
+    func play(_ practice: Practice, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {
+        play(spec: practice.spec, practice: practice, context: context, style: style, contextTitle: contextTitle)
+    }
+
+    func play(spec: PracticeSpec, practice: Practice? = nil, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {
+        if let current = player, current.isActive {
+            current.tearDown()
+        }
+        player = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
+        isPlayerPresented = true
+        Haptics.play(.medium)
+    }
+
+    func closePlayer() {
+        player?.tearDown()
+        isPlayerPresented = false
+        player = nil
+    }
+
+    func minimizePlayer() {
+        isPlayerPresented = false
+    }
+
+    func startPractice(externalID: String, context: ModelContext) {
+        if let practice = LibraryService.practice(externalID: externalID, in: context) {
+            play(practice, context: context)
+            if externalID == focus.dueBreakPracticeID { focus.completeBreak() }
+        } else {
+            show("Couldn’t find “\(externalID)”.")
+        }
+    }
+
+    // MARK: Deep links: maria://play/<id>, maria://breathe, maria://timer, maria://import, maria://focus
+
+    func handle(url: URL, context: ModelContext) {
+        guard url.scheme == "maria" else { return }
+        let host = url.host() ?? ""
+        let rest = url.pathComponents.filter { $0 != "/" }
+        switch host {
+        case "play":
+            if let id = rest.first { startPractice(externalID: id, context: context) }
+        case "breathe": sheet = .breathe
+        case "timer": sheet = .timer
+        case "import": sheet = .importCSV(nil)
+        case "focus": focus.start()
+        case "journal": tab = .journal; macSelection = .journal
+        default: break
+        }
+    }
+
+    func show(_ message: String) {
+        toast = message
+        toastTask?.cancel()
+        toastTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            if !Task.isCancelled { self?.toast = nil }
+        }
+    }
+}
+
+/// Handoff between App Intents / notifications and the UI.
+@MainActor
+enum PendingLaunch {
+    static var practiceID: String?
+    static var route: String?
+}

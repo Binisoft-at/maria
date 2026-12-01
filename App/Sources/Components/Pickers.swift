@@ -1,0 +1,87 @@
+import SwiftUI
+import MariaCore
+
+struct PaletteSwatchPicker: View {
+    @Binding var palette: Palette
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Palette.allCases) { p in
+                    Button {
+                        palette = p
+                        Haptics.play(.selection)
+                    } label: {
+                        Circle()
+                            .fill(p.gradient)
+                            .frame(width: 36, height: 36)
+                            .overlay(Circle().strokeBorder(.primary.opacity(palette == p ? 0.9 : 0), lineWidth: 2.5).padding(-4))
+                            .padding(4)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(p.title)
+                    .accessibilityAddTraits(palette == p ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+struct SymbolPicker: View {
+    @Binding var symbol: String
+    static let symbols = [
+        "sparkles", "figure.mind.and.body", "wind", "leaf", "moon.stars", "moon.zzz", "sun.max", "sunrise", "sunset",
+        "cup.and.saucer", "cup.and.saucer.fill", "heart", "heart.circle", "hands.sparkles", "flame", "drop", "water.waves",
+        "cloud.rain", "mountain.2", "tree", "figure.walk", "figure.run", "figure.cooldown", "figure.stand", "bed.double",
+        "timer", "hourglass", "bell", "lifepreserver", "tray.full", "bolt.heart", "battery.25", "battery.75", "brain.head.profile",
+        "bubble.left.and.bubble.right", "hand.raised", "eye", "ear", "book", "music.note", "scope", "square", "circle.dotted",
+    ]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+            ForEach(Self.symbols, id: \.self) { name in
+                Button {
+                    symbol = name
+                    Haptics.play(.selection)
+                } label: {
+                    Image(systemName: name)
+                        .font(.title3)
+                        .frame(width: 44, height: 44)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(symbol == name ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name)
+            }
+        }
+    }
+}
+
+struct DurationPicker: View {
+    @Binding var seconds: TimeInterval
+    var range: ClosedRange<Int> = 0...180
+
+    var body: some View {
+        let minutes = Binding<Int>(
+            get: { Int(seconds) / 60 },
+            set: { seconds = TimeInterval($0 * 60 + Int(seconds) % 60) }
+        )
+        let secs = Binding<Int>(
+            get: { Int(seconds) % 60 },
+            set: { seconds = TimeInterval((Int(seconds) / 60) * 60 + $0) }
+        )
+        HStack {
+            Stepper(value: minutes, in: range) {
+                Text("\(minutes.wrappedValue) min")
+                    .monospacedDigit()
+            }
+            Picker("Seconds", selection: secs) {
+                ForEach([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55], id: \.self) { s in
+                    Text("\(s) s").tag(s)
+                }
+            }
+            .labelsHidden()
+            .frame(maxWidth: 90)
+        }
+    }
+}

@@ -1,0 +1,224 @@
+import SwiftUI
+import SwiftData
+import MariaCore
+
+/// Quick breathing session: choose a rhythm, a length, go.
+struct BreatheSetupView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
+    @AppStorage("breathe.lastPattern") private var lastPattern = BreathPattern.coherent.notation
+    @AppStorage("breathe.minutes") private var minutes = 5.0
+    @AppStorage("breathe.soundscape") private var soundscapeRaw = Soundscape.ocean.rawValue
+    @AppStorage(Prefs.breathVoiceCycles) private var voiceCycles = 3
+    @State private var customText = ""
+
+    private var pattern: BreathPattern { BreathPattern(string: lastPattern) ?? .coherent }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    BreathPreview(pattern: pattern)
+                        .frame(height: 200)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                        ForEach(BreathPattern.presets) { preset in
+                            Button {
+                                lastPattern = preset.pattern.notation
+                                Haptics.play(.selection)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Image(systemName: preset.symbol).font(.title3)
+                                    Text(preset.name).font(.headline)
+                                    Text(preset.purpose).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    Text(preset.pattern.summary).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+                                .padding(14)
+                            }
+                            .buttonStyle(.plain)
+                            .glassEffect(pattern == preset.pattern ? .regular.tint(Palette.ocean.middle.opacity(0.35)).interactive() : .regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            TextField("Custom pattern, e.g. 4-2-6-0", text: $customText)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Use") {
+                                if let p = BreathPattern(string: customText) { lastPattern = p.notation }
+                            }
+                            .disabled(BreathPattern(string: customText) == nil)
+                        }
+                        HStack {
+                            Text("Length")
+                            Slider(value: $minutes, in: 1...30, step: 1)
+                            Text("\(Int(minutes)) min").monospacedDigit().frame(width: 60, alignment: .trailing)
+                        }
+                        Picker("Background", selection: $soundscapeRaw) {
+                            ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                        }
+                        Stepper(value: $voiceCycles, in: 0...20) {
+                            Text(voiceCycles == 0 ? "No spoken breath cues" : "Speak the cues for \(voiceCycles) breaths")
+                        }
+                    }
+                    .padding(18)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+                .padding(20)
+            }
+            .navigationTitle("Breathe")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button { saveToLibrary() } label: { Label("Save to library", systemImage: "tray.and.arrow.down") }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Start") { start() }.keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+    }
+
+    private var spec: PracticeSpec {
+        let p = pattern
+        let breatheDuration = Double(p.cycles(in: max(30, minutes * 60 - 20))) * p.cycleDuration
+        let name = BreathPattern.presets.first { $0.pattern == p }?.name ?? "Custom \(p.notation)"
+        return PracticeSpec(
+            id: "breathe-\(p.notation)-\(Int(minutes))",
+            title: "\(name) Breathing",
+            subtitle: "\(Int(minutes)) min · \(p.summary)",
+            kind: .breathing,
+            segments: [
+                Segment(kind: .speak, title: "Arrive", duration: 10, text: "Sit tall and soft. Follow the circle."),
+                Segment(kind: .breathe, title: name, duration: max(p.cycleDuration, breatheDuration), caption: p.summary, breath: p),
+                Segment(kind: .rest, title: "Settle", duration: 10, text: "Let the breath return to its own rhythm."),
+            ],
+            style: .calm,
+            soundscape: Soundscape(rawValue: soundscapeRaw) ?? .ocean,
+            palette: .ocean,
+            symbol: "wind"
+        )
+    }
+
+    private func start() {
+        let s = spec
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            app.play(spec: s, practice: LibraryService.practice(externalID: s.id, in: context), context: context)
+        }
+    }
+
+    private func saveToLibrary() {
+        LibraryService.apply(ImportBundle(practices: [spec]), source: .custom, in: context)
+        app.show("Saved to your library")
+    }
+}
+
+/// Animated preview of a breathing pattern.
+struct BreathPreview: View {
+    let pattern: BreathPattern
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: pattern.cycleDuration * 100)
+            let state = pattern.state(at: t)
+            BreathOrb(scale: state.orbScale, palette: .ocean, size: 180)
+                .overlay {
+                    Text(state.phase.title).font(.headline).foregroundStyle(.white)
+                }
+        }
+    }
+}
+
+/// Insight-Timer-style silent timer with interval bells.
+struct TimerSetupView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
+    @AppStorage("timer.minutes") private var minutes = 15.0
+    @AppStorage("timer.interval") private var interval = 5
+    @AppStorage("timer.soundscape") private var soundscapeRaw = Soundscape.silence.rawValue
+    @AppStorage("timer.intention") private var intention = ""
+    @AppStorage("timer.warmup") private var warmup = 15
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: 8) {
+                        Text("\(Int(minutes))")
+                            .font(.system(size: 72, weight: .thin, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                        Text("minutes").foregroundStyle(.secondary)
+                        Slider(value: $minutes, in: 1...90, step: 1)
+                        HStack {
+                            ForEach([5, 10, 15, 20, 30, 45], id: \.self) { m in
+                                Button("\(m)") { withAnimation { minutes = Double(m) } }
+                                    .buttonStyle(.glass)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                Section("Bells") {
+                    Picker("Interval bell", selection: $interval) {
+                        Text("None").tag(0)
+                        ForEach([1, 2, 3, 5, 10, 15], id: \.self) { Text("Every \($0) min").tag($0) }
+                    }
+                    Picker("Settle-in time", selection: $warmup) {
+                        Text("None").tag(0)
+                        Text("15 s").tag(15)
+                        Text("30 s").tag(30)
+                        Text("1 min").tag(60)
+                    }
+                }
+                Section("Background") {
+                    Picker("Sound", selection: $soundscapeRaw) {
+                        ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                    }
+                }
+                Section {
+                    TextField("Intention, spoken at the start (optional)", text: $intention, axis: .vertical)
+                } footer: {
+                    Text("Three bells close the session. Log sessions from other apps in the Journal.")
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Silent Timer")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Start") { start() }.keyboardShortcut(.defaultAction) }
+            }
+        }
+    }
+
+    private var spec: PracticeSpec {
+        var segments: [Segment] = []
+        if warmup > 0 {
+            segments.append(Segment(kind: .speak, title: "Settle in", duration: TimeInterval(warmup), text: intention))
+        }
+        segments.append(Segment(kind: .timer, title: "Silent sitting", duration: minutes * 60, caption: "Just sit. Return when you notice you've left.", bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil)))
+        return PracticeSpec(
+            id: "timer-\(Int(minutes))",
+            title: "Silent Timer",
+            subtitle: "\(Int(minutes)) min" + (interval > 0 ? " · bell every \(interval) min" : ""),
+            kind: .timer,
+            segments: segments,
+            style: .meditative,
+            soundscape: Soundscape(rawValue: soundscapeRaw) ?? .silence,
+            palette: .sand,
+            symbol: "timer"
+        )
+    }
+
+    private func start() {
+        let s = spec
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            app.play(spec: s, context: context)
+        }
+    }
+}

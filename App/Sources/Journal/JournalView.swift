@@ -1,0 +1,345 @@
+import SwiftUI
+import SwiftData
+import Charts
+import MariaCore
+
+struct JournalView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+    @State private var range = 14
+    @State private var sourceFilter: LogSource?
+
+    private var filteredLogs: [SessionLog] {
+        guard let sourceFilter else { return logs }
+        return logs.filter { $0.source == sourceFilter }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                summary
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                chart
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                heatmap
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+            }
+            if logs.isEmpty {
+                Section {
+                    EmptyHint(symbol: "book.closed", title: "No sessions yet", message: "Finished sessions land here automatically. Log sessions from Insight Timer, Calm or freestyle sits too.", actionTitle: "Log a session") {
+                        app.sheet = .logEntry(nil)
+                    }
+                    .listRowBackground(Color.clear)
+                }
+            }
+            ForEach(groupedByDay, id: \.day) { group in
+                Section {
+                    ForEach(group.logs) { log in
+                        Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
+                            .buttonStyle(.plain)
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    context.delete(log)
+                                    try? context.save()
+                                } label: { Label("Delete", systemImage: "trash") }
+                            }
+                            .contextMenu {
+                                Button { app.sheet = .logEntry(log) } label: { Label("Edit", systemImage: "pencil") }
+                                if !log.practiceExternalID.isEmpty {
+                                    Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
+                                }
+                                Button(role: .destructive) { context.delete(log); try? context.save() } label: { Label("Delete", systemImage: "trash") }
+                            }
+                    }
+                } header: {
+                    HStack {
+                        Text(group.day.formatted(.dateTime.weekday(.wide).day().month()))
+                        Spacer()
+                        Text(TimeCode.minutes(group.logs.reduce(0) { $0 + $1.durationSeconds }))
+                    }
+                }
+            }
+        }
+        .navigationTitle("Journal")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Source", selection: $sourceFilter) {
+                        Text("All sources").tag(LogSource?.none)
+                        ForEach(LogSource.allCases) { Label($0.title, systemImage: $0.symbol).tag(LogSource?.some($0)) }
+                    }
+                    ShareLink(item: CSVExport.fileURL(csv: MariaCSV.export(ImportBundle(logs: logs.map(\.spec))), name: "maria-journal")) {
+                        Label("Export journal CSV", systemImage: "square.and.arrow.up")
+                    }
+                } label: { Image(systemName: "line.3.horizontal.decrease.circle") }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button { app.sheet = .logEntry(nil) } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Log a session")
+            }
+        }
+    }
+
+    private var groupedByDay: [(day: Date, logs: [SessionLog])] {
+        let calendar = Calendar.current
+        let groups = Dictionary(grouping: filteredLogs) { calendar.startOfDay(for: $0.startedAt) }
+        return groups.keys.sorted(by: >).map { (day: $0, logs: groups[$0] ?? []) }
+    }
+
+    // MARK: Summary
+
+    private var summary: some View {
+        let days = Set(logs.map(\.startedAt))
+        let total = logs.reduce(0) { $0 + $1.durationSeconds }
+        let moodLogs = logs.filter { $0.moodDelta != nil }
+        let avgLift = moodLogs.isEmpty ? nil : Double(moodLogs.compactMap(\.moodDelta).reduce(0, +)) / Double(moodLogs.count)
+        return GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                tile("\(Insights.currentStreak(days: days))", "day streak", "flame.fill", .orange)
+                tile("\(Insights.longestStreak(days: days))", "best streak", "trophy.fill", .yellow)
+                tile(TimeCode.minutes(total), "all time", "hourglass", .teal)
+                tile(avgLift.map { String(format: "%+.1f", $0) } ?? "–", "mood lift", "sun.max.fill", .pink)
+            }
+        }
+    }
+
+    private func tile(_ value: String, _ label: String, _ symbol: String, _ tint: Color) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            Text(value).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    // MARK: Chart
+
+    private struct DayKind: Identifiable {
+        var id: String { "\(day.timeIntervalSince1970)-\(kind.rawValue)" }
+        let day: Date
+        let kind: PracticeKind
+        let minutes: Double
+    }
+
+    private var chartData: [DayKind] {
+        let calendar = Calendar.current
+        let start = calendar.date(byAdding: .day, value: -(range - 1), to: calendar.startOfDay(for: Date())) ?? Date()
+        var totals: [String: DayKind] = [:]
+        for log in filteredLogs where log.startedAt >= start {
+            let day = calendar.startOfDay(for: log.startedAt)
+            let key = "\(day.timeIntervalSince1970)-\(log.kindRaw)"
+            let existing = totals[key]?.minutes ?? 0
+            totals[key] = DayKind(day: day, kind: log.kind, minutes: existing + log.durationSeconds / 60)
+        }
+        return totals.values.sorted { $0.day < $1.day }
+    }
+
+    private var chart: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Minutes per day").font(.headline)
+                Spacer()
+                Picker("Range", selection: $range) {
+                    Text("2 W").tag(14)
+                    Text("1 M").tag(30)
+                    Text("3 M").tag(90)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 180)
+            }
+            Chart(chartData) { item in
+                BarMark(
+                    x: .value("Day", item.day, unit: .day),
+                    y: .value("Minutes", item.minutes)
+                )
+                .foregroundStyle(by: .value("Kind", item.kind.title))
+                .cornerRadius(4)
+            }
+            .chartLegend(position: .bottom, spacing: 8)
+            .frame(height: 180)
+        }
+        .padding(18)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    // MARK: Heatmap (last 15 weeks)
+
+    private var heatmap: some View {
+        let calendar = Calendar.current
+        let totals = Insights.dailyTotals(logs.map { (date: $0.startedAt, seconds: $0.durationSeconds) })
+        let weeks = 15
+        let today = calendar.startOfDay(for: Date())
+        let weekday = calendar.component(.weekday, from: today)
+        let offsetToWeekStart = (weekday - calendar.firstWeekday + 7) % 7
+        let thisWeekStart = calendar.date(byAdding: .day, value: -offsetToWeekStart, to: today) ?? today
+        let firstWeekStart = calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeekStart) ?? today
+        let goal = Double(max(1, Prefs.int(Prefs.dailyGoalMinutes)) * 60)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Consistency").font(.headline)
+            HStack(alignment: .top, spacing: 4) {
+                ForEach(0..<weeks, id: \.self) { w in
+                    VStack(spacing: 4) {
+                        ForEach(0..<7, id: \.self) { d in
+                            let day = calendar.date(byAdding: .day, value: w * 7 + d, to: firstWeekStart) ?? today
+                            let seconds = totals[day] ?? 0
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(day > today ? Color.clear : (seconds > 0 ? Palette.stillwater.middle.opacity(0.25 + 0.75 * min(1, seconds / goal)) : Color.secondary.opacity(0.12)))
+                                .aspectRatio(1, contentMode: .fit)
+                        }
+                    }
+                }
+            }
+            Text("Each square is a day; deeper colour = closer to your \(Prefs.int(Prefs.dailyGoalMinutes))-minute goal.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+struct LogRow: View {
+    let log: SessionLog
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: log.kind.symbol)
+                .font(.title3)
+                .foregroundStyle(log.kind.tint)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(log.kind.tint.opacity(0.15)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(log.title).font(.body.weight(.medium)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(log.startedAt.formatted(date: .omitted, time: .shortened))
+                    Text("·")
+                    Label(log.source.title, systemImage: log.source.symbol).labelStyle(.titleOnly)
+                    if !log.completed { Text("· ended early") }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if !log.note.isEmpty {
+                    Text(log.note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(TimeCode.minutes(log.durationSeconds)).font(.subheadline.weight(.semibold).monospacedDigit())
+                if let after = Mood(rawValue: log.moodAfter) {
+                    Image(systemName: after.symbol).foregroundStyle(after.color).font(.caption)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct LogEditorView: View {
+    let log: SessionLog?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
+
+    @State private var date: Date
+    @State private var minutes: Double
+    @State private var title: String
+    @State private var kind: PracticeKind
+    @State private var source: LogSource
+    @State private var moodBefore: Int
+    @State private var moodAfter: Int
+    @State private var note: String
+
+    init(log: SessionLog?) {
+        self.log = log
+        _date = State(initialValue: log?.startedAt ?? Date().addingTimeInterval(-600))
+        _minutes = State(initialValue: (log?.durationSeconds ?? 600) / 60)
+        _title = State(initialValue: log?.title ?? "")
+        _kind = State(initialValue: log?.kind ?? .meditation)
+        _source = State(initialValue: log?.source ?? .freestyle)
+        _moodBefore = State(initialValue: log?.moodBefore ?? 0)
+        _moodAfter = State(initialValue: log?.moodAfter ?? 0)
+        _note = State(initialValue: log?.note ?? "")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Where", selection: $source) {
+                        ForEach(LogSource.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                    Picker("Kind", selection: $kind) {
+                        ForEach(PracticeKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                    TextField("Title (e.g. “Morning sit”)", text: $title)
+                }
+                Section("When & how long") {
+                    DatePicker("Started", selection: $date)
+                    Stepper(value: $minutes, in: 1...240, step: 1) {
+                        Text("\(Int(minutes)) min").monospacedDigit()
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach([3, 5, 10, 15, 20, 30, 45, 60], id: \.self) { m in
+                                Button("\(m)") { minutes = Double(m) }
+                                    .buttonStyle(.glass)
+                            }
+                        }
+                    }
+                }
+                Section("Mood before") { MoodPicker(mood: $moodBefore) }
+                Section("Mood after") { MoodPicker(mood: $moodAfter) }
+                Section("Note") {
+                    TextField("What did you notice?", text: $note, axis: .vertical).lineLimit(2...8)
+                }
+                if log != nil {
+                    Section {
+                        Button("Delete entry", role: .destructive) {
+                            if let log { context.delete(log) }
+                            try? context.save()
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(log == nil ? "Log a session" : "Edit entry")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+            }
+        }
+    }
+
+    private func save() {
+        let finalTitle = title.trimmingCharacters(in: .whitespaces).isEmpty ? "\(kind.title) · \(source.title)" : title
+        if let log {
+            log.startedAt = date
+            log.durationSeconds = minutes * 60
+            log.plannedSeconds = minutes * 60
+            log.title = finalTitle
+            log.kind = kind
+            log.source = source
+            log.moodBefore = moodBefore
+            log.moodAfter = moodAfter
+            log.note = note
+        } else {
+            context.insert(SessionLog(startedAt: date, durationSeconds: minutes * 60, title: finalTitle, kind: kind, source: source, plannedSeconds: minutes * 60, moodBefore: moodBefore, moodAfter: moodAfter, note: note, deviceName: DeviceInfo.name))
+            #if os(iOS)
+            let start = date
+            let end = date.addingTimeInterval(minutes * 60)
+            Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
+            #endif
+        }
+        try? context.save()
+        SharedSummary.update(context: context)
+        app.show(log == nil ? "Logged \(Int(minutes)) min" : "Saved")
+        dismiss()
+    }
+}

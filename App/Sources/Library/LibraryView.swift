@@ -1,0 +1,371 @@
+import SwiftUI
+import SwiftData
+import MariaCore
+
+struct LibraryView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
+    @Query(sort: \PracticeCollection.sortIndex) private var collections: [PracticeCollection]
+
+    @State private var search = ""
+    @State private var kinds: Set<PracticeKind> = []
+    @State private var favoritesOnly = false
+    @State private var bucket: DurationBucket = .any
+    @State private var tag: String?
+    @State private var selection = Set<PersistentIdentifier>()
+    @State private var isSelecting = false
+    @AppStorage("library.sort") private var sortRaw = LibrarySort.smart.rawValue
+    @AppStorage("library.group") private var groupRaw = LibraryGrouping.kind.rawValue
+    @AppStorage("library.grid") private var gridLayout = true
+
+    private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .smart }
+    private var grouping: LibraryGrouping { LibraryGrouping(rawValue: groupRaw) ?? .kind }
+
+    private var filtered: [Practice] {
+        let base = practices.filter { p in
+            (kinds.isEmpty || kinds.contains(p.kind))
+                && (!favoritesOnly || p.isFavorite)
+                && bucket.contains(p.durationSeconds)
+                && (tag == nil || p.tags.contains { $0.caseInsensitiveCompare(tag ?? "") == .orderedSame })
+                && (app.libraryCollectionFilter == nil || p.collectionList.contains { $0.name == app.libraryCollectionFilter })
+                && p.matches(search: search)
+        }
+        return LibraryOrganizer.sort(base, by: sort)
+    }
+
+    private var availableKinds: [PracticeKind] {
+        let present = Set(practices.map(\.kind))
+        return PracticeKind.allCases.filter { present.contains($0) }
+    }
+
+    private var allTags: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for p in practices {
+            for t in p.tags where !seen.contains(t.lowercased()) {
+                seen.insert(t.lowercased())
+                result.append(t)
+            }
+        }
+        return result.sorted()
+    }
+
+    var body: some View {
+        let groups = LibraryOrganizer.group(filtered, by: grouping)
+        Group {
+            if gridLayout && !isSelecting {
+                gridView(groups)
+            } else {
+                listView(groups)
+            }
+        }
+        .searchable(text: $search, prompt: "Practices, tags, collections")
+        .navigationTitle(app.libraryCollectionFilter ?? "Library")
+        .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
+        .safeAreaInset(edge: .top, spacing: 0) { filterBar }
+        .toolbar { toolbarContent }
+        .overlay {
+            if filtered.isEmpty && !practices.isEmpty {
+                ContentUnavailableView.search(text: search)
+            }
+        }
+    }
+
+    // MARK: Filter bar
+
+    private var filterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    if let name = app.libraryCollectionFilter {
+                        FilterChip(title: name, symbol: "xmark.circle.fill", isOn: true, tint: Palette.dusk.middle) {
+                            app.libraryCollectionFilter = nil
+                        }
+                    }
+                    FilterChip(title: "Favorites", symbol: "heart", isOn: favoritesOnly, tint: .pink) { favoritesOnly.toggle() }
+                    Menu {
+                        Picker("Length", selection: $bucket) {
+                            ForEach(DurationBucket.allCases) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        Label(bucket == .any ? "Length" : bucket.title, systemImage: "clock")
+                            .font(.subheadline)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .foregroundStyle(bucket == .any ? Color.primary : Color.white)
+                    }
+                    .buttonStyle(.plain)
+                    .glassEffect(bucket == .any ? .regular.interactive() : .regular.tint(.teal).interactive(), in: .capsule)
+                    if !allTags.isEmpty {
+                        Menu {
+                            Button("All tags") { tag = nil }
+                            ForEach(allTags, id: \.self) { t in Button("#\(t)") { tag = t } }
+                        } label: {
+                            Label(tag.map { "#\($0)" } ?? "Tags", systemImage: "number")
+                                .font(.subheadline)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .foregroundStyle(tag == nil ? Color.primary : Color.white)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(tag == nil ? .regular.interactive() : .regular.tint(.indigo).interactive(), in: .capsule)
+                    }
+                    ForEach(availableKinds) { kind in
+                        FilterChip(title: kind.pluralTitle, symbol: kind.symbol, isOn: kinds.contains(kind), tint: kind.tint) {
+                            if kinds.contains(kind) { kinds.remove(kind) } else { kinds.insert(kind) }
+                            Haptics.play(.selection)
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    // MARK: Layouts
+
+    private func gridView(_ groups: [PracticeGroup]) -> some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 26) {
+                if app.libraryCollectionFilter == nil && search.isEmpty && !collections.isEmpty {
+                    collectionShelf
+                }
+                ForEach(groups) { group in
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !group.title.isEmpty {
+                            Text(group.title).font(.title3.weight(.bold))
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14)], spacing: 14) {
+                            ForEach(group.items) { practice in
+                                NavigationLink(value: practice) {
+                                    PracticeCard(practice: practice) { app.play(practice, context: context) }
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu { PracticeContextMenu(practice: practice) }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 120)
+        }
+    }
+
+    private var collectionShelf: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Collections", actionTitle: "New") { app.sheet = .newCollection }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(collections) { collection in
+                        Button {
+                            app.libraryCollectionFilter = collection.name
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: collection.symbol)
+                                Text(collection.name).font(.subheadline.weight(.semibold))
+                                Text("\(collection.practiceList.count)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.tint(collection.palette.middle.opacity(0.25)).interactive(), in: .capsule)
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                context.delete(collection)
+                                try? context.save()
+                            } label: { Label("Delete collection", systemImage: "trash") }
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .scrollClipDisabled()
+        }
+    }
+
+    private func listView(_ groups: [PracticeGroup]) -> some View {
+        List(selection: $selection) {
+            ForEach(groups) { group in
+                Section(group.title) {
+                    ForEach(group.items) { practice in
+                        NavigationLink(value: practice) {
+                            PracticeRow(practice: practice)
+                        }
+                        .tag(practice.persistentModelID)
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            Button { practice.isFavorite.toggle(); try? context.save() } label: {
+                                Label("Favorite", systemImage: practice.isFavorite ? "heart.slash" : "heart")
+                            }
+                            .tint(.pink)
+                            Button { practice.isPinned.toggle(); try? context.save() } label: {
+                                Label("Pin", systemImage: practice.isPinned ? "pin.slash" : "pin")
+                            }
+                            .tint(.orange)
+                        }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            Button(role: .destructive) { PracticeActions.remove(practice, context: context) } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                            Button { app.play(practice, context: context) } label: { Label("Play", systemImage: "play.fill") }
+                                .tint(practice.palette.middle)
+                        }
+                        .contextMenu { PracticeContextMenu(practice: practice) }
+                    }
+                }
+            }
+        }
+        .selectionMode(isSelecting)
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Picker("Sort", selection: $sortRaw) {
+                    ForEach(LibrarySort.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Picker("Group", selection: $groupRaw) {
+                    ForEach(LibraryGrouping.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                Section {
+                    Toggle(isOn: $gridLayout) { Label("Cards", systemImage: "square.grid.2x2") }
+                    Toggle(isOn: $isSelecting) { Label("Select multiple", systemImage: "checkmark.circle") }
+                }
+                if !kinds.isEmpty || favoritesOnly || bucket != .any || tag != nil {
+                    Button("Clear filters", role: .destructive) {
+                        kinds = []; favoritesOnly = false; bucket = .any; tag = nil
+                    }
+                }
+            } label: {
+                Image(systemName: "line.3.horizontal.decrease")
+            }
+            .accessibilityLabel("Sort, group and filter")
+        }
+        ToolbarItem(placement: .primaryAction) { CreateMenu() }
+        if isSelecting && !selection.isEmpty {
+            ToolbarItem(placement: bulkPlacement) {
+                bulkMenu
+            }
+        }
+    }
+
+    private var bulkPlacement: ToolbarItemPlacement {
+        #if os(iOS)
+        return .bottomBar
+        #else
+        return .primaryAction
+        #endif
+    }
+
+    private var selectedPractices: [Practice] {
+        practices.filter { selection.contains($0.persistentModelID) }
+    }
+
+    private var bulkMenu: some View {
+        Menu {
+            Button { selectedPractices.forEach { $0.isFavorite = true }; finishBulk() } label: { Label("Favorite", systemImage: "heart") }
+            Button { selectedPractices.forEach { $0.isPinned = true }; finishBulk() } label: { Label("Pin", systemImage: "pin") }
+            Menu("Priority") {
+                ForEach([3, 2, 1, 0], id: \.self) { p in
+                    Button(["None", "Low", "Medium", "High"][p]) { selectedPractices.forEach { $0.priority = p }; finishBulk() }
+                }
+            }
+            Menu("Add to collection") {
+                ForEach(collections) { collection in
+                    Button(collection.name) {
+                        for p in selectedPractices where !p.collectionList.contains(where: { $0 === collection }) {
+                            p.collections = (p.collections ?? []) + [collection]
+                        }
+                        finishBulk()
+                    }
+                }
+            }
+            ShareLink(item: CSVExport.url(for: selectedPractices, name: "maria-selection")) {
+                Label("Export CSV", systemImage: "square.and.arrow.up")
+            }
+            Button(role: .destructive) {
+                selectedPractices.forEach { PracticeActions.remove($0, context: context) }
+                finishBulk()
+            } label: { Label("Delete", systemImage: "trash") }
+        } label: {
+            Label("\(selection.count) selected", systemImage: "ellipsis.circle")
+        }
+    }
+
+    private func finishBulk() {
+        try? context.save()
+        app.show("Updated \(selection.count) practices")
+        selection.removeAll()
+        isSelecting = false
+    }
+}
+
+/// iOS search tab: searches practices, anchors and the journal at once.
+struct SearchView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
+    @Query private var situations: [Situation]
+    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+    @State private var query = ""
+
+    var body: some View {
+        List {
+            if query.isEmpty {
+                Section("Try") {
+                    ForEach(["sleep", "break", "breath", "anger", "morning", "prayer"], id: \.self) { s in
+                        Button { query = s } label: { Label(s.capitalized, systemImage: "magnifyingglass") }
+                    }
+                }
+            } else {
+                let matchingPractices = practices.filter { $0.matches(search: query) }
+                if !matchingPractices.isEmpty {
+                    Section("Practices") {
+                        ForEach(matchingPractices) { p in
+                            NavigationLink(value: p) { PracticeRow(practice: p) }
+                                .contextMenu { PracticeContextMenu(practice: p) }
+                        }
+                    }
+                }
+                let matchingSituations = situations.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query) }
+                if !matchingSituations.isEmpty {
+                    Section("Anchors") {
+                        ForEach(matchingSituations) { s in
+                            NavigationLink(value: s) { Label(s.title, systemImage: s.symbol) }
+                        }
+                    }
+                }
+                let matchingLogs = logs.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.note.localizedCaseInsensitiveContains(query) }.prefix(20)
+                if !matchingLogs.isEmpty {
+                    Section("Journal") {
+                        ForEach(Array(matchingLogs)) { log in
+                            Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Search")
+        .searchable(text: $query, prompt: "Search everything")
+        .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
+        .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func selectionMode(_ active: Bool) -> some View {
+        #if os(iOS)
+        self.environment(\.editMode, .constant(active ? .active : .inactive))
+        #else
+        self
+        #endif
+    }
+}

@@ -1,0 +1,263 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+import MariaCore
+
+/// 1 · build a prompt for any AI → 2 · paste/choose the CSV it returns → 3 · preview & import.
+struct ImportView: View {
+    let initialText: String?
+    let preset: AIPrompt.Preset?
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppModel.self) private var app
+
+    @State private var selectedPreset: AIPrompt.Preset
+    @State private var goal: String
+    @AppStorage("import.language") private var language = "English"
+    @State private var csvText: String
+    @State private var result: ImportResult?
+    @State private var showFileImporter = false
+    @State private var prepareVoices = true
+    @State private var copied = false
+
+    init(initialText: String?, preset: AIPrompt.Preset?) {
+        self.initialText = initialText
+        self.preset = preset
+        let p = preset ?? .fromDocument
+        _selectedPreset = State(initialValue: p)
+        _goal = State(initialValue: p.goalTemplate)
+        _csvText = State(initialValue: initialText ?? "")
+        _result = State(initialValue: initialText.map { MariaCSV.parse($0) })
+    }
+
+    private var prompt: String { AIPrompt.make(goal: goal, preferredLanguage: language) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    askCard
+                    pasteCard
+                    if let result { previewCard(result) }
+                }
+                .padding(20)
+            }
+            .navigationTitle("Import from AI")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Import") { performImport() }
+                        .disabled(result == nil || (result?.bundle.isEmpty ?? true))
+                }
+            }
+            .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { outcome in
+                if case .success(let url) = outcome { load(url) }
+            }
+            .onChange(of: csvText) { _, text in
+                result = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : MariaCSV.parse(text)
+            }
+        }
+    }
+
+    // MARK: Step 1
+
+    private var askCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            stepTitle(1, "Ask your AI", "ChatGPT, Claude, Gemini … any of them works.")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(AIPrompt.Preset.allCases) { p in
+                        FilterChip(title: p.title, symbol: p.symbol, isOn: selectedPreset == p, tint: Palette.lavender.top) {
+                            selectedPreset = p
+                            goal = p.goalTemplate
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Text("What should the AI create?").font(.subheadline.weight(.semibold))
+            TextEditor(text: $goal)
+                .frame(minHeight: 110)
+                .scrollContentBackground(.hidden)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(0.08)))
+            Picker("Spoken language", selection: $language) {
+                Text("English").tag("English")
+                Text("German").tag("German")
+            }
+            .pickerStyle(.segmented)
+            HStack(spacing: 10) {
+                Button {
+                    Clipboard.copy(prompt)
+                    copied = true
+                    Haptics.play(.success)
+                } label: {
+                    Label(copied ? "Copied" : "Copy prompt", systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Palette.lavender.middle)
+                ShareLink(item: prompt) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.glass)
+            }
+            Text("Tip: attach your PDF or notes (like the Ultra-Rest protocol) in the AI chat together with the prompt.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    // MARK: Step 2
+
+    private var pasteCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            stepTitle(2, "Bring the answer back", "Paste the CSV or choose the file.")
+            HStack(spacing: 10) {
+                PasteButton(payloadType: String.self) { strings in
+                    if let text = strings.first { csvText = text }
+                }
+                .buttonBorderShape(.capsule)
+                Button { showFileImporter = true } label: {
+                    Label("Choose file…", systemImage: "folder")
+                }
+                .buttonStyle(.glass)
+                if !csvText.isEmpty {
+                    Button("Clear", role: .destructive) { csvText = "" }
+                        .buttonStyle(.glass)
+                }
+            }
+            TextEditor(text: $csvText)
+                .font(.system(.caption, design: .monospaced))
+                .frame(minHeight: 140)
+                .scrollContentBackground(.hidden)
+                .padding(10)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(0.08)))
+                .autocorrectionDisabled()
+            ShareLink(item: CSVExport.fileURL(csv: AIPrompt.exampleCSV.trimmingCharacters(in: .whitespacesAndNewlines) + "\n", name: "maria-example")) {
+                Label("Example file", systemImage: "doc.text")
+                    .font(.caption)
+            }
+        }
+        .padding(20)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    // MARK: Step 3
+
+    private func previewCard(_ result: ImportResult) -> some View {
+        let bundle = result.bundle
+        return VStack(alignment: .leading, spacing: 14) {
+            stepTitle(3, "Check & import", result.errors.isEmpty ? "Looks good." : "Some rows need attention.")
+            HStack(spacing: 10) {
+                countTile(bundle.practices.count, "practices", "square.stack")
+                countTile(bundle.situations.count, "anchors", "lifepreserver")
+                countTile(bundle.logs.count, "journal", "book.closed")
+                countTile(bundle.reminders.count, "reminders", "bell")
+            }
+            ForEach(bundle.practices) { practice in
+                HStack(spacing: 12) {
+                    Image(systemName: practice.symbol)
+                        .foregroundStyle(practice.palette.ink)
+                        .frame(width: 36, height: 36)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(practice.palette.gradient))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(practice.title).font(.subheadline.weight(.semibold))
+                        Text("\(TimeCode.short(practice.duration)) · \(practice.segments.count) parts · \(practice.cues.count) cues · \(practice.style.title)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if LibraryService.practice(externalID: practice.id, in: context) != nil {
+                        Text("Update").font(.caption2.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Color.orange.opacity(0.2)))
+                    }
+                }
+            }
+            if !result.issues.isEmpty {
+                DisclosureGroup("\(result.errors.count) errors · \(result.warnings.count) notes") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(result.issues) { issue in
+                            Label {
+                                Text(issue.line > 0 ? "Line \(issue.line): \(issue.message)" : issue.message).font(.caption)
+                            } icon: {
+                                Image(systemName: issue.severity == .error ? "xmark.octagon.fill" : "info.circle")
+                                    .foregroundStyle(issue.severity == .error ? Color.red : Color.orange)
+                            }
+                        }
+                    }
+                    .padding(.top, 6)
+                }
+            }
+            if app.voice.usesElevenLabs && !bundle.practices.isEmpty {
+                Toggle("Generate the voice right away (ElevenLabs)", isOn: $prepareVoices)
+            }
+            Button {
+                performImport()
+            } label: {
+                Label("Import into Maria", systemImage: "square.and.arrow.down")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(bundle.isEmpty)
+        }
+        .padding(20)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private func stepTitle(_ number: Int, _ title: String, _ subtitle: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(number)")
+                .font(.headline)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Color.accentColor.opacity(0.18)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title3.weight(.bold))
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func countTile(_ value: Int, _ label: String, _ symbol: String) -> some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol).font(.caption)
+            Text("\(value)").font(.headline.monospacedDigit())
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(value > 0 ? 0.12 : 0.05)))
+    }
+
+    // MARK: Actions
+
+    private func load(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        csvText = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
+    }
+
+    private func performImport() {
+        guard let bundle = result?.bundle, !bundle.isEmpty else { return }
+        let summary = LibraryService.apply(bundle, source: .imported, in: context)
+        app.show("Imported: \(summary.text)")
+        if prepareVoices && app.voice.usesElevenLabs {
+            let voice = app.voice
+            let specs = bundle.practices
+            Task { @MainActor in
+                var failed = 0
+                for spec in specs {
+                    let resolved = voice.resolve(spec.voice)
+                    let voiceID = resolved.explicitID ?? voice.voiceID(for: resolved.choice)
+                    let outcome = await voice.prepare(Timeline(spec: spec).speechItems, voiceID: voiceID) { _ in }
+                    failed += outcome.failed
+                }
+                app.show(failed == 0 ? "Voices ready for \(specs.count) practice\(specs.count == 1 ? "" : "s")" : "\(failed) voice lines failed – Apple voice will fill in")
+            }
+        }
+        dismiss()
+    }
+}
