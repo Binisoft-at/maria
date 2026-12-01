@@ -1,0 +1,27 @@
+# Xcode / XcodeGen
+*.xcodeproj
+*.xcworkspace
+!Packages/**/*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+Package.resolved
+*.xcarchive
+*.ipa
+*.pkg
+*.dSYM.zip
+*.dSYM
+
+# Local config & secrets – never commit
+Config/Local.xcconfig
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+
+# OS
+.DS_Store

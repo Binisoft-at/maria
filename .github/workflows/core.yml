@@ -1,0 +1,31 @@
+name: Core tests
+
+# MariaCore is platform-independent, so its tests run on cheap Linux runners on every push.
+on:
+  push:
+    paths:
+      - "Packages/**"
+      - ".github/workflows/core.yml"
+  pull_request:
+    paths:
+      - "Packages/**"
+  workflow_dispatch:
+
+concurrency:
+  group: core-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: MariaCore tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        run: swift test --package-path Packages/MariaCore 2>&1 | tee core-test.log; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Failures
+        if: failure()
+        shell: bash
+        run: grep -E "error:|failed|XCTAssert" core-test.log | head -100 || true

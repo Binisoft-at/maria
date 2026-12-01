@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Unsigned compile check. Usage: scripts/ci/build.sh ios|macos|watch
+set -euo pipefail
+platform="${1:?usage: build.sh ios|macos|watch}"
+case "$platform" in
+  ios)   scheme=Maria-iOS;   dest='generic/platform=iOS Simulator' ;;
+  macos) scheme=Maria-macOS; dest='generic/platform=macOS' ;;
+  watch) scheme=MariaWatch;  dest='generic/platform=watchOS Simulator' ;;
+  *) echo "unknown platform $platform"; exit 2 ;;
+esac
+mkdir -p build/logs
+log="build/logs/$platform.log"
+set +e
+xcodebuild -project Maria.xcodeproj -scheme "$scheme" -destination "$dest" \
+  -derivedDataPath build/DerivedData \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+  build > "$log" 2>&1
+status=$?
+set -e
+if command -v xcbeautify >/dev/null 2>&1; then
+  xcbeautify --renderer github-actions --quiet < "$log" || true
+fi
+echo "::group::Errors ($platform)"
+grep -E "error:|fatal error|\*\* BUILD FAILED" "$log" | sort -u | head -200 || true
+echo "::endgroup::"
+echo "==== ERROR SUMMARY ($platform) ===="
+grep -E "^/.*error:" "$log" | sed -E 's#^.*/(App|Shared|Watch|Packages)/#\1/#' | sort -u | head -150 || true
+exit $status

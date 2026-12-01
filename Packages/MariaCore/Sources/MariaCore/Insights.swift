@@ -1,0 +1,142 @@
+import Foundation
+
+/// Streaks and totals computed from (date, seconds) pairs – shared by app and watch.
+public enum Insights {
+    public static func dailyTotals(_ sessions: [(date: Date, seconds: Double)], calendar: Calendar = .current) -> [Date: Double] {
+        var totals: [Date: Double] = [:]
+        for session in sessions {
+            let day = calendar.startOfDay(for: session.date)
+            totals[day, default: 0] += session.seconds
+        }
+        return totals
+    }
+
+    /// Consecutive days with practice, ending today (or yesterday if today is still open).
+    public static func currentStreak(days: Set<Date>, today: Date = Date(), calendar: Calendar = .current) -> Int {
+        let normalized = Set(days.map { calendar.startOfDay(for: $0) })
+        var day = calendar.startOfDay(for: today)
+        if !normalized.contains(day) {
+            guard let yesterday = calendar.date(byAdding: .day, value: -1, to: day), normalized.contains(yesterday) else { return 0 }
+            day = yesterday
+        }
+        var streak = 0
+        while normalized.contains(day) {
+            streak += 1
+            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = previous
+        }
+        return streak
+    }
+
+    public static func longestStreak(days: Set<Date>, calendar: Calendar = .current) -> Int {
+        let sorted = Set(days.map { calendar.startOfDay(for: $0) }).sorted()
+        var best = 0
+        var current = 0
+        var previous: Date?
+        for day in sorted {
+            if let p = previous, let next = calendar.date(byAdding: .day, value: 1, to: p), calendar.isDate(next, inSameDayAs: day) {
+                current += 1
+            } else {
+                current = 1
+            }
+            best = max(best, current)
+            previous = day
+        }
+        return best
+    }
+
+    /// The last `count` days (oldest first) with their totals, zero-filled.
+    public static func series(_ totals: [Date: Double], days count: Int, endingAt end: Date = Date(), calendar: Calendar = .current) -> [(day: Date, seconds: Double)] {
+        let last = calendar.startOfDay(for: end)
+        return (0..<count).reversed().compactMap { offset in
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: last) else { return nil }
+            return (day, totals[day] ?? 0)
+        }
+    }
+}
+
+/// Time-of-day moments used for greetings and suggestions.
+public enum DayMoment: String, CaseIterable, Sendable {
+    case earlyMorning, morning, midday, afternoon, evening, night
+
+    public init(date: Date = Date(), calendar: Calendar = .current) {
+        let hour = calendar.component(.hour, from: date)
+        switch hour {
+        case 4..<7: self = .earlyMorning
+        case 7..<11: self = .morning
+        case 11..<14: self = .midday
+        case 14..<18: self = .afternoon
+        case 18..<22: self = .evening
+        default: self = .night
+        }
+    }
+
+    public var greeting: String {
+        switch self {
+        case .earlyMorning: return "Early light"
+        case .morning: return "Good morning"
+        case .midday: return "Good day"
+        case .afternoon: return "Good afternoon"
+        case .evening: return "Good evening"
+        case .night: return "Quiet night"
+        }
+    }
+
+    public var invitation: String {
+        switch self {
+        case .earlyMorning: return "Arrive before the day does."
+        case .morning: return "Set the tone for today."
+        case .midday: return "A pause between work blocks?"
+        case .afternoon: return "Recharge – nothing to prove."
+        case .evening: return "Let the day settle."
+        case .night: return "Soften into sleep."
+        }
+    }
+
+    /// Practice kinds that fit this moment, best first.
+    public var suggestedKinds: [PracticeKind] {
+        switch self {
+        case .earlyMorning: return [.meditation, .mindfulness, .prayer, .breathing]
+        case .morning: return [.mindfulness, .breathing, .meditation, .focus]
+        case .midday: return [.breakProtocol, .breathing, .movement]
+        case .afternoon: return [.breakProtocol, .breathing, .anchor, .movement]
+        case .evening: return [.prayer, .bodyScan, .meditation, .breathing]
+        case .night: return [.sleep, .bodyScan, .breathing]
+        }
+    }
+
+    public var palette: Palette {
+        switch self {
+        case .earlyMorning: return .dawn
+        case .morning: return .mist
+        case .midday: return .ocean
+        case .afternoon: return .stillwater
+        case .evening: return .dusk
+        case .night: return .night
+        }
+    }
+}
+
+/// Pomodoro-style work/break cycle: 50 min work → short break, every 2nd block → long break.
+public struct FocusCycle: Codable, Hashable, Sendable {
+    public var workMinutes: Int
+    public var blocksBeforeLongBreak: Int
+    public var shortBreakPracticeID: String
+    public var longBreakPracticeID: String
+
+    public init(workMinutes: Int = 50, blocksBeforeLongBreak: Int = 2, shortBreakPracticeID: String = "ultra-rest-short", longBreakPracticeID: String = "ultra-rest-long") {
+        self.workMinutes = workMinutes
+        self.blocksBeforeLongBreak = max(1, blocksBeforeLongBreak)
+        self.shortBreakPracticeID = shortBreakPracticeID
+        self.longBreakPracticeID = longBreakPracticeID
+    }
+
+    /// Which break follows the given (1-based) completed block.
+    public func breakPracticeID(afterBlock block: Int) -> String {
+        block > 0 && block % blocksBeforeLongBreak == 0 ? longBreakPracticeID : shortBreakPracticeID
+    }
+
+    public func isLongBreak(afterBlock block: Int) -> Bool {
+        block > 0 && block % blocksBeforeLongBreak == 0
+    }
+}

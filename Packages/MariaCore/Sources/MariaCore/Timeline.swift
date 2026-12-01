@@ -1,0 +1,235 @@
+import Foundation
+
+public enum BellSound: String, Codable, Sendable, CaseIterable {
+    /// Single bowl strike (segment start / interval).
+    case strike
+    /// Softer, higher bell (segment end).
+    case soft
+    /// Closing bell at the end of a practice.
+    case closing
+}
+
+/// Something the voice will say.
+public struct SpeechItem: Hashable, Sendable, Identifiable {
+    public var id: String
+    public var text: String
+    public var style: VoiceStyle
+
+    public init(id: String, text: String, style: VoiceStyle) {
+        self.id = id
+        self.text = text
+        self.style = style
+    }
+}
+
+public enum TimelineEventKind: Hashable, Sendable {
+    case segmentStart(Int)
+    case speak(SpeechItem)
+    case bell(BellSound)
+    case end
+}
+
+public struct TimelineEvent: Hashable, Sendable {
+    public var time: TimeInterval
+    public var kind: TimelineEventKind
+    /// Tie-breaker for events at the same time.
+    public var order: Int
+}
+
+/// The compiled, playable schedule of a practice.
+public struct Timeline: Sendable {
+    public let spec: PracticeSpec
+    public let starts: [TimeInterval]
+    public let duration: TimeInterval
+    public let events: [TimelineEvent]
+
+    /// Gap between a start bell and the voice so they don't collide.
+    public static let bellToVoiceGap: TimeInterval = 2.5
+
+    public init(spec: PracticeSpec) {
+        self.spec = spec
+        let starts = spec.segmentStarts
+        self.starts = starts
+        let total = spec.duration
+        self.duration = total
+
+        var events: [TimelineEvent] = []
+        var order = 0
+        func add(_ time: TimeInterval, _ kind: TimelineEventKind) {
+            events.append(TimelineEvent(time: time, kind: kind, order: order))
+            order += 1
+        }
+
+        for (index, segment) in spec.segments.enumerated() {
+            let start = starts[index]
+            let end = start + segment.duration
+            add(start, .segmentStart(index))
+            if segment.bell.atStart { add(start, .bell(.strike)) }
+            if !SpeechScript.plainText(segment.text).isEmpty {
+                let delay = segment.bell.atStart ? Timeline.bellToVoiceGap : 0
+                let style = segment.style ?? spec.style
+                add(min(start + delay, max(start, end - 0.5)), .speak(SpeechItem(id: "segment-\(segment.id.uuidString)", text: segment.text, style: style)))
+            }
+            if let interval = segment.bell.interval, interval >= 5 {
+                var t = start + interval
+                while t < end - 1 {
+                    add(t, .bell(.strike))
+                    t += interval
+                }
+            }
+            if segment.bell.atEnd && index < spec.segments.count - 1 {
+                add(max(start, end - 0.05), .bell(.soft))
+            }
+        }
+
+        for cue in spec.cues where cue.at < total {
+            let index = Timeline.segmentIndex(at: cue.at, starts: starts, segments: spec.segments)
+            let style = index.flatMap { spec.segments[$0].style } ?? spec.style
+            add(cue.at, .speak(SpeechItem(id: "cue-\(cue.id.uuidString)", text: cue.text, style: style)))
+        }
+
+        if total > 0 {
+            add(total, .bell(.closing))
+            add(total, .end)
+        }
+
+        self.events = events.sorted { a, b in
+            if a.time != b.time { return a.time < b.time }
+            return a.order < b.order
+        }
+    }
+
+    private static func segmentIndex(at time: TimeInterval, starts: [TimeInterval], segments: [Segment]) -> Int? {
+        guard !segments.isEmpty else { return nil }
+        var result = 0
+        for (i, start) in starts.enumerated() where start <= time {
+            result = i
+        }
+        return result
+    }
+
+    public func segmentIndex(at time: TimeInterval) -> Int? {
+        Timeline.segmentIndex(at: time, starts: starts, segments: spec.segments)
+    }
+
+    public func segmentElapsed(at time: TimeInterval) -> TimeInterval {
+        guard let i = segmentIndex(at: time) else { return 0 }
+        return max(0, time - starts[i])
+    }
+
+    public func segmentRemaining(at time: TimeInterval) -> TimeInterval {
+        guard let i = segmentIndex(at: time) else { return 0 }
+        return max(0, starts[i] + spec.segments[i].duration - time)
+    }
+
+    public func segmentProgress(at time: TimeInterval) -> Double {
+        guard let i = segmentIndex(at: time) else { return 0 }
+        let d = spec.segments[i].duration
+        return d > 0 ? min(1, max(0, (time - starts[i]) / d)) : 1
+    }
+
+    /// Index of the first event at or after `time`.
+    public func firstEventIndex(atOrAfter time: TimeInterval) -> Int {
+        events.firstIndex(where: { $0.time >= time - 0.0001 }) ?? events.count
+    }
+
+    public func nextSegmentStart(after time: TimeInterval) -> TimeInterval? {
+        starts.first(where: { $0 > time + 0.01 })
+    }
+
+    /// Jumps to the start of the current segment, or the previous one when we're in its first seconds.
+    public func previousSegmentStart(before time: TimeInterval, grace: TimeInterval = 3) -> TimeInterval {
+        guard let i = segmentIndex(at: time) else { return 0 }
+        if time - starts[i] > grace || i == 0 { return starts[i] }
+        return starts[i - 1]
+    }
+
+    /// Every speech item in time order (deduplicated by id).
+    public var speechItems: [SpeechItem] {
+        var seen = Set<String>()
+        var items: [SpeechItem] = []
+        for event in events {
+            if case .speak(let item) = event.kind, !seen.contains(item.id) {
+                seen.insert(item.id)
+                items.append(item)
+            }
+        }
+        return items
+    }
+
+    /// Breathing pattern active at `time`, if the current segment is a breathing segment.
+    public func breath(at time: TimeInterval) -> (pattern: BreathPattern, elapsed: TimeInterval)? {
+        guard let i = segmentIndex(at: time) else { return nil }
+        let segment = spec.segments[i]
+        guard segment.kind == .breathe else { return nil }
+        let pattern = segment.breath ?? .coherent
+        return (pattern, max(0, time - starts[i]))
+    }
+}
+
+// MARK: - Validation
+
+public struct PracticeWarning: Hashable, Sendable {
+    public var segmentIndex: Int?
+    public var message: String
+
+    public init(segmentIndex: Int? = nil, message: String) {
+        self.segmentIndex = segmentIndex
+        self.message = message
+    }
+}
+
+public enum PracticeValidator {
+    public static func warnings(for spec: PracticeSpec) -> [PracticeWarning] {
+        var warnings: [PracticeWarning] = []
+        if spec.title.trimmed.isEmpty { warnings.append(.init(message: "The practice has no title.")) }
+        if spec.segments.isEmpty { warnings.append(.init(message: "The practice has no segments.")) }
+
+        let starts = spec.segmentStarts
+        // Track when the voice will be busy until, to detect overlapping speech.
+        var speech: [(start: TimeInterval, end: TimeInterval, label: String)] = []
+
+        for (i, segment) in spec.segments.enumerated() {
+            let label = segment.title.isEmpty ? "Segment \(i + 1)" : "“\(segment.title)”"
+            if segment.duration <= 0 {
+                warnings.append(.init(segmentIndex: i, message: "\(label) has no duration."))
+            }
+            if segment.kind == .breathe && segment.breath == nil {
+                warnings.append(.init(segmentIndex: i, message: "\(label) is a breathing segment without a pattern – Coherent 5.5 will be used."))
+            }
+            let style = segment.style ?? spec.style
+            let spoken = SpeechScript.estimatedDuration(segment.text, style: style)
+            if spoken > 0 {
+                let delay = segment.bell.atStart ? Timeline.bellToVoiceGap : 0
+                let start = starts[i] + delay
+                speech.append((start, start + spoken, label))
+                if spoken + delay > segment.duration + 0.5 {
+                    warnings.append(.init(segmentIndex: i, message: "\(label): the spoken text (~\(Int(spoken.rounded())) s) is longer than the segment (\(TimeCode.short(segment.duration)))."))
+                }
+            }
+        }
+
+        for cue in spec.cues {
+            if cue.at >= spec.duration {
+                warnings.append(.init(message: "A cue at \(TimeCode.clock(cue.at)) is after the end of the practice."))
+                continue
+            }
+            let index = Timeline(spec: spec).segmentIndex(at: cue.at)
+            let style = index.flatMap { spec.segments[$0].style } ?? spec.style
+            let spoken = SpeechScript.estimatedDuration(cue.text, style: style)
+            speech.append((cue.at, cue.at + spoken, "the cue at \(TimeCode.clock(cue.at))"))
+        }
+
+        let sorted = speech.sorted { $0.start < $1.start }
+        if sorted.count > 1 {
+            for i in 1..<sorted.count {
+                let previous = sorted[i - 1]
+                let current = sorted[i]
+                if current.start < previous.end - 0.75 {
+                    warnings.append(.init(message: "Voice overlap: \(current.label) starts while \(previous.label) is still speaking (~\(Int((previous.end - current.start).rounded())) s)."))
+                }
+            }
+        }
+        return warnings
+    }
+}
