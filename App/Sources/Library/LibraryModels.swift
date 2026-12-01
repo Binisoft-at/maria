@@ -136,6 +136,7 @@ enum CSVExport {
         return url
     }
 
+    @MainActor
     static func url(for practices: [Practice], name: String) -> URL {
         fileURL(csv: MariaCSV.export(LibraryService.exportBundle(practices: practices)), name: name)
     }
