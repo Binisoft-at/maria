@@ -24,6 +24,12 @@ fi
 echo "::group::Errors ($platform)"
 grep -E "error:|fatal error|\*\* BUILD FAILED" "$log" | sort -u | head -200 || true
 echo "::endgroup::"
+echo "==== RESULT ($platform) ===="
+grep -E "\*\* BUILD (SUCCEEDED|FAILED) \*\*" "$log" | tail -1 || true
+echo "Swift compile steps per target:"
+grep -E "^SwiftCompile normal" "$log" | grep -oE "in target '[^']+'" | sort | uniq -c || true
+echo "==== WARNINGS ($platform, unique, first 60) ===="
+grep -E "^/.*warning:" "$log" | sed -E 's#^.*/(App|Shared|Watch|Packages)/#\1/#' | sort -u | head -60 || true
 echo "==== ERROR SUMMARY ($platform) ===="
 grep -E "^/.*error:" "$log" | sed -E 's#^.*/(App|Shared|Watch|Packages)/#\1/#' | sort -u | head -150 || true
 exit $status
