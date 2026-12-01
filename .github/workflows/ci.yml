@@ -15,7 +15,7 @@ concurrency:
 jobs:
   apple:
     name: Build iOS + watchOS + macOS
-    runs-on: macos-latest
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4

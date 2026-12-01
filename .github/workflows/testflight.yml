@@ -34,7 +34,7 @@ jobs:
     name: TestFlight (${{ matrix.platform }})
     needs: secrets-check
     if: needs.secrets-check.outputs.ready == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
