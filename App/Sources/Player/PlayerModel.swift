@@ -283,7 +283,9 @@ final class PlayerModel: Identifiable {
                 // The segment intro is about to be spoken – don't talk over it.
                 return
             }
-            voice.speak(breathItem(for: state.phase), voiceID: resolvedVoiceID, volume: Float(Prefs.double(Prefs.voiceVolume)) * 0.85) {}
+            voice.speak(breathItem(for: state.phase), voiceID: resolvedVoiceID, volume: Float(Prefs.double(Prefs.voiceVolume)) * 0.85) { [weak self] in
+                self?.ambient.duck(false)
+            }
         }
     }
 

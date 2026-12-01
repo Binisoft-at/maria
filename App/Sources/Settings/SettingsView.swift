@@ -88,6 +88,16 @@ struct SettingsForm: View {
                 }
                 Button { onboardingDone = false } label: { Label("Show welcome again", systemImage: "sparkles") }
                 LabeledContent("Version", value: AppConfig.version)
+                #if DEBUG
+                Button("Initialize iCloud schema (development)") {
+                    do {
+                        try CloudKitSchemaInitializer.run()
+                        app.show("Schema sent to CloudKit Development – now deploy it in the CloudKit Console")
+                    } catch {
+                        app.show("Schema init failed: \(error.localizedDescription)")
+                    }
+                }
+                #endif
                 LabeledContent("Sync", value: MariaStore.isSyncing ? "iCloud" : "This device")
                 Text(MariaStore.syncDescription).font(.caption).foregroundStyle(.secondary)
             }
