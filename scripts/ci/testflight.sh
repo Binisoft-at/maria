@@ -22,6 +22,43 @@ else
 fi
 chmod 600 "$key_path"
 
+# --- Per-run development certificate (see scripts/ci/asc_cert.py for why) -------------
+work="${RUNNER_TEMP:-/tmp}/maria-signing-$platform"
+rm -rf "$work"; mkdir -p "$work"
+python3 -m venv "$work/venv"
+"$work/venv/bin/pip" install --quiet --disable-pip-version-check pyjwt cryptography
+export ASC_KEY_PATH="$key_path"
+"$work/venv/bin/python" scripts/ci/asc_cert.py create "$work/cert"
+cert_id=$(cat "$work/cert/cert_id")
+p12_password=$(cat "$work/cert/p12_password")
+
+keychain="$work/ci.keychain-db"
+keychain_password=$(uuidgen)
+original_keychains=$(security list-keychains -d user | tr -d '"' | xargs)
+
+cleanup() {
+  echo "Cleaning up signing material…"
+  "$work/venv/bin/python" scripts/ci/asc_cert.py revoke "$cert_id" || echo "::warning::Could not revoke CI certificate $cert_id – revoke it in the developer portal."
+  security list-keychains -d user -s $original_keychains || true
+  security delete-keychain "$keychain" || true
+  rm -rf "$work/cert"
+}
+trap cleanup EXIT
+
+security create-keychain -p "$keychain_password" "$keychain"
+security set-keychain-settings -lut 21600 "$keychain"
+security unlock-keychain -p "$keychain_password" "$keychain"
+security import "$work/cert/identity.p12" -k "$keychain" -P "$p12_password" -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+# Apple WWDR G3 intermediate so the new certificate chains to a trusted root.
+curl -fsSL -o "$work/AppleWWDRCAG3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer \
+  && security import "$work/AppleWWDRCAG3.cer" -k "$keychain" -T /usr/bin/codesign > /dev/null 2>&1 || true
+security list-keychains -d user -s "$keychain" $original_keychains
+security default-keychain -d user -s "$keychain"
+echo "Signing identities available:"
+security find-identity -v -p codesigning "$keychain" | sed -E 's/[0-9A-F]{40}/<hash>/'
+# ---------------------------------------------------------------------------------------
+
 auth=(-allowProvisioningUpdates
       -authenticationKeyPath "$key_path"
       -authenticationKeyID "$ASC_KEY_ID"

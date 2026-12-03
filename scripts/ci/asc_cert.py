@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Per-run Apple Development certificate for CI, via the App Store Connect API.
+
+GitHub's macOS runners are clones of one image, so Xcode sees every runner as the
+same "machine". A development certificate created by one run is useless to the next
+(the private key is gone), and Xcode refuses to create a new one. Instead, each run
+creates its own certificate here, signs with it, and revokes it afterwards.
+
+Only the certificate created by this run is ever revoked.
+
+  asc_cert.py create <out_dir>   -> key.pem, cert.pem, identity.p12, cert_id, p12_password
+  asc_cert.py revoke <cert_id>
+
+Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (path to the .p8)
+Requires: pyjwt, cryptography
+"""
+import base64
+import json
+import os
+import secrets
+import sys
+import time
+import urllib.error
+import urllib.request
+
+import jwt
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import pkcs12
+from cryptography.x509.oid import NameOID
+
+API = "https://api.appstoreconnect.apple.com/v1"
+
+
+def token() -> str:
+    key = open(os.environ["ASC_KEY_PATH"], "rb").read()
+    now = int(time.time())
+    payload = {"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"}
+    return jwt.encode(payload, key, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+
+
+def request(method: str, path: str, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(API + path, data=data, method=method)
+    req.add_header("Authorization", "Bearer " + token())
+    if data is not None:
+        req.add_header("Content-Type", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")
+        raise SystemExit(f"App Store Connect API {method} {path} failed: HTTP {e.code}\n{detail}")
+
+
+def create(out_dir: str) -> None:
+    os.makedirs(out_dir, exist_ok=True)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    csr = (
+        x509.CertificateSigningRequestBuilder()
+        .subject_name(x509.Name([
+            x509.NameAttribute(NameOID.COMMON_NAME, "Maria CI"),
+            x509.NameAttribute(NameOID.COUNTRY_NAME, "AT"),
+        ]))
+        .sign(key, hashes.SHA256())
+    )
+    csr_pem = csr.public_bytes(serialization.Encoding.PEM).decode()
+    result = request("POST", "/certificates", {
+        "data": {
+            "type": "certificates",
+            "attributes": {"certificateType": "DEVELOPMENT", "csrContent": csr_pem},
+        }
+    })
+    data = result["data"]
+    cert_id = data["id"]
+    cert_der = base64.b64decode(data["attributes"]["certificateContent"])
+    cert = x509.load_der_x509_certificate(cert_der)
+
+    password = secrets.token_urlsafe(18)
+    # Legacy PKCS#12 encryption: macOS `security import` does not read the newer AES variant.
+    encryption = (
+        serialization.PrivateFormat.PKCS12.encryption_builder()
+        .kdf_rounds(50000)
+        .key_cert_algorithm(pkcs12.PBES.PBESv1SHA1And3KeyTripleDESCBC)
+        .hmac_hash(hashes.SHA1())
+        .build(password.encode())
+    )
+    p12 = pkcs12.serialize_key_and_certificates(b"Maria CI", key, cert, None, encryption)
+
+    with open(os.path.join(out_dir, "identity.p12"), "wb") as f:
+        f.write(p12)
+    with open(os.path.join(out_dir, "p12_password"), "w") as f:
+        f.write(password)
+    with open(os.path.join(out_dir, "cert_id"), "w") as f:
+        f.write(cert_id)
+    name = data["attributes"].get("name") or data["attributes"].get("displayName") or ""
+    print(f"Created development certificate {cert_id} ({name}), expires {data['attributes'].get('expirationDate')}")
+
+
+def revoke(cert_id: str) -> None:
+    request("DELETE", f"/certificates/{cert_id}")
+    print(f"Revoked CI development certificate {cert_id}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] not in ("create", "revoke"):
+        raise SystemExit(__doc__)
+    if sys.argv[1] == "create":
+        create(sys.argv[2])
+    else:
+        revoke(sys.argv[2])
