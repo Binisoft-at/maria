@@ -24,7 +24,7 @@ Meditation, breathing, break protocols, prayers and situational “anchors” in
 
 ```bash
 brew install xcodegen
-cp Config/Local.xcconfig.example Config/Local.xcconfig   # put your Team ID in
+cp Config/Local.xcconfig.example Config/Local.xcconfig   # put your Team ID in (branch: main)
 make open
 ```
 

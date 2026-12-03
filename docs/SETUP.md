@@ -18,6 +18,8 @@ The session could only create it as private. Public = free macOS CI minutes.
 GitHub → [Binisoft-at/maria → Settings](https://github.com/Binisoft-at/maria/settings) → *Danger Zone* → **Change visibility** → **Public**.
 Nothing secret is in the repo: no keys, certificates or profiles; the ElevenLabs key lives only in your Keychain.
 
+Then **Settings → General → Default branch** → switch to `main`, and delete the old `wip/core` branch on the [Branches](https://github.com/Binisoft-at/maria/branches) page. (GitHub made `wip/core` the default because it was pushed first; it only contains the early core package.)
+
 ## 1 · Apple Developer portal
 [developer.apple.com/account/resources/identifiers/list](https://developer.apple.com/account/resources/identifiers/list)
 
@@ -50,13 +52,20 @@ Then in the app: **TestFlight** → Internal Testing → **+** → group `Biniso
 | `ASC_KEY_P8` | Full content of `AuthKey_<KeyID>.p8`, including the BEGIN/END lines (base64 also works) |
 
 ## 4 · First TestFlight build
-[Actions → TestFlight](https://github.com/Binisoft-at/maria/actions/workflows/testflight.yml) → **Run workflow** (branch `main`). Every later push to `main` uploads automatically; the build number is the workflow run number. Builds show up in TestFlight after Apple’s processing (5–30 min).
+[Actions → TestFlight](https://github.com/Binisoft-at/maria/actions/workflows/testflight.yml) → **Run workflow** → pick branch `main` in the dropdown. Every later push to `main` uploads automatically; the build number is the workflow run number. Builds show up in TestFlight after Apple’s processing (5–30 min).
 
-## 5 · CloudKit schema (before relying on sync in TestFlight)
-TestFlight uses the CloudKit **Production** environment, which only knows record types you deployed.
-1. On your Mac: `brew install xcodegen`, clone the repo, `cp Config/Local.xcconfig.example Config/Local.xcconfig` and put your Team ID in, `make open`.
-2. Run the **Maria-macOS** scheme (Debug, signed into iCloud) → Settings (⌘,) → About → **Initialize iCloud schema (development)**.
-3. [CloudKit Console](https://icloud.developer.apple.com/dashboard) → `iCloud.at.binisoft.maria` → **Schema** → **Deploy Schema Changes…** → Deploy to Production.
+## 5 · CloudKit schema (once, before relying on sync in TestFlight)
+TestFlight uses the CloudKit **Production** environment, which only knows record types that were deployed from **Development**. Development stays empty until a development build of Maria has run, so there is nothing to deploy before this:
+1. In Terminal (replace the Team ID):
+   ```bash
+   git clone -b main https://github.com/Binisoft-at/maria.git && cd maria
+   echo 'DEVELOPMENT_TEAM = ABCDE12345' > Config/Local.xcconfig
+   brew install xcodegen   # once
+   make open
+   ```
+2. In Xcode choose the **Maria-macOS** scheme and **My Mac**, press ⌘R. On a signing error: project → target Maria-macOS → Signing & Capabilities → Team. The Mac must be signed into iCloud.
+3. In the running app: **Maria → Settings… (⌘,) → About → Initialize iCloud schema (development)**. This creates all five record types (CD_Practice, CD_PracticeCollection, CD_Situation, CD_SessionLog, CD_Reminder) in Development.
+4. [CloudKit Console](https://icloud.developer.apple.com/dashboard) → `iCloud.at.binisoft.maria` → **Deploy Schema Changes…** → Deploy to Production.
 
 ## 6 · Voice (in the app)
 1. [elevenlabs.io → Voice Library](https://elevenlabs.io/app/voice-library) → find **Dallin** → *Add to my voices* (and one female voice you like).
