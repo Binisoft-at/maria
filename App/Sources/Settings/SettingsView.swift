@@ -242,10 +242,14 @@ struct SettingsForm: View {
 
     private func slider(_ title: String, value: Binding<Double>, symbol: String) -> some View {
         HStack {
-            Label(title, systemImage: symbol)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minWidth: 128, alignment: .leading)
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .foregroundStyle(.tint)
+                    .frame(width: 24)
+                Text(title).lineLimit(1)
+            }
+            .frame(width: 130, alignment: .leading)
+            .accessibilityElement(children: .combine)
             Slider(value: value, in: 0...1)
         }
     }

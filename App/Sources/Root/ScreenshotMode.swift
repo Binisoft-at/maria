@@ -18,7 +18,8 @@ enum ScreenshotMode {
     static func prepare(app: AppModel, context: ModelContext) async {
         guard let screen else { return }
         if wantsDemoData { insertDemoData(context) }
-        try? await Task.sleep(nanoseconds: 500_000_000)
+        // Let the navigation stacks mount before pushing onto them.
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
         func practice(_ id: String) -> Practice? { LibraryService.practice(externalID: id, in: context) }
         switch screen {
         case "today": app.tab = .today

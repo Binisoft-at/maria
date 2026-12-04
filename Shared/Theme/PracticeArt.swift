@@ -135,14 +135,15 @@ struct PracticeArt: View {
                 }
             }
             let orbRect = CGRect(x: orbX - radius, y: orbY - radius, width: radius * 2, height: radius * 2)
-            context.fill(Path(ellipseIn: orbRect), with: .linearGradient(
+            var disc = Path(ellipseIn: orbRect)
+            if motif == .night {
+                // A real crescent: the disc minus an offset disc, so the sky shows through.
+                let shift = radius * 0.62
+                disc = disc.subtracting(Path(ellipseIn: orbRect.offsetBy(dx: shift, dy: -shift * 0.4)))
+            }
+            context.fill(disc, with: .linearGradient(
                 Gradient(colors: [Color.white.opacity(0.96), glowColor.opacity(0.92)]),
                 startPoint: CGPoint(x: orbRect.minX, y: orbRect.minY), endPoint: CGPoint(x: orbRect.maxX, y: orbRect.maxY)))
-            if motif == .night {
-                // Crescent: cut the orb with a disc in the sky colour.
-                let shift = radius * 0.55
-                context.fill(Path(ellipseIn: orbRect.offsetBy(dx: shift, dy: -shift * 0.35)), with: .color(skyTop.mix(with: c[1], by: 0.35)))
-            }
         }
 
         // Terrain layers, back to front

@@ -47,15 +47,23 @@ xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --
 xcrun simctl install "$udid" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 
-# Sanity check: a launch without output capture must work (it also seeds the local store).
-if xcrun simctl launch "$udid" "$bundle" -MariaScreenshot none > build/logs/plain-launch.txt 2>&1; then echo "Plain launch: ok"; else echo "Plain launch FAILED"; cat build/logs/plain-launch.txt; fi
-sleep 15
-xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
-
 mkdir -p "$out/logs"
 crash_dir="$HOME/Library/Logs/DiagnosticReports"
 data_dir=$(xcrun simctl get_app_container "$udid" "$bundle" data)
 ready="$data_dir/Documents/screenshot-ready.txt"
+# Warm-up launch: seeds the local store, inserts the demo data and compiles shaders,
+# so the first real screenshots don't race a cold start.
+rm -f "$ready"
+if xcrun simctl launch "$udid" "$bundle" -MariaScreenshot today -MariaDemoData -onboarding.done YES > build/logs/warmup-launch.txt 2>&1; then
+  waited=0
+  while [ ! -f "$ready" ] && [ "$waited" -lt 150 ]; do sleep 1; waited=$((waited + 1)); done
+  echo "Warm-up launch ready after ${waited}s"
+else
+  echo "Warm-up launch FAILED"; cat build/logs/warmup-launch.txt
+fi
+sleep 5
+xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
+
 shoot() {   # shoot <name> <settle seconds> <screen> [extra launch args…]
   local name=$1 settle=$2 screen=$3; shift 3
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true

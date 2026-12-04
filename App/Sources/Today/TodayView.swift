@@ -107,6 +107,8 @@ struct TodayView: View {
                 } label: {
                     Label("Begin", systemImage: "play.fill")
                         .font(.headline)
+                        .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                 }
@@ -114,8 +116,10 @@ struct TodayView: View {
                 .tint(practice.palette.middle)
                 Text(practice.durationText)
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
                     .opacity(0.9)
-                Spacer()
+                Spacer(minLength: 8)
                 if canShuffle {
                     Button {
                         withAnimation(.snappy) { suggestionShift += 1 }
@@ -123,10 +127,12 @@ struct TodayView: View {
                     } label: {
                         Image(systemName: "arrow.triangle.2.circlepath")
                             .font(.subheadline.weight(.semibold))
-                            .frame(width: 40, height: 40)
+                            .foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Circle())
                     }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(.plain)
+                    .glassEffect(.clear.interactive(), in: .circle)
                     .accessibilityLabel("Something else")
                 }
             }
