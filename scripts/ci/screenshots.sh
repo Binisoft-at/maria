@@ -29,10 +29,18 @@ print(best[2] + " · " + best[3], file=sys.stderr)
 ')
 echo "Simulator: $udid"
 
-xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
+# Ad-hoc signed so the app's entitlements (iCloud, app group) are embedded like on a device.
+if ! xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
   -destination "id=$udid" -derivedDataPath build/DD \
-  CODE_SIGNING_ALLOWED=NO build > build/logs/screenshots-build.log 2>&1 || {
-    grep -E "error:" build/logs/screenshots-build.log | sort -u | head -60; exit 1; }
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+  build > build/logs/screenshots-build.log 2>&1; then
+  echo "Ad-hoc signed build failed – falling back to an unsigned build:"
+  grep -E "error:" build/logs/screenshots-build.log | sort -u | head -20
+  xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
+    -destination "id=$udid" -derivedDataPath build/DD \
+    CODE_SIGNING_ALLOWED=NO build > build/logs/screenshots-build.log 2>&1 || {
+      grep -E "error:" build/logs/screenshots-build.log | sort -u | head -60; exit 1; }
+fi
 app=$(find build/DD/Build/Products -maxdepth 2 -name "Maria.app" -path "*iphonesimulator*" | head -1)
 echo "App: $app"
 
@@ -42,20 +50,34 @@ xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --
 xcrun simctl install "$udid" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 
+mkdir -p "$out/logs"
+crash_dir="$HOME/Library/Logs/DiagnosticReports"
 shoot() {   # shoot <name> <wait seconds> <screen> [extra launch args…]
   local name=$1 wait=$2 screen=$3; shift 3
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
-  xcrun simctl launch "$udid" "$bundle" -MariaScreenshot "$screen" -MariaDemoData \
+  local before
+  before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
+  xcrun simctl launch --stdout="$out/logs/$name.out.txt" --stderr="$out/logs/$name.err.txt" "$udid" "$bundle" \
+    -MariaScreenshot "$screen" -MariaDemoData \
     -onboarding.done YES -session.countdown 0 -voice.provider apple "$@" >/dev/null
   sleep "$wait"
   xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1
-  echo "  $name"
+  local running="running"
+  xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q "$bundle" || running="NOT RUNNING"
+  echo "  $name ($running)"
+  local after
+  after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
+  if [ "$after" != "$before" ]; then
+    latest=$(ls -t "$crash_dir" | head -1)
+    cp "$crash_dir/$latest" "$out/logs/$name.crash.txt" 2>/dev/null || true
+    echo "    crash report: $latest"
+  fi
 }
 
 for appearance in light dark; do
   xcrun simctl ui "$udid" appearance "$appearance"
   echo "Appearance: $appearance"
-  shoot "01-today-$appearance" 14 today
+  shoot "01-today-$appearance" 25 today
   shoot "02-library-$appearance" 8 library
   shoot "03-detail-$appearance" 8 detail
   shoot "04-player-ready-$appearance" 8 player-ready
@@ -71,3 +93,12 @@ for appearance in light dark; do
   shoot "14-settings-$appearance" 8 settings
 done
 ls -la "$out"
+echo "===== First launch stderr (light/today) ====="
+head -c 6000 "$out/logs/01-today-light.err.txt" 2>/dev/null || true
+for c in "$out"/logs/*.crash.txt; do
+  [ -f "$c" ] || continue
+  echo "===== $(basename "$c") ====="
+  grep -E "Exception Type|Termination Reason|Crashed Thread|Application Specific|^\"exception\"|\"type\"|asi|Thread [0-9]+ Crashed" "$c" | head -20
+  sed -n '1,120p' "$c" | grep -E "Maria|SwiftData|libswift|fatal|Fatal" | head -30
+  break
+done
