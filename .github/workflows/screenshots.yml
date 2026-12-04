@@ -1,0 +1,41 @@
+name: UI screenshots
+
+# Debug build in the iPhone simulator → screenshots of every main screen (light + dark),
+# force-pushed to the `ui-snapshots` branch so they can be reviewed without downloading artifacts.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Simulator screenshots
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: scripts/ci/select-xcode.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Take screenshots
+        run: scripts/ci/screenshots.sh
+      - name: Publish to ui-snapshots branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd build/screenshots
+          printf 'Screenshots of %s (%s)\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > README.md
+          git init -q
+          git checkout -q -b snapshots
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screenshots ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" snapshots:refs/heads/ui-snapshots
+          echo "Pushed to ui-snapshots"

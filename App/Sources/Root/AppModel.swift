@@ -70,6 +70,11 @@ final class AppModel {
     var isPlayerPresented = false
     var toast: String?
     var libraryCollectionFilter: String?
+    var todayPath = NavigationPath()
+    var libraryPath = NavigationPath()
+    var anchorsPath = NavigationPath()
+    var journalPath = NavigationPath()
+    var searchPath = NavigationPath()
 
     let voice = VoiceService()
     let focus = FocusTimer()

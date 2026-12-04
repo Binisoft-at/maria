@@ -67,19 +67,19 @@ struct RootView: View {
         #if os(iOS)
         TabView(selection: $app.tab) {
             Tab(MainTab.today.title, systemImage: MainTab.today.symbol, value: MainTab.today) {
-                NavigationStack { TodayView() }
+                NavigationStack(path: $app.todayPath) { TodayView() }
             }
             Tab(MainTab.library.title, systemImage: MainTab.library.symbol, value: MainTab.library) {
-                NavigationStack { LibraryView() }
+                NavigationStack(path: $app.libraryPath) { LibraryView() }
             }
             Tab(MainTab.anchors.title, systemImage: MainTab.anchors.symbol, value: MainTab.anchors) {
-                NavigationStack { AnchorsView() }
+                NavigationStack(path: $app.anchorsPath) { AnchorsView() }
             }
             Tab(MainTab.journal.title, systemImage: MainTab.journal.symbol, value: MainTab.journal) {
-                NavigationStack { JournalView() }
+                NavigationStack(path: $app.journalPath) { JournalView() }
             }
             Tab(value: MainTab.search, role: .search) {
-                NavigationStack { SearchView() }
+                NavigationStack(path: $app.searchPath) { SearchView() }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -91,13 +91,11 @@ struct RootView: View {
             MacSidebar()
                 .navigationSplitViewColumnWidth(min: 210, ideal: 230)
         } detail: {
-            NavigationStack {
-                switch app.macSelection ?? .today {
-                case .today: TodayView()
-                case .library, .search: LibraryView()
-                case .anchors: AnchorsView()
-                case .journal: JournalView()
-                }
+            switch app.macSelection ?? .today {
+            case .today: NavigationStack(path: $app.todayPath) { TodayView() }
+            case .library, .search: NavigationStack(path: $app.libraryPath) { LibraryView() }
+            case .anchors: NavigationStack(path: $app.anchorsPath) { AnchorsView() }
+            case .journal: NavigationStack(path: $app.journalPath) { JournalView() }
             }
         }
         .sheet(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
@@ -120,6 +118,9 @@ struct RootView: View {
         rescheduleReminders()
         SharedSummary.update(context: context)
         consumePendingLaunch()
+        #if DEBUG
+        await ScreenshotMode.prepare(app: app, context: context)
+        #endif
         if app.voice.hasAPIKey {
             await app.voice.refreshAccount()
         }

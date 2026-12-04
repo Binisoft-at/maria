@@ -474,6 +474,18 @@ final class PlayerModel: Identifiable {
 
     var loggedEntry: SessionLog? { log }
 
+    #if DEBUG
+    /// Screenshot mode only: show the completion screen of a full session.
+    func debugShowCompletion() {
+        startedAt = Date().addingTimeInterval(-baseSpec.duration)
+        elapsed = baseSpec.duration
+        moodBefore = 2
+        phase = .playing
+        finish(completed: true)
+        moodAfter = 4
+    }
+    #endif
+
     /// "Again" after a finished session: back to the ready screen with a fresh check-in.
     func prepareAgain() {
         guard phase == .finished else { return }
