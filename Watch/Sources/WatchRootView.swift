@@ -66,6 +66,13 @@ struct WatchRootView: View {
                         }
                     }
                 }
+                Section("iCloud") {
+                    LabeledContent("Upload", value: SyncMonitor.shared.line(SyncMonitor.shared.lastExport))
+                    LabeledContent("Download", value: SyncMonitor.shared.line(SyncMonitor.shared.lastImport))
+                    if let error = SyncMonitor.shared.lastError {
+                        Text(error).font(.caption2).foregroundStyle(.orange)
+                    }
+                }
                 Section("Settings") {
                     Stepper("Goal \(goal) min", value: $goal, in: 5...120, step: 5)
                     Toggle("Apple Health", isOn: $healthEnabled)

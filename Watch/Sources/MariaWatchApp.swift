@@ -4,7 +4,12 @@ import MariaCore
 
 @main
 struct MariaWatchApp: App {
-    private let container = MariaStore.shared
+    private let container: ModelContainer
+
+    init() {
+        SyncMonitor.shared.start()
+        container = MariaStore.shared
+    }
 
     var body: some Scene {
         WindowGroup {

@@ -9,6 +9,7 @@ struct MariaApp: App {
 
     init() {
         Prefs.registerDefaults()
+        SyncMonitor.shared.start()
         _app = State(initialValue: AppModel())
         container = MariaStore.shared
         BellPlayer.warmUp()

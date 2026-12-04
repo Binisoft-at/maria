@@ -81,6 +81,7 @@ struct SettingsForm: View {
                 }
                 .pickerStyle(.segmented)
             }
+            syncSection
             dataSection
             Section("About") {
                 Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .guide } } label: {
@@ -98,8 +99,6 @@ struct SettingsForm: View {
                     }
                 }
                 #endif
-                LabeledContent("Sync", value: MariaStore.isSyncing ? "iCloud" : "This device")
-                Text(MariaStore.syncDescription).font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -299,6 +298,39 @@ struct SettingsForm: View {
         } footer: {
             Text("Reminders sync to all your devices; each device schedules its own notifications.")
         }
+    }
+
+    // MARK: iCloud sync
+
+    private var sync: SyncMonitor { SyncMonitor.shared }
+
+    private var accountText: String {
+        switch sync.account {
+        case .unknown: return "Checking…"
+        case .available: return "Signed in"
+        case .unavailable(let reason): return reason
+        }
+    }
+
+    private var syncSection: some View {
+        Section {
+            LabeledContent("Store", value: MariaStore.isSyncing ? "iCloud" : "This device only")
+            LabeledContent("iCloud account", value: accountText)
+            LabeledContent("Connected", value: sync.line(sync.setup))
+            LabeledContent("Last upload", value: sync.line(sync.lastExport))
+            LabeledContent("Last download", value: sync.line(sync.lastImport))
+            if let error = sync.lastError {
+                Text(error).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+            }
+            if !MariaStore.isSyncing {
+                Text(MariaStore.syncDescription).font(.caption).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("iCloud sync")
+        } footer: {
+            Text("Changes reach your other devices within about a minute while Maria is open there. ✓ = worked, ✗ = failed (details in orange).")
+        }
+        .task { await sync.refreshAccount() }
     }
 
     // MARK: Data
