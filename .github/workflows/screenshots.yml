@@ -37,5 +37,7 @@ jobs:
           git checkout -q -b snapshots
           git add .
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screenshots ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" snapshots:refs/heads/ui-snapshots
-          echo "Pushed to ui-snapshots"
+          target="ui-snapshots"
+          if [ "$GITHUB_REF_NAME" != "main" ]; then target="snapshots-${GITHUB_REF_NAME//\//-}"; fi
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "snapshots:refs/heads/$target"
+          echo "Pushed to $target"
