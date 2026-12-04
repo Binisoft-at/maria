@@ -430,24 +430,32 @@ struct PracticeDetailView: View {
                         }
                     }
                 } label: {
-                    Image(systemName: (style ?? spec.style).symbol)
-                        .font(.headline)
-                        .frame(width: 52, height: 52)
+                    HStack(spacing: 6) {
+                        Image(systemName: (style ?? spec.style).symbol)
+                        Text((style ?? spec.style).title)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2).opacity(0.6)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 6)
+                    .frame(height: 44)
                 }
                 .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .accessibilityLabel("Voice style")
+                .buttonBorderShape(.capsule)
+                .accessibilityLabel("Voice style: \((style ?? spec.style).title)")
                 Button {
                     app.play(practice, context: context, style: style)
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Image(systemName: "play.fill")
                         Text("Begin")
                         Text("· \(TimeCode.minutes(spec.duration))").opacity(0.8)
                     }
                     .font(.headline)
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .frame(height: 44)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(spec.palette.middle)

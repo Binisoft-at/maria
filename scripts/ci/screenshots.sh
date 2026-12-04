@@ -72,7 +72,7 @@ shoot() {   # shoot <name> <settle seconds> <screen> [extra launch args…]
   before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
   xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
     -MariaScreenshot "$screen" -MariaDemoData \
-    -onboarding.done YES -session.countdown 0 -voice.provider apple "$@" > "$out/logs/$name.launch.txt" 2>&1 \
+    -onboarding.done YES -session.countdown 0 -session.autoDim NO -voice.provider apple "$@" > "$out/logs/$name.launch.txt" 2>&1 \
     || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
   # The app writes the ready file once the screen is open (ScreenshotMode.signalReady).
   local waited=0
@@ -101,7 +101,7 @@ for appearance in light dark; do
   shoot "05-player-$appearance" 7 player
   shoot "06-player-breath-$appearance" 6 player-breath
   shoot "07-anchors-$appearance" 3 anchors
-  shoot "08-journal-$appearance" 3 journal
+  shoot "08-journal-$appearance" 8 journal
   shoot "09-import-$appearance" 3 import
   shoot "10-breathe-$appearance" 4 breathe
   shoot "11-onboarding-$appearance" 3 onboarding -onboarding.done NO

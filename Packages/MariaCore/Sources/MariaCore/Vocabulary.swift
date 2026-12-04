@@ -203,7 +203,7 @@ public enum VoiceStyle: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var symbol: String {
         switch self {
-        case .meditative: return "circle.dotted"
+        case .meditative: return "leaf"
         case .calm: return "water.waves"
         case .neutral: return "text.bubble"
         case .motivational: return "bolt.heart"
