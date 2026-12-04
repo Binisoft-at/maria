@@ -47,20 +47,10 @@ xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --
 xcrun simctl install "$udid" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 
-echo "===== Diagnostics ====="
-plutil -p "$app/Info.plist" | grep -E "MinimumOSVersion|DTPlatformName|DTSDKName|UIDeviceFamily|CFBundleSupportedPlatforms|CFBundleExecutable|UIRequiredDeviceCapabilities" || true
-lipo -info "$app/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")" || true
-codesign -dv "$app" 2>&1 | grep -E "Identifier|Format|Signature|TeamIdentifier" || true
-ls "$app" | head -40
-xcrun simctl listapps "$udid" 2>/dev/null | grep -A12 "\"$bundle\"" | head -16 || true
-if xcrun simctl launch "$udid" com.apple.Preferences >/dev/null 2>&1; then echo "Settings app launches: yes"; else echo "Settings app launches: NO"; fi
-sleep 3; xcrun simctl terminate "$udid" com.apple.Preferences >/dev/null 2>&1 || true
-if xcrun simctl launch "$udid" "$bundle" > build/logs/plain-launch.txt 2>&1; then echo "Plain launch: yes"; else echo "Plain launch: NO"; cat build/logs/plain-launch.txt; fi
-sleep 4
-xcrun simctl spawn "$udid" log show --last 2m --style compact \
-  --predicate 'process == "SpringBoard" OR process == "runningboardd" OR process == "launchd_sim" OR process == "installcoordinationd" OR subsystem == "com.apple.FrontBoard"' 2>/dev/null \
-  | grep -iE "maria|denied|deny|refus|not allowed|policy|signature|placeholder" | tail -40 || true
-echo "===== End diagnostics ====="
+# Sanity check: a plain launch (no arguments, no output capture) must work.
+if xcrun simctl launch "$udid" "$bundle" > build/logs/plain-launch.txt 2>&1; then echo "Plain launch: ok"; else echo "Plain launch FAILED"; cat build/logs/plain-launch.txt; fi
+sleep 2
+xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
 
 mkdir -p "$out/logs"
 crash_dir="$HOME/Library/Logs/DiagnosticReports"
@@ -69,7 +59,7 @@ shoot() {   # shoot <name> <wait seconds> <screen> [extra launch args…]
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
   local before
   before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
-  xcrun simctl launch --stdout="$out/logs/$name.out.txt" --stderr="$out/logs/$name.err.txt" "$udid" "$bundle" \
+  xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
     -MariaScreenshot "$screen" -MariaDemoData \
     -onboarding.done YES -session.countdown 0 -voice.provider apple "$@" > "$out/logs/$name.launch.txt" 2>&1 \
     || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
