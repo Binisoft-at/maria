@@ -40,6 +40,10 @@ def token() -> str:
     return jwt.encode(payload, key, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
 
 
+class ConflictError(Exception):
+    pass
+
+
 def request(method: str, path: str, body=None):
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, method=method)
@@ -52,6 +56,8 @@ def request(method: str, path: str, body=None):
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")
+        if e.code == 409:
+            raise ConflictError(detail)
         raise SystemExit(f"App Store Connect API {method} {path} failed: HTTP {e.code}\n{detail}")
 
 
@@ -67,12 +73,24 @@ def create(out_dir: str) -> None:
         .sign(key, hashes.SHA256())
     )
     csr_pem = csr.public_bytes(serialization.Encoding.PEM).decode()
-    result = request("POST", "/certificates", {
+    body = {
         "data": {
             "type": "certificates",
             "attributes": {"certificateType": "DEVELOPMENT", "csrContent": csr_pem},
         }
-    })
+    }
+    # Apple allows only one API-created development certificate at a time. If another
+    # CI job (this app or another Binisoft app) still holds one, wait until it revokes it.
+    attempts = 20
+    for attempt in range(1, attempts + 1):
+        try:
+            result = request("POST", "/certificates", body)
+            break
+        except ConflictError as conflict:
+            if attempt == attempts:
+                raise SystemExit(f"Still blocked by another development certificate after {attempts} attempts:\n{conflict}")
+            print(f"Another CI run holds the development certificate – waiting 60 s (attempt {attempt}/{attempts})", flush=True)
+            time.sleep(60)
     data = result["data"]
     cert_id = data["id"]
     cert_der = base64.b64decode(data["attributes"]["certificateContent"])

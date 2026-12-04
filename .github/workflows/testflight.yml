@@ -43,6 +43,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # One at a time: Apple allows a single API-created development certificate.
+      max-parallel: 1
       matrix:
         platform: [ios, macos]
     steps:
