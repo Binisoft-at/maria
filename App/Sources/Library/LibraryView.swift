@@ -298,7 +298,6 @@ struct LibraryView: View {
 
     // MARK: Toolbar
 
-    @ToolbarContentBuilder
     /// "4 practices · 2–16 min" (or a single length when they are all alike).
     private func shelfSubtitle(_ items: [Practice]) -> String {
         let minutes = items.map { max(1, Int(($0.durationSeconds / 60).rounded())) }
@@ -307,6 +306,7 @@ struct LibraryView: View {
         return lo == hi ? "\(count) · \(lo) min" : "\(count) · \(lo)–\(hi) min"
     }
 
+    @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
