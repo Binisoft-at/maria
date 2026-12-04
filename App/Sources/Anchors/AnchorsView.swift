@@ -11,14 +11,18 @@ struct AnchorsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("How are you right now?")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                    Text("Pick what’s going on. Maria plays the anchor that fits – calm or motivational, in the voice you like.")
-                        .font(.subheadline)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Anchors").eyebrowStyle().foregroundStyle(.secondary)
+                    Text("How are you\nright now?")
+                        .font(.display(36))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Pick what’s going on. Maria plays what helps – calm or motivating, in the voice you like.")
+                        .font(.system(.body, design: .serif))
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
+                .padding(.top, 4)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 14)], spacing: 14) {
                     ForEach(situations.filter { !$0.isHidden }) { situation in
                         NavigationLink(value: situation) {
                             SituationCard(situation: situation)
@@ -37,10 +41,10 @@ struct AnchorsView: View {
                     }
                     Button { app.sheet = .newSituation } label: {
                         VStack(spacing: 10) {
-                            Image(systemName: "plus").font(.title)
-                            Text("New anchor").font(.headline)
+                            Image(systemName: "plus").font(.title2.weight(.light))
+                            Text("New anchor").font(.displayTitle3)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 150)
+                        .frame(maxWidth: .infinity, minHeight: 200)
                     }
                     .buttonStyle(.plain)
                     .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -50,7 +54,10 @@ struct AnchorsView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 120)
         }
+        .scrollIndicators(.hidden)
+        .background(alignment: .top) { AmbientAura(palette: .ember, height: 380) }
         .navigationTitle("Anchors")
+        .inlineNavigationTitle()
         .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
         .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
         .toolbar {
@@ -64,7 +71,7 @@ struct AnchorsView: View {
     private var generateCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Let an AI write anchors for your situations", systemImage: "sparkles")
-                .font(.headline)
+                .font(.displayTitle3)
             Text("List what tends to throw you off. Maria builds a prompt; your AI answers with a CSV containing a calm and a motivational version for each situation.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -89,24 +96,33 @@ struct SituationCard: View {
     let situation: Situation
 
     var body: some View {
-        let palette = situation.palette
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: situation.symbol)
-                .font(.system(size: 30, weight: .light))
-            Spacer(minLength: 0)
-            Text(situation.title)
-                .font(.headline)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-            Text("\(situation.practiceList.count) anchor\(situation.practiceList.count == 1 ? "" : "s")")
-                .font(.caption)
-                .opacity(0.8)
+        let count = situation.practiceList.count
+        ZStack(alignment: .bottomLeading) {
+            PracticeArt(seed: situation.artSeed, palette: situation.palette, motif: .waves)
+            LinearGradient(colors: [.black.opacity(0), .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: situation.symbol)
+                    .font(.body.weight(.medium))
+                    .frame(width: 38, height: 38)
+                    .glassEffect(.clear, in: .circle)
+                Spacer(minLength: 8)
+                Text(situation.title)
+                    .font(.display(20))
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .minimumScaleFactor(0.85)
+                Text(count == 1 ? "1 practice" : "\(count) practices")
+                    .font(.caption.weight(.medium))
+                    .opacity(0.85)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
         }
-        .foregroundStyle(palette.ink)
-        .padding(18)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(palette.gradient))
-        .shadow(color: palette.middle.opacity(0.25), radius: 12, y: 6)
+        .frame(height: 200)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: situation.palette.top.opacity(0.22), radius: 12, y: 7)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -121,19 +137,23 @@ struct SituationDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 ZStack(alignment: .bottomLeading) {
-                    MariaBackdrop(palette: palette, energy: 0.5)
-                        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+                    PracticeArt(seed: situation.artSeed, palette: palette, motif: .waves)
+                    LinearGradient(colors: [.black.opacity(0), .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
                     VStack(alignment: .leading, spacing: 10) {
-                        Image(systemName: situation.symbol).font(.system(size: 40, weight: .light))
-                        Text(situation.title).font(.system(size: 30, weight: .bold, design: .rounded))
+                        Image(systemName: situation.symbol)
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .glassEffect(.clear, in: .circle)
+                        Text(situation.title).font(.display(32)).fixedSize(horizontal: false, vertical: true)
                         if !situation.detail.isEmpty {
-                            Text(situation.detail).font(.headline).opacity(0.85)
+                            Text(situation.detail).font(.system(.headline, design: .serif)).opacity(0.88)
                         }
                     }
-                    .foregroundStyle(palette.ink)
+                    .foregroundStyle(.white)
                     .padding(24)
                 }
-                .frame(minHeight: 230)
+                .frame(minHeight: 280)
+                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Tone").font(.headline)
@@ -146,7 +166,7 @@ struct SituationDetailView: View {
                     .pickerStyle(.segmented)
                 }
 
-                SectionHeader(title: "Anchors", subtitle: "Shortest first")
+                ShelfHeader(title: "What helps", subtitle: "Shortest first")
                 ForEach(situation.practiceList) { practice in
                     HStack {
                         NavigationLink(value: practice) {

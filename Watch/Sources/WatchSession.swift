@@ -153,7 +153,9 @@ struct WatchSessionView: View {
     var body: some View {
         let palette = model.spec.palette
         ZStack {
-            MariaBackdrop(palette: palette, animated: false)
+            PracticeArt(seed: model.spec.id, palette: palette, motif: model.spec.artMotif)
+                .ignoresSafeArea()
+            Color.black.opacity(0.28).ignoresSafeArea()
             if model.isFinished {
                 VStack(spacing: 8) {
                     Image(systemName: "checkmark.seal").font(.largeTitle)
@@ -161,7 +163,7 @@ struct WatchSessionView: View {
                     Text(TimeCode.short(model.elapsed)).font(.caption)
                     Button("Done", action: onClose).buttonStyle(.glassProminent)
                 }
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(.white)
             } else {
                 VStack(spacing: 6) {
                     if let breath = model.breath {
@@ -203,7 +205,7 @@ struct WatchSessionView: View {
                     }
                     Text("−" + TimeCode.clock(model.remaining)).font(.caption2.monospacedDigit()).opacity(0.7)
                 }
-                .foregroundStyle(palette.ink)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 4)
             }
         }

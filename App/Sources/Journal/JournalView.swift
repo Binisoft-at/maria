@@ -97,25 +97,65 @@ struct JournalView: View {
         let total = logs.reduce(0) { $0 + $1.durationSeconds }
         let moodLogs = logs.filter { $0.moodDelta != nil }
         let avgLift = moodLogs.isEmpty ? nil : Double(moodLogs.compactMap(\.moodDelta).reduce(0, +)) / Double(moodLogs.count)
-        return GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                tile("\(Insights.currentStreak(days: days))", "day streak", "flame.fill", .orange)
+        let totals = Insights.dailyTotals(logs.map { (date: $0.startedAt, seconds: $0.durationSeconds) })
+        let week = Insights.series(totals, days: 7)
+        let weekMinutes = Int(week.reduce(0) { $0 + $1.seconds } / 60)
+        let maxDay = max(60, week.map(\.seconds).max() ?? 60)
+        let streak = Insights.currentStreak(days: days)
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("This week").eyebrowStyle().foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(weekMinutes)").font(.display(46))
+                        Text("minutes").font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Label("\(streak)", systemImage: "flame.fill")
+                    .font(.timer(20, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Capsule().fill(Color.orange.opacity(0.14)))
+                    .accessibilityLabel("\(streak) day streak")
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(week, id: \.day) { item in
+                    let isToday = Calendar.current.isDateInToday(item.day)
+                    VStack(spacing: 6) {
+                        Capsule()
+                            .fill(item.seconds > 0 ? Palette.stillwater.middle.opacity(isToday ? 1 : 0.65) : Color.secondary.opacity(0.15))
+                            .frame(height: max(6, 84 * item.seconds / maxDay))
+                        Text(item.day.formatted(.dateTime.weekday(.narrow)))
+                            .font(.caption2.weight(isToday ? .bold : .regular))
+                            .foregroundStyle(isToday ? .primary : .secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 108, alignment: .bottom)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(weekMinutes) minutes in the last seven days")
+            Divider()
+            HStack(spacing: 0) {
                 tile("\(Insights.longestStreak(days: days))", "best streak", "trophy.fill", .yellow)
                 tile(TimeCode.minutes(total), "all time", "hourglass", .teal)
                 tile(avgLift.map { String(format: "%+.1f", $0) } ?? "–", "mood lift", "sun.max.fill", .pink)
             }
         }
+        .padding(20)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
     private func tile(_ value: String, _ label: String, _ symbol: String, _ tint: Color) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: symbol).foregroundStyle(tint)
-            Text(value).font(.headline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7)
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.caption).foregroundStyle(tint)
+                Text(value).font(.timer(18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
             Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     // MARK: Chart
@@ -143,7 +183,7 @@ struct JournalView: View {
     private var chart: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Minutes per day").font(.headline)
+                Text("Minutes per day").font(.displayTitle3)
                 Spacer()
                 Picker("Range", selection: $range) {
                     Text("2 W").tag(14)
@@ -181,7 +221,7 @@ struct JournalView: View {
         let firstWeekStart = calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeekStart) ?? today
         let goal = Double(max(1, Prefs.int(Prefs.dailyGoalMinutes)) * 60)
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Consistency").font(.headline)
+            Text("Consistency").font(.displayTitle3)
             HStack(alignment: .top, spacing: 4) {
                 ForEach(0..<weeks, id: \.self) { w in
                     VStack(spacing: 4) {
@@ -208,13 +248,24 @@ struct LogRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: log.kind.symbol)
-                .font(.title3)
-                .foregroundStyle(log.kind.tint)
-                .frame(width: 36, height: 36)
-                .background(Circle().fill(log.kind.tint.opacity(0.15)))
+            ZStack {
+                if log.practiceExternalID.isEmpty {
+                    Circle().fill(log.kind.tint.opacity(0.15))
+                    Image(systemName: log.source.symbol)
+                        .font(.callout)
+                        .foregroundStyle(log.kind.tint)
+                } else {
+                    PracticeArt(seed: log.practiceExternalID, palette: log.kind.defaultPalette, motif: ArtMotif(kind: log.kind))
+                        .clipShape(Circle())
+                    Image(systemName: log.kind.symbol)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.3), radius: 2)
+                }
+            }
+            .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(log.title).font(.body.weight(.medium)).lineLimit(1)
+                Text(log.title).font(.system(.body, design: .serif, weight: .medium)).lineLimit(1)
                 HStack(spacing: 6) {
                     Text(log.startedAt.formatted(date: .omitted, time: .shortened))
                     Text("·")

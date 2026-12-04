@@ -215,11 +215,12 @@ struct MiniPlayerPill: View {
     var body: some View {
         if let player = app.player, !app.isPlayerPresented, player.isActive {
             HStack(spacing: 12) {
-                Image(systemName: player.spec.symbol)
-                    .font(.headline)
-                    .foregroundStyle(player.spec.palette.tint)
+                PracticeArt(seed: player.spec.id, palette: player.spec.palette, motif: player.spec.artMotif)
+                    .frame(width: 38, height: 38)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(player.spec.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(player.spec.title).font(.system(.subheadline, design: .serif, weight: .semibold)).lineLimit(1)
                     Text("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left")
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
                 }
@@ -231,9 +232,9 @@ struct MiniPlayerPill: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(player.phase == .playing ? "Pause" : "Play")
             }
-            .padding(.leading, 18)
+            .padding(.leading, 8)
             .padding(.trailing, 10)
-            .padding(.vertical, 8)
+            .padding(.vertical, 7)
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.horizontal, 20)
             #if os(iOS)

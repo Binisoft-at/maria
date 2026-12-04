@@ -29,7 +29,7 @@ struct BreatheSetupView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Image(systemName: preset.symbol).font(.title3)
-                                    Text(preset.name).font(.headline)
+                                    Text(preset.name).font(.displayTitle3)
                                     Text(preset.purpose).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                     Text(preset.pattern.summary).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                                 }

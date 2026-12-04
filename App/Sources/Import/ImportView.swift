@@ -214,7 +214,7 @@ struct ImportView: View {
                 .frame(width: 30, height: 30)
                 .background(Circle().fill(Color.accentColor.opacity(0.18)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title3.weight(.bold))
+                Text(title).font(.displayTitle2)
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
             }
         }

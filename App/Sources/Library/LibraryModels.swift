@@ -3,6 +3,25 @@ import SwiftData
 import UniformTypeIdentifiers
 import MariaCore
 
+enum LibraryMode: String, CaseIterable, Identifiable {
+    case browse, cards, list
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .browse: return "Browse"
+        case .cards: return "Cards"
+        case .list: return "List"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .browse: return "rectangle.stack"
+        case .cards: return "square.grid.2x2"
+        case .list: return "list.bullet"
+        }
+    }
+}
+
 enum LibrarySort: String, CaseIterable, Identifiable {
     case smart, title, duration, recent, mostPlayed, priority, planned, newest
     var id: String { rawValue }

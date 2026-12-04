@@ -21,7 +21,6 @@ struct MariaApp: App {
         WindowGroup(id: "main") {
             RootView()
                 .environment(app)
-                .fontDesign(.rounded)
         }
         .modelContainer(container)
         #if os(macOS)
@@ -35,14 +34,12 @@ struct MariaApp: App {
                 .environment(app)
                 .modelContainer(container)
                 .frame(width: 580, height: 720)
-                .fontDesign(.rounded)
         }
 
         MenuBarExtra {
             MenuBarPanel()
                 .environment(app)
                 .modelContainer(container)
-                .fontDesign(.rounded)
         } label: {
             Label("Maria", systemImage: "leaf")
         }

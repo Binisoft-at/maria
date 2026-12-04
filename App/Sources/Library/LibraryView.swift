@@ -17,9 +17,14 @@ struct LibraryView: View {
     @State private var isSelecting = false
     @AppStorage("library.sort") private var sortRaw = LibrarySort.smart.rawValue
     @AppStorage("library.group") private var groupRaw = LibraryGrouping.kind.rawValue
-    @AppStorage("library.grid") private var gridLayout = true
+    @AppStorage("library.mode") private var modeRaw = LibraryMode.browse.rawValue
+    @Namespace private var zoom
 
     private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .smart }
+    private var mode: LibraryMode { LibraryMode(rawValue: modeRaw) ?? .browse }
+    private var hasFilters: Bool { !kinds.isEmpty || favoritesOnly || bucket != .any || tag != nil || app.libraryCollectionFilter != nil }
+    /// Browse shows curated shelves; as soon as you search or filter, results appear as cards.
+    private var isBrowsing: Bool { mode == .browse && search.isEmpty && !hasFilters && !isSelecting }
     private var visibleCollections: [PracticeCollection] { collections.filter { !$0.isHidden } }
     private var grouping: LibraryGrouping { LibraryGrouping(rawValue: groupRaw) ?? .kind }
 
@@ -55,7 +60,9 @@ struct LibraryView: View {
     var body: some View {
         let groups = LibraryOrganizer.group(filtered, by: grouping)
         Group {
-            if gridLayout && !isSelecting {
+            if isBrowsing {
+                browseView
+            } else if mode != .list && !isSelecting {
                 gridView(groups)
             } else {
                 listView(groups)
@@ -63,8 +70,13 @@ struct LibraryView: View {
         }
         .searchable(text: $search, prompt: "Practices, tags, collections")
         .navigationTitle(app.libraryCollectionFilter ?? "Library")
-        .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
-        .safeAreaInset(edge: .top, spacing: 0) { filterBar }
+        .navigationDestination(for: Practice.self) { practice in
+            PracticeDetailView(practice: practice)
+                .zoomDestination(id: practice.persistentModelID, in: zoom)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !isBrowsing { filterBar }
+        }
         .toolbar { toolbarContent }
         .overlay {
             if filtered.isEmpty && !practices.isEmpty {
@@ -125,23 +137,84 @@ struct LibraryView: View {
         }
     }
 
+    // MARK: Browse
+
+    private static let browseOrder: [PracticeKind] = [.breakProtocol, .breathing, .mindfulness, .meditation, .sleep, .bodyScan, .prayer, .anchor, .movement, .focus, .timer, .custom]
+
+    private var browseView: some View {
+        let featured = ["ultra-rest-short", "ultra-rest-long"].compactMap { id in practices.first { $0.externalID == id } }
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 34) {
+                if featured.count == 2 {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ShelfHeader(title: "Ultra-Rest", subtitle: "Your break protocol between work blocks")
+                        HStack(spacing: 14) {
+                            ForEach(featured) { practice in
+                                NavigationLink(value: practice) {
+                                    ArtCard(practice: practice, size: .regular)
+                                        .zoomSource(id: practice.persistentModelID, in: zoom)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu { PracticeContextMenu(practice: practice) }
+                            }
+                        }
+                    }
+                }
+                if !visibleCollections.isEmpty {
+                    collectionShelf
+                }
+                ForEach(Self.browseOrder) { kind in
+                    let items = LibraryOrganizer.sort(practices.filter { $0.kind == kind && !featured.contains($0) }, by: .smart)
+                    if !items.isEmpty {
+                        VStack(alignment: .leading, spacing: 14) {
+                            ShelfHeader(title: kind.pluralTitle, subtitle: "\(items.count) · \(TimeCode.minutes(items.map(\.durationSeconds).min() ?? 0))–\(TimeCode.minutes(items.map(\.durationSeconds).max() ?? 0))", actionTitle: "See all") {
+                                withAnimation(.snappy) { kinds = [kind] }
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 14) {
+                                    ForEach(items) { practice in
+                                        NavigationLink(value: practice) {
+                                            ArtCard(practice: practice, size: .compact)
+                                                .frame(width: 168)
+                                                .zoomSource(id: practice.persistentModelID, in: zoom)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .contextMenu { PracticeContextMenu(practice: practice) }
+                                    }
+                                }
+                                .padding(.vertical, 8)
+                            }
+                            .scrollClipDisabled()
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 120)
+        }
+        .scrollIndicators(.hidden)
+        .background(alignment: .top) { AmbientAura(palette: .dusk, height: 360) }
+    }
+
     // MARK: Layouts
 
     private func gridView(_ groups: [PracticeGroup]) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 26) {
+            LazyVStack(alignment: .leading, spacing: 28) {
                 if app.libraryCollectionFilter == nil && search.isEmpty && !visibleCollections.isEmpty {
                     collectionShelf
                 }
                 ForEach(groups) { group in
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         if !group.title.isEmpty {
-                            Text(group.title).font(.title3.weight(.bold))
+                            Text(group.title).font(.displayTitle2)
                         }
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14)], spacing: 14) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
                             ForEach(group.items) { practice in
                                 NavigationLink(value: practice) {
-                                    PracticeCard(practice: practice) { app.play(practice, context: context) }
+                                    ArtCard(practice: practice, size: .regular)
+                                        .zoomSource(id: practice.persistentModelID, in: zoom)
                                 }
                                 .buttonStyle(.plain)
                                 .contextMenu { PracticeContextMenu(practice: practice) }
@@ -151,13 +224,14 @@ struct LibraryView: View {
                 }
             }
             .padding(.horizontal, 20)
+            .padding(.top, 8)
             .padding(.bottom, 120)
         }
     }
 
     private var collectionShelf: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Collections", actionTitle: "New") { app.sheet = .newCollection }
+            ShelfHeader(title: "Collections", actionTitle: "New") { app.sheet = .newCollection }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(visibleCollections) { collection in
@@ -194,6 +268,7 @@ struct LibraryView: View {
                     ForEach(group.items) { practice in
                         NavigationLink(value: practice) {
                             PracticeRow(practice: practice)
+                                .zoomSource(id: practice.persistentModelID, in: zoom)
                         }
                         .tag(practice.persistentModelID)
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -233,8 +308,10 @@ struct LibraryView: View {
                 Picker("Group", selection: $groupRaw) {
                     ForEach(LibraryGrouping.allCases) { Text($0.title).tag($0.rawValue) }
                 }
+                Picker("View", selection: $modeRaw) {
+                    ForEach(LibraryMode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                }
                 Section {
-                    Toggle(isOn: $gridLayout) { Label("Cards", systemImage: "square.grid.2x2") }
                     Toggle(isOn: $isSelecting) { Label("Select multiple", systemImage: "checkmark.circle") }
                 }
                 if !kinds.isEmpty || favoritesOnly || bucket != .any || tag != nil {

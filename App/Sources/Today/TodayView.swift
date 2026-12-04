@@ -8,18 +8,24 @@ struct TodayView: View {
     @Query(filter: #Predicate<Practice> { !$0.isArchived }, sort: \Practice.title) private var practices: [Practice]
     @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
     @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
+    @State private var suggestionShift = 0
+    @Namespace private var zoom
 
     var body: some View {
         let moment = DayMoment()
+        let suggestions = rankedSuggestions(for: moment)
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                hero(moment: moment)
-                QuickActionsGrid()
+            VStack(alignment: .leading, spacing: 30) {
+                header(moment)
+                if !suggestions.isEmpty {
+                    heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)
+                }
+                quickStarts
+                rhythmStrip
                 FocusCycleCard()
-                progressCard
                 upNext
-                carousel(title: "Favorites", items: practices.filter(\.isFavorite))
-                carousel(title: "Recently played", items: Array(practices.filter { $0.lastPlayedAt != nil }.sorted { ($0.lastPlayedAt ?? .distantPast) > ($1.lastPlayedAt ?? .distantPast) }.prefix(8)))
+                shelf("Favorites", subtitle: "The ones you come back to", items: practices.filter(\.isFavorite))
+                shelf("Recently played", subtitle: nil, items: recent)
                 if practices.isEmpty {
                     EmptyHint(symbol: "sparkles", title: "Your library is empty", message: "Restore the built-in practices or import your own from an AI.", actionTitle: "Restore built-ins") {
                         LibraryService.seedIfNeeded(context, force: true)
@@ -27,11 +33,17 @@ struct TodayView: View {
                 }
             }
             .padding(.horizontal, 20)
+            .padding(.top, 6)
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
-        .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
+        .background(alignment: .top) { AmbientAura(palette: moment.palette) }
+        .navigationDestination(for: Practice.self) { practice in
+            PracticeDetailView(practice: practice)
+                .zoomDestination(id: practice.persistentModelID, in: zoom)
+        }
         .navigationTitle("Today")
+        .inlineNavigationTitle()
         .toolbar {
             ToolbarItem(placement: .primaryAction) { CreateMenu() }
             ToolbarItem(placement: .primaryAction) {
@@ -41,76 +53,128 @@ struct TodayView: View {
         }
     }
 
-    // MARK: Hero
+    // MARK: Header
 
-    private func suggestion(for moment: DayMoment) -> Practice? {
-        if app.focus.dueBreakPracticeID != nil, case .breakDue = app.focus.state,
-           let id = app.focus.dueBreakPracticeID, let due = practices.first(where: { $0.externalID == id }) {
-            return due
+    private func header(_ moment: DayMoment) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .eyebrowStyle()
+                .foregroundStyle(.secondary)
+            Text("\(moment.greeting).")
+                .font(.display(36))
+            Text(moment.invitation)
+                .font(.display(24, weight: .regular))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        for kind in moment.suggestedKinds {
-            let candidates = practices.filter { $0.kind == kind }
-            if let favorite = candidates.filter(\.isFavorite).min(by: { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }) {
-                return favorite
-            }
-            if let best = candidates.sorted(by: { ($0.priority, -($0.lastPlayedAt ?? .distantPast).timeIntervalSince1970) > ($1.priority, -($1.lastPlayedAt ?? .distantPast).timeIntervalSince1970) }).first {
-                return best
-            }
-        }
-        return practices.first
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private func hero(moment: DayMoment) -> some View {
-        let suggested = suggestion(for: moment)
-        let palette = suggested?.palette ?? moment.palette
-        ZStack(alignment: .bottomLeading) {
-            MariaBackdrop(palette: moment.palette, energy: 0.6)
-                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
-            VStack(alignment: .leading, spacing: 10) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
-                    .font(.caption.weight(.semibold))
-                    .tracking(1.4)
-                    .foregroundStyle(moment.palette.secondaryInk)
-                Text(moment.greeting)
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                    .foregroundStyle(moment.palette.ink)
-                Text(moment.invitation)
-                    .font(.title3)
-                    .foregroundStyle(moment.palette.secondaryInk)
-                if let suggested {
-                    Button {
-                        app.play(suggested, context: context)
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "play.fill")
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(suggested.title).font(.headline)
-                                Text("\(suggested.durationText) · \(suggested.kind.title)").font(.caption).opacity(0.8)
-                            }
-                        }
-                        .padding(.horizontal, 6)
+    // MARK: Suggestion
+
+    /// Best practices for this moment: a due break first, then the moment's kinds and your goals,
+    /// favourites and priority up, things you already did today down.
+    private func rankedSuggestions(for moment: DayMoment) -> [Practice] {
+        if case .breakDue = app.focus.state, let id = app.focus.dueBreakPracticeID,
+           let due = practices.first(where: { $0.externalID == id }) {
+            return [due] + practices.filter { $0.kind == .breakProtocol && $0 !== due }
+        }
+        let goalKinds = Set(UserGoal.saved.flatMap(\.kinds))
+        let today = Calendar.current.startOfDay(for: Date())
+        func score(_ p: Practice) -> Double {
+            var s = 0.0
+            if let index = moment.suggestedKinds.firstIndex(of: p.kind) { s += Double(4 - min(index, 3)) * 1.5 }
+            if goalKinds.contains(p.kind) { s += 2 }
+            if p.isFavorite { s += 1.5 }
+            s += Double(p.priority) * 0.5
+            if let last = p.lastPlayedAt, last >= today { s -= 3 }
+            return s
+        }
+        let ranked = practices.filter { score($0) > 0 }.sorted { a, b in
+            let sa = score(a), sb = score(b)
+            return sa != sb ? sa > sb : a.title < b.title
+        }
+        return Array(ranked.prefix(6))
+    }
+
+    private func heroCard(_ practice: Practice, canShuffle: Bool) -> some View {
+        ArtCard(practice: practice, size: .hero) {
+            HStack(spacing: 12) {
+                Button {
+                    app.play(practice, context: context)
+                } label: {
+                    Label("Begin", systemImage: "play.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 4)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(practice.palette.middle)
+                Text(practice.durationText)
+                    .font(.subheadline.weight(.semibold))
+                    .opacity(0.9)
+                Spacer()
+                if canShuffle {
+                    Button {
+                        withAnimation(.snappy) { suggestionShift += 1 }
+                        Haptics.play(.selection)
+                    } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(width: 40, height: 40)
                     }
-                    .buttonStyle(.glassProminent)
-                    .tint(palette.tint)
-                    .padding(.top, 8)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("Something else")
                 }
             }
-            .padding(24)
+            .padding(.top, 18)
         }
-        .frame(minHeight: 260)
+        .zoomSource(id: practice.persistentModelID, in: zoom)
+        .onTapGesture { app.todayPath.append(practice) }
+        .contextMenu { PracticeContextMenu(practice: practice) }
+        .id(practice.persistentModelID)
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
 
-    // MARK: Progress
+    // MARK: Quick starts
+
+    private var quickStarts: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            GlassEffectContainer(spacing: 10) {
+                HStack(spacing: 10) {
+                    QuickPill(title: "Breathe · 1 min", symbol: "wind", tint: Palette.ocean.middle) {
+                        app.play(spec: QuickSpecs.oneMinuteBreath, context: context)
+                    }
+                    QuickPill(title: "Short break", symbol: "cup.and.saucer", tint: Palette.stillwater.middle) {
+                        app.startPractice(externalID: "ultra-rest-short", context: context)
+                    }
+                    QuickPill(title: "Long break", symbol: "cup.and.saucer.fill", tint: Palette.stillwater.top) {
+                        app.startPractice(externalID: "ultra-rest-long", context: context)
+                    }
+                    QuickPill(title: "Silent · 10 min", symbol: "timer", tint: Palette.sand.top) {
+                        app.play(spec: QuickSpecs.silentTimer(minutes: 10), context: context)
+                    }
+                    QuickPill(title: "I feel…", symbol: "lifepreserver", tint: Palette.ember.middle) {
+                        app.tab = .anchors
+                        app.macSelection = .anchors
+                    }
+                    QuickPill(title: "More…", symbol: "slider.horizontal.3", tint: Palette.lavender.top) {
+                        app.sheet = .breathe
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+        .scrollClipDisabled()
+    }
+
+    // MARK: Rhythm
 
     private var todaySeconds: Double {
         let start = Calendar.current.startOfDay(for: Date())
         return logs.filter { $0.startedAt >= start }.reduce(0) { $0 + $1.durationSeconds }
-    }
-
-    private var streak: Int {
-        Insights.currentStreak(days: Set(logs.map { $0.startedAt }))
     }
 
     private var weekSeconds: Double {
@@ -118,52 +182,66 @@ struct TodayView: View {
         return logs.filter { $0.startedAt >= start }.reduce(0) { $0 + $1.durationSeconds }
     }
 
-    private var progressCard: some View {
+    private var rhythmStrip: some View {
         let goal = Double(max(1, goalMinutes) * 60)
         let fraction = min(1, todaySeconds / goal)
-        return HStack(spacing: 20) {
-            ZStack {
-                Circle().stroke(Color.accentColor.opacity(0.15), lineWidth: 12)
-                Circle()
-                    .trim(from: 0, to: fraction)
-                    .stroke(AngularGradient(colors: [Palette.stillwater.middle, Palette.dawn.middle, Palette.stillwater.middle], center: .center), style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.spring(duration: 0.8), value: fraction)
-                VStack(spacing: 0) {
-                    Text("\(Int(todaySeconds / 60))").font(.title2.weight(.bold)).monospacedDigit()
-                    Text("of \(goalMinutes)").font(.caption2).foregroundStyle(.secondary)
+        let streak = Insights.currentStreak(days: Set(logs.map(\.startedAt)))
+        return Button {
+            app.tab = .journal
+            app.macSelection = .journal
+        } label: {
+            HStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle().stroke(Palette.stillwater.middle.opacity(0.18), lineWidth: 6)
+                        Circle()
+                            .trim(from: 0, to: fraction)
+                            .stroke(Palette.stillwater.middle, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.spring(duration: 0.8), value: fraction)
+                        if fraction >= 1 {
+                            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Palette.stillwater.middle)
+                        }
+                    }
+                    .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(Int(todaySeconds / 60))").font(.timer(24, weight: .semibold))
+                        Text("of \(goalMinutes) min").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                Divider().frame(height: 36)
+                rhythmStat("\(streak)", streak == 1 ? "day streak" : "days streak", symbol: "flame.fill", tint: .orange)
+                Divider().frame(height: 36)
+                rhythmStat("\(Int(weekSeconds / 60))", "min this week", symbol: "calendar", tint: .teal)
             }
-            .frame(width: 92, height: 92)
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Mindful minutes today").font(.headline)
-                HStack(spacing: 18) {
-                    stat(value: "\(streak)", label: streak == 1 ? "day streak" : "day streak", symbol: "flame.fill", tint: .orange)
-                    stat(value: "\(Int(weekSeconds / 60))", label: "min this week", symbol: "calendar", tint: .teal)
-                }
-                Button { app.sheet = .logEntry(nil) } label: {
-                    Label("Log a session", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.glass)
-            }
-            Spacer(minLength: 0)
+            .padding(.vertical, 16)
+            .padding(.horizontal, 8)
+            .foregroundStyle(.primary)
         }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityLabel("\(Int(todaySeconds / 60)) of \(goalMinutes) minutes today, \(streak) day streak, \(Int(weekSeconds / 60)) minutes this week")
     }
 
-    private func stat(value: String, label: String, symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private func rhythmStat(_ value: String, _ label: String, symbol: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: symbol).foregroundStyle(tint)
-                Text(value).font(.title3.weight(.bold)).monospacedDigit()
+                Image(systemName: symbol).font(.caption).foregroundStyle(tint)
+                Text(value).font(.timer(22, weight: .semibold))
             }
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
+        .frame(maxWidth: .infinity)
     }
 
-    // MARK: Up next
+    // MARK: Up next & shelves
+
+    private var recent: [Practice] {
+        Array(practices.filter { $0.lastPlayedAt != nil }
+            .sorted { ($0.lastPlayedAt ?? .distantPast) > ($1.lastPlayedAt ?? .distantPast) }
+            .prefix(8))
+    }
 
     @ViewBuilder
     private var upNext: some View {
@@ -173,48 +251,48 @@ struct TodayView: View {
             return (a.plannedAt ?? .distantFuture) < (b.plannedAt ?? .distantFuture)
         }
         let pinned = practices.filter { $0.isPinned && $0.plannedAt == nil }
-        if !planned.isEmpty || !pinned.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Up next", subtitle: "Planned and pinned")
+        let items = planned + pinned
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                ShelfHeader(title: "Up next", subtitle: "Planned and pinned")
                 VStack(spacing: 0) {
-                    ForEach(planned + pinned) { practice in
+                    ForEach(items) { practice in
                         NavigationLink(value: practice) {
                             PracticeRow(practice: practice)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 6)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
                         }
                         .buttonStyle(.plain)
                         .contextMenu { PracticeContextMenu(practice: practice) }
-                        if practice.id != (planned + pinned).last?.id {
-                            Divider().padding(.leading, 82)
+                        if practice.id != items.last?.id {
+                            Divider().padding(.leading, 84)
                         }
                     }
                 }
                 .padding(.vertical, 6)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             }
         }
     }
 
     @ViewBuilder
-    private func carousel(title: String, items: [Practice]) -> some View {
+    private func shelf(_ title: String, subtitle: String?, items: [Practice]) -> some View {
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: title)
+            VStack(alignment: .leading, spacing: 14) {
+                ShelfHeader(title: title, subtitle: subtitle)
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
+                    LazyHStack(spacing: 14) {
                         ForEach(items) { practice in
                             NavigationLink(value: practice) {
-                                PracticeCard(practice: practice, height: 180) {
-                                    app.play(practice, context: context)
-                                }
-                                .frame(width: 240)
+                                ArtCard(practice: practice, size: .regular)
+                                    .frame(width: 210)
+                                    .zoomSource(id: practice.persistentModelID, in: zoom)
                             }
                             .buttonStyle(.plain)
                             .contextMenu { PracticeContextMenu(practice: practice) }
                         }
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 10)
                 }
                 .scrollClipDisabled()
             }
@@ -222,51 +300,37 @@ struct TodayView: View {
     }
 }
 
-struct QuickActionsGrid: View {
-    @Environment(AppModel.self) private var app
-    @Environment(\.modelContext) private var context
-
-    private struct Action: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let tint: Color
-        let run: () -> Void
+/// Ready-made specs for one-tap quick starts.
+enum QuickSpecs {
+    static var oneMinuteBreath: PracticeSpec {
+        PracticeSpec(
+            id: "quick-breath-1",
+            title: "One Minute of Breath",
+            subtitle: "1 min · in 5.5 · out 5.5",
+            kind: .breathing,
+            segments: [
+                Segment(kind: .breathe, title: "Breathe", duration: 55, text: "Just follow the circle.", caption: "In 5.5 · out 5.5", breath: .coherent),
+                Segment(kind: .rest, title: "Settle", duration: 5),
+            ],
+            style: .calm,
+            soundscape: .ocean,
+            palette: .ocean,
+            symbol: "wind"
+        )
     }
 
-    var body: some View {
-        let actions: [Action] = [
-            Action(id: "breathe", title: "Breathe", symbol: "wind", tint: Palette.ocean.middle) { app.sheet = .breathe },
-            Action(id: "timer", title: "Timer", symbol: "timer", tint: Palette.sand.top) { app.sheet = .timer },
-            Action(id: "short", title: "Short break", symbol: "cup.and.saucer", tint: Palette.stillwater.middle) { app.startPractice(externalID: "ultra-rest-short", context: context) },
-            Action(id: "long", title: "Long break", symbol: "cup.and.saucer.fill", tint: Palette.stillwater.top) { app.startPractice(externalID: "ultra-rest-long", context: context) },
-            Action(id: "anchor", title: "I feel…", symbol: "lifepreserver", tint: Palette.ember.middle) {
-                app.tab = .anchors
-                app.macSelection = .anchors
-            },
-            Action(id: "ai", title: "Ask an AI", symbol: "sparkles", tint: Palette.lavender.top) { app.sheet = .aiPrompt(nil) },
-        ]
-        GlassEffectContainer(spacing: 12) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
-                ForEach(actions) { action in
-                    Button(action: action.run) {
-                        VStack(spacing: 8) {
-                            Image(systemName: action.symbol)
-                                .font(.title2)
-                                .foregroundStyle(action.tint)
-                            Text(action.title)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 78)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                }
-            }
-        }
+    static func silentTimer(minutes: Int) -> PracticeSpec {
+        PracticeSpec(
+            id: "timer-\(minutes)",
+            title: "Silent Timer",
+            subtitle: "\(minutes) min",
+            kind: .timer,
+            segments: [Segment(kind: .timer, title: "Silent sitting", duration: TimeInterval(minutes * 60), caption: "Just sit. Return when you notice you’ve left.", bell: BellPlan(atStart: true))],
+            style: .meditative,
+            soundscape: .silence,
+            palette: .sand,
+            symbol: "timer"
+        )
     }
 }
 

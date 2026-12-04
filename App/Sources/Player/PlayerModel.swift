@@ -313,8 +313,12 @@ final class PlayerModel: Identifiable {
 
     // MARK: Controls
 
+    /// Increments on every tap/gesture – the player shows its controls again and restarts the fade-out timer.
+    private(set) var interactionCount = 0
+
     func registerInteraction() {
         lastInteraction = Date()
+        interactionCount += 1
         if eyesClosed { eyesClosed = false }
     }
 

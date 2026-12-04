@@ -19,13 +19,13 @@ public struct NoiseRandom: Sendable {
     /// Uniform in -1…1.
     @inline(__always)
     public mutating func bipolar() -> Float {
-        Float(Int64(bitPattern: next()) >> 11) / Float(1 << 52)
+        Float(Int64(bitPattern: next()) >> 11) / Float(Int64(1) << 52)
     }
 
     /// Uniform in 0…1.
     @inline(__always)
     public mutating func unit() -> Float {
-        Float(next() >> 40) / Float(1 << 24)
+        Float(next() >> 40) / Float(UInt64(1) << 24)
     }
 }
 

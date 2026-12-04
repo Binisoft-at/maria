@@ -1,68 +1,6 @@
 import SwiftUI
 import MariaCore
 
-/// Large gradient card used in carousels and grids.
-struct PracticeCard: View {
-    let practice: Practice
-    var height: CGFloat = 170
-    var showsPlay = true
-    var onPlay: (() -> Void)?
-
-    var body: some View {
-        let palette = practice.palette
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(palette.gradient)
-            Image(systemName: practice.symbol)
-                .font(.system(size: height * 0.42, weight: .ultraLight))
-                .foregroundStyle(palette.ink.opacity(0.22))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(14)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text(practice.kind.title.uppercased())
-                        .font(.caption2.weight(.semibold))
-                        .tracking(1.2)
-                    if practice.priority > 0 {
-                        PriorityDots(priority: practice.priority, color: palette.ink)
-                    }
-                    if practice.isFavorite {
-                        Image(systemName: "heart.fill").font(.caption2)
-                    }
-                }
-                .foregroundStyle(palette.secondaryInk)
-                Text(practice.title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(palette.ink)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Text(practice.subtitle.isEmpty ? practice.durationText : practice.subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(palette.secondaryInk)
-                    .lineLimit(1)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if showsPlay, let onPlay {
-                Button(action: onPlay) {
-                    Image(systemName: "play.fill")
-                        .font(.headline)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .frame(maxWidth: .infinity, alignment: .bottomTrailing)
-                .padding(14)
-                .accessibilityLabel("Play \(practice.title)")
-            }
-        }
-        .frame(height: height)
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: palette.middle.opacity(0.25), radius: 14, y: 8)
-    }
-}
-
 /// Compact list row.
 struct PracticeRow: View {
     let practice: Practice
@@ -70,13 +8,14 @@ struct PracticeRow: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(practice.palette.gradient)
+                PracticeArt(seed: practice.artSeed, palette: practice.palette, motif: practice.artMotif)
                 Image(systemName: practice.symbol)
-                    .font(.title3)
-                    .foregroundStyle(practice.palette.ink)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.35), radius: 3)
             }
-            .frame(width: 52, height: 52)
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(practice.title)
