@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 import MariaCore
 
 enum LibrarySort: String, CaseIterable, Identifiable {
@@ -127,17 +128,23 @@ enum LibraryOrganizer {
     }
 }
 
-enum CSVExport {
-    /// Writes a CSV file to the temporary directory so it can be shared.
-    static func fileURL(csv: String, name: String) -> URL {
-        let safe = name.slug.isEmpty ? "maria-export" : name.slug
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(safe).csv")
-        try? csv.data(using: .utf8)?.write(to: url, options: .atomic)
-        return url
+/// A CSV that is only generated when the user actually shares or saves it
+/// (ShareLink otherwise rebuilds its item on every view update).
+struct LazyCSV: Transferable {
+    let name: String
+    let build: @MainActor @Sendable () -> String
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .commaSeparatedText) { item in
+            let csv = await item.build()
+            let base = item.name.slug.isEmpty ? "maria-export" : item.name.slug
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(base).csv")
+            try Data(csv.utf8).write(to: url, options: .atomic)
+            return SentTransferredFile(url)
+        }
     }
 
-    @MainActor
-    static func url(for practices: [Practice], name: String) -> URL {
-        fileURL(csv: MariaCSV.export(LibraryService.exportBundle(practices: practices)), name: name)
+    static func practices(_ practices: [Practice], name: String) -> LazyCSV {
+        LazyCSV(name: name) { MariaCSV.export(LibraryService.exportBundle(practices: practices)) }
     }
 }

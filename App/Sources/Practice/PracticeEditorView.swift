@@ -238,7 +238,8 @@ struct PracticeEditorView: View {
                         .disabled(spec.title.trimmingCharacters(in: .whitespaces).isEmpty || spec.segments.isEmpty)
                 }
                 ToolbarItem(placement: .secondaryAction) {
-                    Button { app.closePlayer(); app.play(spec: currentSpec, context: context) } label: { Label("Preview", systemImage: "play") }
+                    Button { save(thenPlay: true) } label: { Label("Save & play", systemImage: "play") }
+                        .disabled(spec.title.trimmingCharacters(in: .whitespaces).isEmpty || spec.segments.isEmpty)
                 }
             }
             .sheet(item: $editingSegment) { segment in
@@ -268,7 +269,7 @@ struct PracticeEditorView: View {
         editingSegment = segment
     }
 
-    private func save() {
+    private func save(thenPlay: Bool = false) {
         let final = currentSpec
         let target: Practice
         if let practice {
@@ -284,6 +285,14 @@ struct PracticeEditorView: View {
         try? context.save()
         app.show(practice == nil ? "Created “\(final.title)”" : "Saved")
         dismiss()
+        if thenPlay {
+            // The player is a full-screen cover; it can only appear once this sheet is gone.
+            let appModel = app
+            let ctx = context
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                appModel.play(target, context: ctx)
+            }
+        }
     }
 }
 

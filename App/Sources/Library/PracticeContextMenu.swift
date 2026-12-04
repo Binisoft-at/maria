@@ -52,7 +52,7 @@ struct PracticeContextMenu: View {
             Divider()
             Button { app.sheet = .newCollection } label: { Label("New collection…", systemImage: "plus") }
         } label: { Label("Collections", systemImage: "square.stack") }
-        ShareLink(item: CSVExport.url(for: [practice], name: practice.title)) {
+        ShareLink(item: LazyCSV.practices([practice], name: practice.title), preview: SharePreview(practice.title)) {
             Label("Share as CSV", systemImage: "square.and.arrow.up")
         }
         Divider()

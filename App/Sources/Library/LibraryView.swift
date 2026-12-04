@@ -286,7 +286,7 @@ struct LibraryView: View {
                     }
                 }
             }
-            ShareLink(item: CSVExport.url(for: selectedPractices, name: "maria-selection")) {
+            ShareLink(item: LazyCSV.practices(selectedPractices, name: "maria-selection"), preview: SharePreview("Maria practices")) {
                 Label("Export CSV", systemImage: "square.and.arrow.up")
             }
             Button(role: .destructive) {

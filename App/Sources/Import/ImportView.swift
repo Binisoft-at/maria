@@ -137,7 +137,7 @@ struct ImportView: View {
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(0.08)))
                 .autocorrectionDisabled()
-            ShareLink(item: CSVExport.fileURL(csv: AIPrompt.exampleCSV.trimmingCharacters(in: .whitespacesAndNewlines) + "\n", name: "maria-example")) {
+            ShareLink(item: LazyCSV(name: "maria-example") { AIPrompt.exampleCSV.trimmingCharacters(in: .whitespacesAndNewlines) + "\n" }, preview: SharePreview("Maria example CSV")) {
                 Label("Example file", systemImage: "doc.text")
                     .font(.caption)
             }

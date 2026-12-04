@@ -104,7 +104,7 @@ struct BreatheSetupView: View {
     private func start() {
         let s = spec
         dismiss()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
             app.play(spec: s, practice: LibraryService.practice(externalID: s.id, in: context), context: context)
         }
     }
@@ -217,7 +217,7 @@ struct TimerSetupView: View {
     private func start() {
         let s = spec
         dismiss()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
             app.play(spec: s, context: context)
         }
     }

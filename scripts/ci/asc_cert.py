@@ -122,10 +122,55 @@ def revoke(cert_id: str) -> None:
     print(f"Revoked CI development certificate {cert_id}")
 
 
+def get(path: str):
+    return request("GET", path)
+
+
+def set_test_notes(bundle_id: str, version: str, notes_path: str, wait_minutes: int = 45) -> None:
+    """Sets "What to Test" on the iOS and macOS builds with this build number once they are processed."""
+    notes = open(notes_path).read().strip()[:3900] or "Improvements and fixes."
+    apps = get(f"/apps?filter[bundleId]={bundle_id}&limit=1")["data"]
+    if not apps:
+        raise SystemExit(f"No App Store Connect app with bundle ID {bundle_id}")
+    app_id = apps[0]["id"]
+    pending = {"IOS", "MAC_OS"}
+    deadline = time.time() + wait_minutes * 60
+    while pending and time.time() < deadline:
+        for platform in sorted(pending):
+            builds = get(f"/builds?filter[app]={app_id}&filter[version]={version}&filter[preReleaseVersion.platform]={platform}&limit=1")["data"]
+            if not builds:
+                continue
+            build_id = builds[0]["id"]
+            existing = get(f"/builds/{build_id}/betaBuildLocalizations")["data"]
+            match = next((l for l in existing if l["attributes"].get("locale") == "en-US"), existing[0] if existing else None)
+            if match:
+                request("PATCH", f"/betaBuildLocalizations/{match['id']}", {
+                    "data": {"type": "betaBuildLocalizations", "id": match["id"], "attributes": {"whatsNew": notes}}
+                })
+            else:
+                request("POST", "/betaBuildLocalizations", {
+                    "data": {
+                        "type": "betaBuildLocalizations",
+                        "attributes": {"locale": "en-US", "whatsNew": notes},
+                        "relationships": {"build": {"data": {"type": "builds", "id": build_id}}},
+                    }
+                })
+            print(f"Set What to Test for {platform} build {version}", flush=True)
+            pending.discard(platform)
+        if pending:
+            print(f"Waiting for {', '.join(sorted(pending))} build {version} to appear in App Store Connect…", flush=True)
+            time.sleep(60)
+    if pending:
+        print(f"::warning::Build {version} for {', '.join(sorted(pending))} did not appear within {wait_minutes} min – What to Test not set.")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("create", "revoke"):
-        raise SystemExit(__doc__)
-    if sys.argv[1] == "create":
-        create(sys.argv[2])
+    if len(sys.argv) >= 2 and sys.argv[1] == "notes" and len(sys.argv) == 5:
+        set_test_notes(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif len(sys.argv) == 3 and sys.argv[1] in ("create", "revoke"):
+        if sys.argv[1] == "create":
+            create(sys.argv[2])
+        else:
+            revoke(sys.argv[2])
     else:
-        revoke(sys.argv[2])
+        raise SystemExit(__doc__ + "\n  asc_cert.py notes <bundle_id> <build_number> <notes_file>")

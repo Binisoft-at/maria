@@ -319,8 +319,8 @@ struct SettingsForm: View {
             LabeledContent("Connected", value: sync.line(sync.setup))
             LabeledContent("Last upload", value: sync.line(sync.lastExport))
             LabeledContent("Last download", value: sync.line(sync.lastImport))
-            if let error = sync.lastError {
-                Text(error).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+            if let problem = sync.currentProblem {
+                Text(problem).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
             }
             if !MariaStore.isSyncing {
                 Text(MariaStore.syncDescription).font(.caption).foregroundStyle(.secondary)
@@ -328,7 +328,7 @@ struct SettingsForm: View {
         } header: {
             Text("iCloud sync")
         } footer: {
-            Text("Changes reach your other devices within about a minute while Maria is open there. ✓ = worked, ✗ = failed (details in orange).")
+            Text("Changes reach your other devices within about a minute while Maria is open there. ✓ = worked, ✗ = the latest attempt failed (reason in orange; most problems fix themselves on the next attempt).")
         }
         .task { await sync.refreshAccount() }
     }
@@ -340,10 +340,10 @@ struct SettingsForm: View {
             Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .aiPrompt(nil) } } label: {
                 Label("Import from AI / CSV", systemImage: "square.and.arrow.down")
             }
-            ShareLink(item: CSVExport.fileURL(csv: LibraryService.exportAll(in: context, includeJournal: false), name: "maria-library")) {
+            ShareLink(item: LazyCSV(name: "maria-library") { [context] in LibraryService.exportAll(in: context, includeJournal: false) }, preview: SharePreview("Maria library")) {
                 Label("Export library as CSV", systemImage: "square.and.arrow.up")
             }
-            ShareLink(item: CSVExport.fileURL(csv: LibraryService.exportAll(in: context, includeJournal: true), name: "maria-everything")) {
+            ShareLink(item: LazyCSV(name: "maria-everything") { [context] in LibraryService.exportAll(in: context, includeJournal: true) }, preview: SharePreview("Maria – everything")) {
                 Label("Export everything (incl. journal)", systemImage: "archivebox")
             }
             Button { showRestoreConfirm = true } label: { Label("Restore built-in practices", systemImage: "arrow.counterclockwise") }

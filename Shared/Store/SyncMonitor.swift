@@ -4,7 +4,7 @@ import CloudKit
 import Observation
 
 /// Watches the CloudKit mirroring events behind SwiftData so Settings can show
-/// whether iCloud sync actually works (setup, last upload, last download, last error).
+/// whether iCloud sync actually works (setup, last upload, last download, current problem).
 @MainActor
 @Observable
 final class SyncMonitor {
@@ -25,10 +25,19 @@ final class SyncMonitor {
     private(set) var setup: Event?
     private(set) var lastExport: Event?
     private(set) var lastImport: Event?
-    private(set) var lastError: String?
     private(set) var account: Account = .unknown
+    /// Increments after every successful download – used to merge duplicates that just arrived.
+    private(set) var importCount = 0
 
     @ObservationIgnored private var token: NSObjectProtocol?
+
+    /// The problem to show, only while the most recent event of that kind failed.
+    var currentProblem: String? {
+        for event in [lastExport, lastImport, setup] {
+            if let event, !event.succeeded, let error = event.error { return error }
+        }
+        return nil
+    }
 
     /// Call before the ModelContainer is created so the setup event is captured.
     func start() {
@@ -50,12 +59,16 @@ final class SyncMonitor {
 
     private func record(_ item: Event, type: NSPersistentCloudKitContainer.EventType) {
         switch type {
-        case .setup: setup = item
-        case .export: lastExport = item
-        case .import: lastImport = item
-        @unknown default: break
+        case .setup:
+            setup = item
+        case .export:
+            lastExport = item
+        case .import:
+            lastImport = item
+            if item.succeeded { importCount += 1 }
+        @unknown default:
+            break
         }
-        if let error = item.error { lastError = error }
     }
 
     func refreshAccount() async {
@@ -81,11 +94,41 @@ final class SyncMonitor {
         return event.succeeded ? "✓ \(time)" : "✗ \(time)"
     }
 
+    /// Turns CloudKit errors into something readable, including the first per-record reason of a partial failure.
     nonisolated static func describe(_ error: Error) -> String {
-        let ns = error as NSError
-        if let partial = ns.userInfo[CKPartialErrorsByItemIDKey] as? [AnyHashable: Error], let first = partial.values.first {
-            return "\(ns.localizedDescription) – \((first as NSError).localizedDescription)"
+        var ns = error as NSError
+        if ns.domain != CKError.errorDomain, let underlying = ns.userInfo[NSUnderlyingErrorKey] as? NSError {
+            ns = underlying
         }
-        return ns.localizedDescription
+        guard ns.domain == CKError.errorDomain, let code = CKError.Code(rawValue: ns.code) else {
+            return ns.localizedDescription
+        }
+        var text = name(of: code)
+        if code == .partialFailure,
+           let partial = ns.userInfo[CKPartialErrorsByItemIDKey] as? NSDictionary,
+           let first = partial.allValues.first as? NSError,
+           let firstCode = CKError.Code(rawValue: first.code) {
+            text += " – \(name(of: firstCode))"
+        }
+        return text + " (CloudKit \(ns.code))"
+    }
+
+    nonisolated private static func name(of code: CKError.Code) -> String {
+        switch code {
+        case .partialFailure: return "Some records failed"
+        case .serverRecordChanged: return "changed on another device at the same time (retried automatically)"
+        case .unknownItem: return "record no longer exists (deleted elsewhere)"
+        case .zoneNotFound, .userDeletedZone: return "iCloud data zone missing – it is recreated automatically"
+        case .networkUnavailable, .networkFailure: return "No internet connection"
+        case .notAuthenticated: return "Not signed into iCloud"
+        case .quotaExceeded: return "iCloud storage is full"
+        case .requestRateLimited, .zoneBusy, .serviceUnavailable: return "iCloud is busy – will retry"
+        case .serverRejectedRequest, .invalidArguments: return "iCloud rejected a record – the CloudKit schema may need deploying"
+        case .badContainer, .missingEntitlement, .permissionFailure: return "App is not allowed to use this iCloud container"
+        case .accountTemporarilyUnavailable: return "iCloud account temporarily unavailable"
+        case .limitExceeded: return "Too many changes at once – retried in smaller batches"
+        case .changeTokenExpired: return "Sync position expired – resyncing"
+        default: return "iCloud error"
+        }
     }
 }

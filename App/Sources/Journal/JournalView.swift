@@ -72,7 +72,7 @@ struct JournalView: View {
                         Text("All sources").tag(LogSource?.none)
                         ForEach(LogSource.allCases) { Label($0.title, systemImage: $0.symbol).tag(LogSource?.some($0)) }
                     }
-                    ShareLink(item: CSVExport.fileURL(csv: MariaCSV.export(ImportBundle(logs: logs.map(\.spec))), name: "maria-journal")) {
+                    ShareLink(item: LazyCSV(name: "maria-journal") { [logs] in MariaCSV.export(ImportBundle(logs: logs.map(\.spec))) }, preview: SharePreview("Maria journal")) {
                         Label("Export journal CSV", systemImage: "square.and.arrow.up")
                     }
                 } label: { Image(systemName: "line.3.horizontal.decrease.circle") }

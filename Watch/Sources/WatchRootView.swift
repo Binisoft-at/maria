@@ -69,7 +69,7 @@ struct WatchRootView: View {
                 Section("iCloud") {
                     LabeledContent("Upload", value: SyncMonitor.shared.line(SyncMonitor.shared.lastExport))
                     LabeledContent("Download", value: SyncMonitor.shared.line(SyncMonitor.shared.lastImport))
-                    if let error = SyncMonitor.shared.lastError {
+                    if let error = SyncMonitor.shared.currentProblem {
                         Text(error).font(.caption2).foregroundStyle(.orange)
                     }
                 }

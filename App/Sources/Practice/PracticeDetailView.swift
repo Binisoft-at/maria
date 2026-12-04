@@ -11,8 +11,22 @@ struct PracticeDetailView: View {
     @State private var preparing = false
     @State private var prepareProgress: Double = 0
     @State private var prepareMessage: String?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        if practice.isDeleted || practice.modelContext == nil {
+            ContentUnavailableView("Practice deleted", systemImage: "trash", description: Text("This practice no longer exists."))
+                .task {
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    dismiss()
+                }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         let spec = practice.spec
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {

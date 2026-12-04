@@ -38,10 +38,13 @@ struct MariaBackdrop: View {
     var animated: Bool = true
     /// 0…1 – how much the mesh moves.
     var energy: Double = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        if animated {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+        if animated && !reduceMotion {
+            // A slow drift: 20 fps is plenty, and it stops while the app isn't in front.
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: scenePhase != .active)) { context in
                 mesh(time: context.date.timeIntervalSinceReferenceDate)
             }
         } else {

@@ -21,6 +21,9 @@ jobs:
     outputs:
       ready: ${{ steps.check.outputs.ready }}
     steps:
+      - uses: actions/checkout@v4
+      - name: CloudKit schema guard (blocks uploads that would break iCloud sync)
+        run: python3 scripts/ci/schema_guard.py
       - id: check
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -65,6 +68,18 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: scripts/ci/testflight.sh ${{ matrix.platform }}
+      - name: Revoke CI certificate if the run was interrupted
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          work="$RUNNER_TEMP/maria-signing-${{ matrix.platform }}"
+          if [ -f "$work/cert/cert_id" ] && [ -x "$work/venv/bin/python" ]; then
+            ASC_KEY_PATH="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8" "$work/venv/bin/python" scripts/ci/asc_cert.py revoke "$(cat "$work/cert/cert_id")" || true
+          else
+            echo "Nothing to clean up."
+          fi
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,3 +87,41 @@ jobs:
           name: testflight-logs-${{ matrix.platform }}
           path: build/logs/
           retention-days: 5
+
+  notes:
+    name: What to Test notes
+    needs: upload
+    if: always() && needs.upload.result != 'skipped' && needs.upload.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 100
+      - name: Collect changes since the last successful upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prev=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow testflight.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha' || true)
+          range="HEAD~5..HEAD"
+          if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null; then range="$prev..HEAD"; fi
+          git log --no-merges --format='%s' "$range" \
+            | sed -E 's/ *\[skip ci\]//' \
+            | grep -viE '^(docs|ci|testflight|merge)\b' \
+            | sed 's/^/• /' > notes.txt || true
+          [ -s notes.txt ] || echo "• Improvements and fixes" > notes.txt
+          echo "Build ${{ github.run_number }}" ; cat notes.txt
+      - name: Set What to Test in TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          if printf '%s' "$ASC_KEY_P8" | grep -q "BEGIN PRIVATE KEY"; then printf '%s\n' "$ASC_KEY_P8" > "$key"; else printf '%s' "$ASC_KEY_P8" | base64 --decode > "$key"; fi
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          bundle=$(awk -F' = ' '/^BUNDLE_ID_PREFIX/{p=$2} /^APP_BUNDLE_ID/{a=$2} END{gsub(/\$\(BUNDLE_ID_PREFIX\)/,p,a); print a}' Config/Base.xcconfig)
+          echo "Bundle ID: $bundle"
+          ASC_KEY_PATH="$key" "$RUNNER_TEMP/venv/bin/python" scripts/ci/asc_cert.py notes "$bundle" "${{ github.run_number }}" notes.txt
