@@ -17,7 +17,7 @@ struct PlayerView: View {
         let spec = player.spec
         let palette = spec.palette
         ZStack {
-            PracticeArt(seed: spec.id, palette: palette, motif: spec.artMotif, animated: player.phase == .playing)
+            PracticeArt(seed: spec.id, palette: palette, motif: spec.artMotif, animated: player.phase == .playing, showsOrb: false)
                 .ignoresSafeArea()
             LinearGradient(
                 stops: [
@@ -199,7 +199,7 @@ struct PlayerView: View {
                 VStack(spacing: 12) {
                     Text("How are you arriving?")
                         .font(.system(.title3, design: .serif))
-                    MoodPicker(mood: $player.moodBefore, compact: true)
+                    MoodPicker(mood: $player.moodBefore)
                 }
                 .padding(.vertical, 18)
                 .padding(.horizontal, 22)
@@ -485,7 +485,7 @@ struct CompletionView: View {
                 .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 VStack(spacing: 12) {
                     Text("How do you feel now?").font(.system(.title3, design: .serif))
-                    MoodPicker(mood: $player.moodAfter, compact: true)
+                    MoodPicker(mood: $player.moodAfter)
                     if player.moodBefore > 0 && player.moodAfter > 0 {
                         let delta = player.moodAfter - player.moodBefore
                         Text(delta > 0 ? "Lighter than when you arrived." : delta == 0 ? "Steady." : "That’s okay – rest isn’t a performance task.")

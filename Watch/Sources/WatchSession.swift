@@ -153,7 +153,7 @@ struct WatchSessionView: View {
     var body: some View {
         let palette = model.spec.palette
         ZStack {
-            PracticeArt(seed: model.spec.id, palette: palette, motif: model.spec.artMotif)
+            PracticeArt(seed: model.spec.id, palette: palette, motif: model.spec.artMotif, showsOrb: false)
                 .ignoresSafeArea()
             Color.black.opacity(0.28).ignoresSafeArea()
             if model.isFinished {

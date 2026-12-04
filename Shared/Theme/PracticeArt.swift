@@ -53,6 +53,8 @@ struct PracticeArt: View {
     var motif: ArtMotif = .hills
     /// Slowly drifting terrain (player background).
     var animated: Bool = false
+    /// The sun/moon. The player hides it so it never competes with the breathing orb or the words.
+    var showsOrb: Bool = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -69,12 +71,12 @@ struct PracticeArt: View {
 
     private func canvas(time: Double) -> some View {
         Canvas(rendersAsynchronously: animated) { context, size in
-            PracticeArt.paint(context: &context, size: size, seed: seed, palette: palette, motif: motif, time: time)
+            PracticeArt.paint(context: &context, size: size, seed: seed, palette: palette, motif: motif, time: time, showsOrb: showsOrb)
         }
         .accessibilityHidden(true)
     }
 
-    static func paint(context: inout GraphicsContext, size: CGSize, seed: String, palette: Palette, motif: ArtMotif, time: Double) {
+    static func paint(context: inout GraphicsContext, size: CGSize, seed: String, palette: Palette, motif: ArtMotif, time: Double, showsOrb: Bool = true) {
         guard size.width > 1, size.height > 1 else { return }
         var rng = ArtRandom(seed)
         let c = palette.colors
@@ -108,37 +110,39 @@ struct PracticeArt: View {
         let radius = unit * rng.range(0.11, 0.17)
         let glowColor = c[2].mix(with: .white, by: 0.45)
         let glowRadius = radius * 3.4
-        context.fill(
-            Path(ellipseIn: CGRect(x: orbX - glowRadius, y: orbY - glowRadius, width: glowRadius * 2, height: glowRadius * 2)),
-            with: .radialGradient(Gradient(colors: [glowColor.opacity(0.55), glowColor.opacity(0)]), center: CGPoint(x: orbX, y: orbY), startRadius: radius * 0.6, endRadius: glowRadius)
-        )
-        if motif == .rays {
-            for i in 0..<9 {
-                let angle = Double(i) / 9 * .pi * 2 + time * 0.02
-                var ray = Path()
-                ray.move(to: CGPoint(x: orbX, y: orbY))
-                ray.addLine(to: CGPoint(x: orbX + cos(angle - 0.06) * glowRadius * 1.6, y: orbY + sin(angle - 0.06) * glowRadius * 1.6))
-                ray.addLine(to: CGPoint(x: orbX + cos(angle + 0.06) * glowRadius * 1.6, y: orbY + sin(angle + 0.06) * glowRadius * 1.6))
-                ray.closeSubpath()
-                context.fill(ray, with: .color(.white.opacity(0.07)))
+        if showsOrb {
+            context.fill(
+                Path(ellipseIn: CGRect(x: orbX - glowRadius, y: orbY - glowRadius, width: glowRadius * 2, height: glowRadius * 2)),
+                with: .radialGradient(Gradient(colors: [glowColor.opacity(0.55), glowColor.opacity(0)]), center: CGPoint(x: orbX, y: orbY), startRadius: radius * 0.6, endRadius: glowRadius)
+            )
+            if motif == .rays {
+                for i in 0..<9 {
+                    let angle = Double(i) / 9 * .pi * 2 + time * 0.02
+                    var ray = Path()
+                    ray.move(to: CGPoint(x: orbX, y: orbY))
+                    ray.addLine(to: CGPoint(x: orbX + cos(angle - 0.06) * glowRadius * 1.6, y: orbY + sin(angle - 0.06) * glowRadius * 1.6))
+                    ray.addLine(to: CGPoint(x: orbX + cos(angle + 0.06) * glowRadius * 1.6, y: orbY + sin(angle + 0.06) * glowRadius * 1.6))
+                    ray.closeSubpath()
+                    context.fill(ray, with: .color(.white.opacity(0.07)))
+                }
             }
-        }
-        if motif == .rings {
-            for ring in 1...4 {
-                let pulse = 1 + 0.04 * sin(time * 0.9 - Double(ring))
-                let rr = radius * (1 + Double(ring) * 0.55) * pulse
-                context.stroke(Path(ellipseIn: CGRect(x: orbX - rr, y: orbY - rr, width: rr * 2, height: rr * 2)),
-                               with: .color(.white.opacity(0.22 - Double(ring) * 0.04)), lineWidth: max(1, unit / 260))
+            if motif == .rings {
+                for ring in 1...4 {
+                    let pulse = 1 + 0.04 * sin(time * 0.9 - Double(ring))
+                    let rr = radius * (1 + Double(ring) * 0.55) * pulse
+                    context.stroke(Path(ellipseIn: CGRect(x: orbX - rr, y: orbY - rr, width: rr * 2, height: rr * 2)),
+                                   with: .color(.white.opacity(0.22 - Double(ring) * 0.04)), lineWidth: max(1, unit / 260))
+                }
             }
-        }
-        let orbRect = CGRect(x: orbX - radius, y: orbY - radius, width: radius * 2, height: radius * 2)
-        context.fill(Path(ellipseIn: orbRect), with: .linearGradient(
-            Gradient(colors: [Color.white.opacity(0.96), glowColor.opacity(0.92)]),
-            startPoint: CGPoint(x: orbRect.minX, y: orbRect.minY), endPoint: CGPoint(x: orbRect.maxX, y: orbRect.maxY)))
-        if motif == .night {
-            // Crescent: cut the orb with a disc in the sky colour.
-            let shift = radius * 0.55
-            context.fill(Path(ellipseIn: orbRect.offsetBy(dx: shift, dy: -shift * 0.35)), with: .color(skyTop.mix(with: c[1], by: 0.35)))
+            let orbRect = CGRect(x: orbX - radius, y: orbY - radius, width: radius * 2, height: radius * 2)
+            context.fill(Path(ellipseIn: orbRect), with: .linearGradient(
+                Gradient(colors: [Color.white.opacity(0.96), glowColor.opacity(0.92)]),
+                startPoint: CGPoint(x: orbRect.minX, y: orbRect.minY), endPoint: CGPoint(x: orbRect.maxX, y: orbRect.maxY)))
+            if motif == .night {
+                // Crescent: cut the orb with a disc in the sky colour.
+                let shift = radius * 0.55
+                context.fill(Path(ellipseIn: orbRect.offsetBy(dx: shift, dy: -shift * 0.35)), with: .color(skyTop.mix(with: c[1], by: 0.35)))
+            }
         }
 
         // Terrain layers, back to front

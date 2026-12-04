@@ -97,7 +97,7 @@ struct BreatheSetupView: View {
     /// The pattern as a living picture: ocean art, the breathing orb and the rhythm in words.
     private var breathHero: some View {
         ZStack {
-            PracticeArt(seed: "breathe-\(pattern.notation)", palette: .ocean, motif: .waves)
+            PracticeArt(seed: "breathe-\(pattern.notation)", palette: .ocean, motif: .waves, showsOrb: false)
             LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
             VStack(spacing: 6) {
                 BreathPreview(pattern: pattern)
