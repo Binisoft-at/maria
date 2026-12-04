@@ -29,18 +29,11 @@ print(best[2] + " · " + best[3], file=sys.stderr)
 ')
 echo "Simulator: $udid"
 
-# Ad-hoc signed so the app's entitlements (iCloud, app group) are embedded like on a device.
-if ! xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
+# Unsigned simulator build (the simulator refuses ad-hoc builds that carry iCloud/HealthKit entitlements).
+xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
   -destination "id=$udid" -derivedDataPath build/DD \
-  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
-  build > build/logs/screenshots-build.log 2>&1; then
-  echo "Ad-hoc signed build failed – falling back to an unsigned build:"
-  grep -E "error:" build/logs/screenshots-build.log | sort -u | head -20
-  xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
-    -destination "id=$udid" -derivedDataPath build/DD \
-    CODE_SIGNING_ALLOWED=NO build > build/logs/screenshots-build.log 2>&1 || {
-      grep -E "error:" build/logs/screenshots-build.log | sort -u | head -60; exit 1; }
-fi
+  CODE_SIGNING_ALLOWED=NO build > build/logs/screenshots-build.log 2>&1 || {
+    grep -E "error:" build/logs/screenshots-build.log | sort -u | head -60; exit 1; }
 app=$(find build/DD/Build/Products -maxdepth 2 -name "Maria.app" -path "*iphonesimulator*" | head -1)
 echo "App: $app"
 
@@ -59,7 +52,8 @@ shoot() {   # shoot <name> <wait seconds> <screen> [extra launch args…]
   before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
   xcrun simctl launch --stdout="$out/logs/$name.out.txt" --stderr="$out/logs/$name.err.txt" "$udid" "$bundle" \
     -MariaScreenshot "$screen" -MariaDemoData \
-    -onboarding.done YES -session.countdown 0 -voice.provider apple "$@" >/dev/null
+    -onboarding.done YES -session.countdown 0 -voice.provider apple "$@" > "$out/logs/$name.launch.txt" 2>&1 \
+    || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
   sleep "$wait"
   xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1
   local running="running"
@@ -93,6 +87,8 @@ for appearance in light dark; do
   shoot "14-settings-$appearance" 8 settings
 done
 ls -la "$out"
+echo "===== Maria log (last 3 min, errors and faults) ====="
+xcrun simctl spawn "$udid" log show --last 3m --style compact --predicate 'process == "Maria" AND (messageType == error OR messageType == fault)' 2>/dev/null | tail -60 || true
 echo "===== First launch stderr (light/today) ====="
 head -c 6000 "$out/logs/01-today-light.err.txt" 2>/dev/null || true
 for c in "$out"/logs/*.crash.txt; do
