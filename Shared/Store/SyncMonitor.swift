@@ -72,6 +72,10 @@ final class SyncMonitor {
     }
 
     func refreshAccount() async {
+        guard !MariaStore.isScreenshotRun else {
+            account = .unavailable("Screenshot run")
+            return
+        }
         do {
             let status = try await CKContainer(identifier: AppConfig.appCloudKitContainer).accountStatus()
             switch status {

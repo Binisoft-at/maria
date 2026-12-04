@@ -23,8 +23,18 @@ enum MariaStore {
     @MainActor
     static let shared: ModelContainer = makeContainer()
 
+    /// Debug screenshot runs (`-MariaScreenshot`) use an unsigned simulator build without iCloud
+    /// entitlements, where touching CloudKit traps – they get a fresh in-memory store instead.
+    static var isScreenshotRun: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-MariaScreenshot")
+        #else
+        return false
+        #endif
+    }
+
     static func makeContainer(inMemory: Bool = false) -> ModelContainer {
-        if inMemory {
+        if inMemory || isScreenshotRun {
             let config = ModelConfiguration("Maria-Preview", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
             // swiftlint:disable:next force_try
             return try! ModelContainer(for: schema, configurations: [config])
