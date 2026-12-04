@@ -54,18 +54,24 @@ xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
 
 mkdir -p "$out/logs"
 crash_dir="$HOME/Library/Logs/DiagnosticReports"
-shoot() {   # shoot <name> <wait seconds> <screen> [extra launch args…]
-  local name=$1 wait=$2 screen=$3; shift 3
+data_dir=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+ready="$data_dir/Documents/screenshot-ready.txt"
+shoot() {   # shoot <name> <settle seconds> <screen> [extra launch args…]
+  local name=$1 settle=$2 screen=$3; shift 3
   xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
+  rm -f "$ready"
   local before
   before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
   xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
     -MariaScreenshot "$screen" -MariaDemoData \
     -onboarding.done YES -session.countdown 0 -voice.provider apple "$@" > "$out/logs/$name.launch.txt" 2>&1 \
     || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
-  sleep "$wait"
+  # The app writes the ready file once the screen is open (ScreenshotMode.signalReady).
+  local waited=0
+  while [ ! -f "$ready" ] && [ "$waited" -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
+  sleep "$settle"
   xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1
-  echo "  $name"
+  if [ -f "$ready" ]; then echo "  $name (ready after ${waited}s)"; else echo "  $name (NOT READY after ${waited}s)"; fi
   local after
   after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
   if [ "$after" != "$before" ]; then
@@ -78,20 +84,20 @@ shoot() {   # shoot <name> <wait seconds> <screen> [extra launch args…]
 for appearance in light dark; do
   xcrun simctl ui "$udid" appearance "$appearance"
   echo "Appearance: $appearance"
-  shoot "01-today-$appearance" 25 today
-  shoot "02-library-$appearance" 8 library
-  shoot "03-detail-$appearance" 8 detail
-  shoot "04-player-ready-$appearance" 8 player-ready
-  shoot "05-player-$appearance" 8 player
-  shoot "06-player-breath-$appearance" 12 player-breath
-  shoot "07-anchors-$appearance" 8 anchors
-  shoot "08-journal-$appearance" 8 journal
-  shoot "09-import-$appearance" 8 import
-  shoot "10-breathe-$appearance" 8 breathe
-  shoot "11-onboarding-$appearance" 8 onboarding -onboarding.done NO
-  shoot "12-player-completion-$appearance" 10 completion
-  shoot "13-search-$appearance" 8 search
-  shoot "14-settings-$appearance" 8 settings
+  shoot "01-today-$appearance" 4 today
+  shoot "02-library-$appearance" 3 library
+  shoot "03-detail-$appearance" 4 detail
+  shoot "04-player-ready-$appearance" 4 player-ready
+  shoot "05-player-$appearance" 7 player
+  shoot "06-player-breath-$appearance" 6 player-breath
+  shoot "07-anchors-$appearance" 3 anchors
+  shoot "08-journal-$appearance" 3 journal
+  shoot "09-import-$appearance" 3 import
+  shoot "10-breathe-$appearance" 4 breathe
+  shoot "11-onboarding-$appearance" 3 onboarding -onboarding.done NO
+  shoot "12-player-completion-$appearance" 5 completion
+  shoot "13-search-$appearance" 3 search
+  shoot "14-settings-$appearance" 3 settings
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

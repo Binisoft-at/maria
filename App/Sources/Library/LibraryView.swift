@@ -167,7 +167,7 @@ struct LibraryView: View {
                     let items = LibraryOrganizer.sort(practices.filter { $0.kind == kind && !featured.contains($0) }, by: .smart)
                     if !items.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            ShelfHeader(title: kind.pluralTitle, subtitle: "\(items.count) · \(TimeCode.minutes(items.map(\.durationSeconds).min() ?? 0))–\(TimeCode.minutes(items.map(\.durationSeconds).max() ?? 0))", actionTitle: "See all") {
+                            ShelfHeader(title: kind.pluralTitle, subtitle: shelfSubtitle(items), actionTitle: "See all") {
                                 withAnimation(.snappy) { kinds = [kind] }
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -299,6 +299,14 @@ struct LibraryView: View {
     // MARK: Toolbar
 
     @ToolbarContentBuilder
+    /// "4 practices · 2–16 min" (or a single length when they are all alike).
+    private func shelfSubtitle(_ items: [Practice]) -> String {
+        let minutes = items.map { max(1, Int(($0.durationSeconds / 60).rounded())) }
+        let lo = minutes.min() ?? 1, hi = minutes.max() ?? 1
+        let count = items.count == 1 ? "1 practice" : "\(items.count) practices"
+        return lo == hi ? "\(count) · \(lo) min" : "\(count) · \(lo)–\(hi) min"
+    }
+
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {

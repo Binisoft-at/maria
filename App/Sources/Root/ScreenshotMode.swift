@@ -55,6 +55,14 @@ enum ScreenshotMode {
         default:
             break
         }
+        signalReady(screen)
+    }
+
+    /// Tells `screenshots.sh` that the screen is open: it polls for this file in the app's data container.
+    private static func signalReady(_ screen: String) {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+        try? Data(screen.utf8).write(to: documents.appendingPathComponent("screenshot-ready.txt"))
     }
 
     @MainActor
