@@ -83,9 +83,11 @@ shoot() {   # shoot <name> <settle seconds> <screen> [extra launch args…]
   local after
   after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
   if [ "$after" != "$before" ]; then
-    latest=$(ls -t "$crash_dir" | head -1)
-    cp "$crash_dir/$latest" "$out/logs/$name.crash.txt" 2>/dev/null || true
-    echo "    crash report: $latest"
+    latest=$(ls -t "$crash_dir" | grep "^Maria" | head -1 || true)
+    if [ -n "$latest" ]; then
+      cp "$crash_dir/$latest" "$out/logs/$name.crash.txt" 2>/dev/null || true
+      echo "    crash report: $latest"
+    fi
   fi
 }
 
@@ -115,7 +117,17 @@ head -c 6000 "$out/logs/01-today-light.err.txt" 2>/dev/null || true
 for c in "$out"/logs/*.crash.txt; do
   [ -f "$c" ] || continue
   echo "===== $(basename "$c") ====="
-  grep -E "Exception Type|Termination Reason|Crashed Thread|Application Specific|^\"exception\"|\"type\"|asi|Thread [0-9]+ Crashed" "$c" | head -20
-  sed -n '1,120p' "$c" | grep -E "Maria|SwiftData|libswift|fatal|Fatal" | head -30
+  python3 - "$c" <<'PY2' || true
+import json, sys
+raw = open(sys.argv[1]).read()
+report = json.loads(raw.split("\n", 1)[1])
+print(report.get("exception"), report.get("termination", {}).get("indicator"))
+images = report.get("usedImages", [])
+thread = report["threads"][report.get("faultingThread", 0)]
+print("queue:", thread.get("queue"))
+for frame in thread.get("frames", [])[:25]:
+    image = images[frame["imageIndex"]].get("name", "?") if frame.get("imageIndex", -1) < len(images) else "?"
+    print(" ", image, frame.get("symbol", "?")[:160])
+PY2
   break
 done
