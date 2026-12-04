@@ -15,7 +15,24 @@ struct MariaApp: App {
         _app = State(initialValue: AppModel())
         container = MariaStore.shared
         BellPlayer.warmUp()
+        #if os(iOS)
+        Self.styleNavigationTitles()
+        #endif
     }
+
+    #if os(iOS)
+    /// New York for navigation titles, so Library, Journal and Search share the serif voice of Today.
+    private static func styleNavigationTitles() {
+        func serif(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
+            let base = UIFont.systemFont(ofSize: size, weight: weight)
+            guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
+            return UIFont(descriptor: descriptor, size: size)
+        }
+        let bar = UINavigationBar.appearance()
+        bar.largeTitleTextAttributes = [.font: serif(34, .semibold)]
+        bar.titleTextAttributes = [.font: serif(17, .semibold)]
+    }
+    #endif
 
     var body: some Scene {
         WindowGroup(id: "main") {

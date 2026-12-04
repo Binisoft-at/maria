@@ -19,8 +19,7 @@ struct BreatheSetupView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    BreathPreview(pattern: pattern)
-                        .frame(height: 200)
+                    breathHero
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                         ForEach(BreathPattern.presets) { preset in
                             Button {
@@ -66,18 +65,58 @@ struct BreatheSetupView: View {
                 }
                 .padding(20)
             }
+            .scrollIndicators(.hidden)
+            .safeAreaInset(edge: .bottom) {
+                Button(action: start) {
+                    Label("Begin · \(Int(minutes)) min", systemImage: "play.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Palette.ocean.middle)
+                .keyboardShortcut(.defaultAction)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            }
             .navigationTitle("Breathe")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .secondaryAction) {
+                ToolbarItem(placement: .primaryAction) {
                     Button { saveToLibrary() } label: { Label("Save to library", systemImage: "tray.and.arrow.down") }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Start") { start() }.keyboardShortcut(.defaultAction)
                 }
             }
         }
+    }
+
+    private var presetName: String {
+        BreathPattern.presets.first { $0.pattern == pattern }?.name ?? "Your own rhythm"
+    }
+
+    /// The pattern as a living picture: ocean art, the breathing orb and the rhythm in words.
+    private var breathHero: some View {
+        ZStack {
+            PracticeArt(seed: "breathe-\(pattern.notation)", palette: .ocean, motif: .waves)
+            LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 6) {
+                BreathPreview(pattern: pattern)
+                    .frame(height: 190)
+                Text(presetName)
+                    .font(.display(28))
+                    .contentTransition(.opacity)
+                Text(pattern.summary)
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .opacity(0.85)
+            }
+            .foregroundStyle(.white)
+            .padding(.vertical, 22)
+        }
+        .frame(height: 320)
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .shadow(color: Palette.ocean.top.opacity(0.25), radius: 20, y: 10)
+        .animation(.easeInOut(duration: 0.35), value: pattern)
+        .accessibilityElement(children: .combine)
     }
 
     private var spec: PracticeSpec {
@@ -125,7 +164,10 @@ struct BreathPreview: View {
             let state = pattern.state(at: t)
             BreathOrb(scale: state.orbScale, palette: .ocean, size: 180)
                 .overlay {
-                    Text(state.phase.title).font(.headline).foregroundStyle(.white)
+                    Text(state.phase.title)
+                        .font(.display(20, weight: .medium))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.25), radius: 6)
                 }
         }
     }

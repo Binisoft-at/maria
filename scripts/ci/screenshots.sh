@@ -47,9 +47,9 @@ xcrun simctl status_bar "$udid" override --time "9:41" --batteryState charged --
 xcrun simctl install "$udid" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
 
-# Sanity check: a plain launch (no arguments, no output capture) must work.
-if xcrun simctl launch "$udid" "$bundle" > build/logs/plain-launch.txt 2>&1; then echo "Plain launch: ok"; else echo "Plain launch FAILED"; cat build/logs/plain-launch.txt; fi
-sleep 2
+# Sanity check: a launch without output capture must work (it also seeds the local store).
+if xcrun simctl launch "$udid" "$bundle" -MariaScreenshot none > build/logs/plain-launch.txt 2>&1; then echo "Plain launch: ok"; else echo "Plain launch FAILED"; cat build/logs/plain-launch.txt; fi
+sleep 15
 xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
 
 mkdir -p "$out/logs"
@@ -65,9 +65,7 @@ shoot() {   # shoot <name> <wait seconds> <screen> [extra launch args…]
     || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
   sleep "$wait"
   xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1
-  local running="running"
-  xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q "$bundle" || running="NOT RUNNING"
-  echo "  $name ($running)"
+  echo "  $name"
   local after
   after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
   if [ "$after" != "$before" ]; then

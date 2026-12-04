@@ -55,6 +55,7 @@ struct AnchorsView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        .scrollRevealedTitle("Anchors", after: 150)
         .background(alignment: .top) { AmbientAura(palette: .ember, height: 380) }
         .navigationTitle("Anchors")
         .inlineNavigationTitle()

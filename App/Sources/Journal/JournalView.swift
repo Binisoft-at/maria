@@ -124,8 +124,8 @@ struct JournalView: View {
                     let isToday = Calendar.current.isDateInToday(item.day)
                     VStack(spacing: 6) {
                         Capsule()
-                            .fill(item.seconds > 0 ? Palette.stillwater.middle.opacity(isToday ? 1 : 0.65) : Color.secondary.opacity(0.15))
-                            .frame(height: max(6, 84 * item.seconds / maxDay))
+                            .fill(item.seconds > 0 ? AnyShapeStyle(LinearGradient(colors: [Palette.stillwater.middle.opacity(isToday ? 1 : 0.7), Palette.stillwater.bottom.opacity(isToday ? 1 : 0.55)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.secondary.opacity(0.15)))
+                            .frame(width: 12, height: max(12, 84 * item.seconds / maxDay))
                         Text(item.day.formatted(.dateTime.weekday(.narrow)))
                             .font(.caption2.weight(isToday ? .bold : .regular))
                             .foregroundStyle(isToday ? .primary : .secondary)
@@ -180,6 +180,12 @@ struct JournalView: View {
         return totals.values.sorted { $0.day < $1.day }
     }
 
+    /// Kinds in the chart, in a stable order, so every kind keeps its own colour.
+    private var chartKinds: [PracticeKind] {
+        let present = Set(chartData.map(\.kind))
+        return PracticeKind.allCases.filter { present.contains($0) }
+    }
+
     private var chart: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -201,6 +207,7 @@ struct JournalView: View {
                 .foregroundStyle(by: .value("Kind", item.kind.title))
                 .cornerRadius(4)
             }
+            .chartForegroundStyleScale(domain: chartKinds.map(\.title), range: chartKinds.map(\.tint))
             .chartLegend(position: .bottom, spacing: 8)
             .frame(height: 180)
         }

@@ -230,7 +230,7 @@ struct SettingsForm: View {
 
     private var soundSection: some View {
         Section("Sound") {
-            slider("Background", value: $ambientVolume, symbol: "cloud.rain")
+            slider("Ambience", value: $ambientVolume, symbol: "cloud.rain")
             slider("Voice", value: $voiceVolume, symbol: "waveform")
             slider("Bells", value: $bellVolume, symbol: "bell")
             Toggle("Soft chimes on each breath phase", isOn: $breathChimes)
@@ -242,7 +242,10 @@ struct SettingsForm: View {
 
     private func slider(_ title: String, value: Binding<Double>, symbol: String) -> some View {
         HStack {
-            Label(title, systemImage: symbol).frame(width: 130, alignment: .leading)
+            Label(title, systemImage: symbol)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: 128, alignment: .leading)
             Slider(value: value, in: 0...1)
         }
     }

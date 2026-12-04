@@ -239,6 +239,12 @@ extension View {
         #endif
     }
 
+    /// For screens with their own serif header: the navigation bar title stays empty until the
+    /// header has scrolled away, then fades in (App Store / Music style).
+    func scrollRevealedTitle(_ title: String, after threshold: CGFloat = 110) -> some View {
+        modifier(ScrollRevealedTitle(title: title, threshold: threshold))
+    }
+
     /// Hides the navigation bar background so artwork can run under it.
     @ViewBuilder
     func transparentNavigationBar() -> some View {
@@ -246,6 +252,33 @@ extension View {
         self.toolbarBackground(.hidden, for: .navigationBar)
         #else
         self
+        #endif
+    }
+}
+
+struct ScrollRevealedTitle: ViewModifier {
+    let title: String
+    let threshold: CGFloat
+    @State private var revealed = false
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > threshold
+            } action: { _, isPast in
+                withAnimation(.easeInOut(duration: 0.22)) { revealed = isPast }
+            }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title)
+                        .font(.display(17))
+                        .opacity(revealed ? 1 : 0)
+                        .accessibilityHidden(!revealed)
+                }
+            }
+        #else
+        content
         #endif
     }
 }

@@ -37,6 +37,7 @@ struct TodayView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        .scrollRevealedTitle("Today")
         .background(alignment: .top) { AmbientAura(palette: moment.palette) }
         .navigationDestination(for: Practice.self) { practice in
             PracticeDetailView(practice: practice)
