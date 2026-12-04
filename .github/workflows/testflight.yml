@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      include_watch:
+        description: "Embed the Apple Watch app in the iOS build"
+        type: boolean
+        default: true
 
 concurrency:
   group: testflight-${{ github.ref }}
@@ -47,7 +52,9 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project
-        run: xcodegen generate
+        env:
+          INCLUDE_WATCH: ${{ github.event_name != 'workflow_dispatch' || inputs.include_watch }}
+        run: scripts/ci/generate.sh
       - name: Archive & upload
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
