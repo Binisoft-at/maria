@@ -23,8 +23,8 @@ jobs:
         run: scripts/ci/select-xcode.sh
       - name: Install XcodeGen
         run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate
+      - name: Generate project (without the watch app)
+        run: INCLUDE_WATCH=false scripts/ci/generate.sh
       - name: Take screenshots
         run: scripts/ci/screenshots.sh
       - name: Publish to ui-snapshots branch
