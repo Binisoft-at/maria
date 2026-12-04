@@ -43,7 +43,7 @@ struct PlayerView: View {
         .gesture(swipeGesture)
         .confirmationDialog("End this session?", isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button("End and save to journal") { player.finish(completed: false) }
-            Button("Discard", role: .destructive) { app.closePlayer() }
+            Button("Discard (don’t save)", role: .destructive) { app.closePlayer(discard: true) }
             Button("Keep going", role: .cancel) {}
         }
         .background(keyboardShortcuts)
@@ -363,10 +363,12 @@ struct CompletionView: View {
             Image(systemName: player.completed ? "checkmark.seal" : "leaf")
                 .font(.system(size: 54, weight: .light))
                 .symbolEffect(.bounce, value: player.completed)
-            Text(player.completed ? "Well done" : "Session saved")
+            Text(player.completed ? "Well done" : (player.didLog ? "Session saved" : "Session ended"))
                 .font(.system(size: 32, weight: .bold, design: .rounded))
-            Text("\(TimeCode.short(player.elapsed)) of \(player.spec.title)")
+            Text(player.didLog || player.completed ? "\(TimeCode.short(player.elapsed)) of \(player.spec.title)" : "Shorter than 30 seconds – not added to your journal.")
                 .font(.headline).opacity(0.8)
+                .multilineTextAlignment(.center)
+            if player.didLog {
             VStack(spacing: 10) {
                 Text("How do you feel now?").font(.subheadline).opacity(0.85)
                 MoodPicker(mood: $player.moodAfter, compact: true)
@@ -384,6 +386,7 @@ struct CompletionView: View {
             .padding(18)
             .frame(maxWidth: 440)
             .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
             HStack(spacing: 14) {
                 Button {
                     app.closePlayer()
@@ -394,8 +397,7 @@ struct CompletionView: View {
                 .tint(player.spec.palette.middle)
                 .keyboardShortcut(.defaultAction)
                 Button {
-                    player.phase = .ready
-                    player.begin()
+                    player.prepareAgain()
                 } label: {
                     Label("Again", systemImage: "arrow.counterclockwise").padding(.vertical, 6)
                 }

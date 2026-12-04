@@ -19,7 +19,7 @@ struct AnchorsView: View {
                         .foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
-                    ForEach(situations) { situation in
+                    ForEach(situations.filter { !$0.isHidden }) { situation in
                         NavigationLink(value: situation) {
                             SituationCard(situation: situation)
                         }
@@ -31,8 +31,7 @@ struct AnchorsView: View {
                             }
                             Button { app.sheet = .editSituation(situation) } label: { Label("Edit", systemImage: "pencil") }
                             Button(role: .destructive) {
-                                context.delete(situation)
-                                try? context.save()
+                                LibraryService.remove(situation, in: context)
                             } label: { Label("Delete", systemImage: "trash") }
                         }
                     }

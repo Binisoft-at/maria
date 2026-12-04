@@ -49,9 +49,13 @@ enum LibraryService {
         (try? context.fetch(FetchDescriptor<Practice>())) ?? []
     }
 
-    static func collection(named name: String, in context: ModelContext, create: Bool) -> PracticeCollection? {
+    /// Finds a collection by name (including hidden ones). `revive` un-hides a hidden match.
+    static func collection(named name: String, in context: ModelContext, create: Bool, revive: Bool = true) -> PracticeCollection? {
         let all = (try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []
-        if let found = all.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return found }
+        if let found = all.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            if revive && found.isHidden { found.sortIndex = all.count }
+            return found
+        }
         guard create else { return nil }
         let palettes = Palette.allCases
         let collection = PracticeCollection(name: name, palette: palettes[abs(name.hashValue) % palettes.count], sortIndex: all.count)
@@ -77,13 +81,23 @@ enum LibraryService {
 
     // MARK: Import
 
+    /// Names of the collections that come with the built-in library.
+    static let builtInCollectionNames: Set<String> = Set(
+        MariaCSV.parse(SeedLibrary.csv).bundle.practices.flatMap(\.collections).map { $0.lowercased() }
+    )
+
+    /// Re-seeding (`source == .builtIn`) only adds what is missing: it never revives hidden
+    /// practices, anchors or collections, never re-files existing practices into collections and
+    /// never overwrites anchors. Imports from CSV update everything they mention.
     @discardableResult
     static func apply(_ bundle: ImportBundle, source: PracticeSource, in context: ModelContext, respectUserEdits: Bool = false) -> ImportSummary {
+        let seeding = source == .builtIn
         var summary = ImportSummary()
-        var collectionsBefore = Set(((try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []).map { $0.name.lowercased() })
+        var collectionsBefore = Set(((try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []).filter { !$0.isHidden }.map { $0.name.lowercased() })
 
         for spec in bundle.practices {
             let target: Practice
+            var isNew = false
             if let existing = practice(externalID: spec.id, in: context) {
                 if respectUserEdits && existing.userEdited {
                     summary.skippedPractices += 1
@@ -102,9 +116,11 @@ enum LibraryService {
                 target = Practice(spec: spec, source: source)
                 context.insert(target)
                 summary.createdPractices += 1
+                isNew = true
             }
+            guard !seeding || isNew else { continue }
             for name in spec.collections {
-                guard let group = collection(named: name, in: context, create: true) else { continue }
+                guard let group = collection(named: name, in: context, create: true, revive: !seeding), !group.isHidden else { continue }
                 if !collectionsBefore.contains(name.lowercased()) {
                     collectionsBefore.insert(name.lowercased())
                     summary.collections += 1
@@ -119,7 +135,10 @@ enum LibraryService {
         for (index, spec) in bundle.situations.enumerated() {
             let situation: Situation
             if let existing = existingSituations.first(where: { $0.externalID == spec.id }) {
+                if seeding { continue }
+                let wasHidden = existing.isHidden
                 existing.apply(spec)
+                if wasHidden { existing.sourceRaw = source.rawValue }
                 situation = existing
             } else {
                 situation = Situation(spec: spec, source: source, sortIndex: existingSituations.count + index)
@@ -175,7 +194,7 @@ enum LibraryService {
 
     static func exportAll(in context: ModelContext, includeJournal: Bool) -> String {
         let practices = allPractices(in: context).filter { !$0.isArchived }.sorted { $0.createdAt < $1.createdAt }
-        let situations = ((try? context.fetch(FetchDescriptor<Situation>())) ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        let situations = ((try? context.fetch(FetchDescriptor<Situation>())) ?? []).filter { !$0.isHidden }.sorted { $0.sortIndex < $1.sortIndex }
         let reminders = (try? context.fetch(FetchDescriptor<Reminder>())) ?? []
         let logs = includeJournal ? ((try? context.fetch(FetchDescriptor<SessionLog>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []) : []
         return MariaCSV.export(exportBundle(practices: practices, situations: situations, logs: logs, reminders: reminders))
@@ -184,16 +203,28 @@ enum LibraryService {
     // MARK: Duplicates (seeding on several devices + CloudKit sync)
 
     static func deduplicate(_ context: ModelContext) {
+        func oldestFirst<T: AnyObject>(_ items: [T], created: (T) -> Date, id: (T) -> UUID) -> [T] {
+            items.sorted { (created($0), id($0).uuidString) < (created($1), id($1).uuidString) }
+        }
+
+        // Practices: keep the oldest record (the same one on every device), take the content of the
+        // most recent user edit, and merge personal state.
         let practices = allPractices(in: context)
-        let groups = Dictionary(grouping: practices.filter { !$0.externalID.isEmpty }, by: \.externalID)
+        let groups = Dictionary(grouping: practices.filter { !$0.externalID.isEmpty && !$0.isDeleted }, by: \.externalID)
         for (_, group) in groups where group.count > 1 {
-            let sorted = group.sorted { $0.createdAt < $1.createdAt }
+            let sorted = oldestFirst(group, created: { $0.createdAt }, id: { $0.uuid })
             let keeper = sorted[0]
+            if let edited = sorted.filter(\.userEdited).max(by: { $0.updatedAt < $1.updatedAt }), edited !== keeper {
+                keeper.apply(edited.spec)
+                keeper.userEdited = true
+            }
             for duplicate in sorted.dropFirst() {
                 keeper.isFavorite = keeper.isFavorite || duplicate.isFavorite
                 keeper.isPinned = keeper.isPinned || duplicate.isPinned
+                keeper.isArchived = keeper.isArchived || duplicate.isArchived
                 keeper.priority = max(keeper.priority, duplicate.priority)
-                keeper.playCount = max(keeper.playCount, duplicate.playCount)
+                keeper.playCount += duplicate.playCount
+                keeper.totalPlayedSeconds += duplicate.totalPlayedSeconds
                 keeper.userEdited = keeper.userEdited || duplicate.userEdited
                 if let d = duplicate.lastPlayedAt, d > (keeper.lastPlayedAt ?? .distantPast) { keeper.lastPlayedAt = d }
                 if keeper.plannedAt == nil { keeper.plannedAt = duplicate.plannedAt }
@@ -207,29 +238,53 @@ enum LibraryService {
             }
         }
 
+        // Anchors: hidden wins, links are merged.
         let situations = (try? context.fetch(FetchDescriptor<Situation>())) ?? []
-        for (_, group) in Dictionary(grouping: situations.filter { !$0.externalID.isEmpty }, by: \.externalID) where group.count > 1 {
-            let sorted = group.sorted { $0.createdAt < $1.createdAt }
+        for (_, group) in Dictionary(grouping: situations.filter { !$0.externalID.isEmpty && !$0.isDeleted }, by: \.externalID) where group.count > 1 {
+            let sorted = oldestFirst(group, created: { $0.createdAt }, id: { $0.uuid })
             let keeper = sorted[0]
             for duplicate in sorted.dropFirst() {
+                if duplicate.isHidden { keeper.hide() }
                 for p in duplicate.practices ?? [] where !(keeper.practices ?? []).contains(where: { $0 === p }) {
                     keeper.practices = (keeper.practices ?? []) + [p]
                 }
-                keeper.useCount = max(keeper.useCount, duplicate.useCount)
+                keeper.useCount += duplicate.useCount
                 context.delete(duplicate)
             }
         }
 
+        // Collections (by name): hidden wins, members are merged.
         let collections = (try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []
-        for (_, group) in Dictionary(grouping: collections, by: { $0.name.lowercased() }) where group.count > 1 {
-            let sorted = group.sorted { $0.createdAt < $1.createdAt }
+        for (_, group) in Dictionary(grouping: collections.filter { !$0.isDeleted }, by: { $0.name.lowercased() }) where group.count > 1 {
+            let sorted = oldestFirst(group, created: { $0.createdAt }, id: { $0.uuid })
             let keeper = sorted[0]
             for duplicate in sorted.dropFirst() {
+                if duplicate.isHidden { keeper.hide() }
                 for p in duplicate.practices ?? [] where !(keeper.practices ?? []).contains(where: { $0 === p }) {
                     keeper.practices = (keeper.practices ?? []) + [p]
                 }
                 context.delete(duplicate)
             }
+        }
+        try? context.save()
+    }
+
+    /// Deletes an anchor, or hides it if it is built in (so re-seeding can't bring it back).
+    static func remove(_ situation: Situation, in context: ModelContext) {
+        if situation.sourceRaw == PracticeSource.builtIn.rawValue {
+            situation.hide()
+        } else {
+            context.delete(situation)
+        }
+        try? context.save()
+    }
+
+    /// Deletes a collection, or hides it if it comes with the built-in library.
+    static func remove(_ collection: PracticeCollection, in context: ModelContext) {
+        if builtInCollectionNames.contains(collection.name.lowercased()) {
+            collection.hide()
+        } else {
+            context.delete(collection)
         }
         try? context.save()
     }
@@ -253,12 +308,19 @@ enum LibraryService {
             deviceName: DeviceInfo.name
         )
         context.insert(log)
-        if let practice {
-            practice.playCount += 1
-            practice.totalPlayedSeconds += duration
-            practice.lastPlayedAt = Date()
-            if let planned = practice.plannedAt, planned < Date().addingTimeInterval(12 * 3600) {
-                practice.plannedAt = nil
+        // The practice may have been deleted or merged away while the session ran – look it up again.
+        let live: Practice?
+        if let practice, practice.modelContext != nil, !practice.isDeleted {
+            live = practice
+        } else {
+            live = Self.practice(externalID: spec.id, in: context)
+        }
+        if let live {
+            live.playCount += 1
+            live.totalPlayedSeconds += duration
+            live.lastPlayedAt = Date()
+            if let planned = live.plannedAt, planned < Date().addingTimeInterval(12 * 3600) {
+                live.plannedAt = nil
             }
         }
         try? context.save()

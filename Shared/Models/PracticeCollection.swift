@@ -27,6 +27,12 @@ final class PracticeCollection {
         set { paletteRaw = newValue.rawValue }
     }
 
+    /// Deleted built-in collections keep a negative sort index instead of being deleted, so
+    /// re-seeding can't revive them. Reuses `sortIndex` – no CloudKit schema change.
+    var isHidden: Bool { sortIndex < 0 }
+
+    func hide() { sortIndex = -1 }
+
     var practiceList: [Practice] {
         (practices ?? []).filter { !$0.isArchived }.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }

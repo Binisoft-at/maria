@@ -82,6 +82,9 @@ struct WatchRootView: View {
                 }
             }
             .navigationTitle("Maria")
+            .onChange(of: SyncMonitor.shared.importCount) { _, _ in
+                LibraryService.deduplicate(context)
+            }
             .fullScreenCover(item: $session) { model in
                 WatchSessionView(model: model) { session = nil }
             }
@@ -189,8 +192,8 @@ struct WatchTimerPicker: View {
                 .font(.system(size: 48, weight: .light, design: .rounded))
                 .monospacedDigit()
                 .focusable()
-                .digitalCrownRotation($minutes, from: 1, through: 90, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-            Text("minutes · turn the crown").font(.caption2).foregroundStyle(.secondary)
+                .digitalCrownRotation($minutes, from: 1, through: 60, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+            Text("minutes · turn the crown (max 60)").font(.caption2).foregroundStyle(.secondary)
             Picker("Bell", selection: $interval) {
                 Text("No interval bell").tag(0)
                 ForEach([1, 2, 5, 10], id: \.self) { Text("Every \($0) min").tag($0) }

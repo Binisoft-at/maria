@@ -27,6 +27,7 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private var nextEvent = 0
     @ObservationIgnored private var lastBreathKey = ""
     @ObservationIgnored private let runtime = RuntimeSession()
+    @ObservationIgnored private var started = false
 
     init(spec: PracticeSpec, practice: Practice?, context: ModelContext) {
         self.spec = spec
@@ -40,6 +41,9 @@ final class WatchSessionModel: Identifiable {
     var segmentRemaining: TimeInterval { timeline.segmentRemaining(at: elapsed) }
 
     func start() {
+        // onAppear can fire again (e.g. after the wrist is raised) – start only once.
+        guard !started else { return }
+        started = true
         startedAt = Date()
         clockStart = Date()
         accumulated = 0
@@ -68,8 +72,11 @@ final class WatchSessionModel: Identifiable {
         elapsed = min(timeline.duration, accumulated + Date().timeIntervalSince(clockStart))
         let events = timeline.events
         while nextEvent < events.count, events[nextEvent].time <= elapsed {
-            handle(events[nextEvent])
+            let event = events[nextEvent]
             nextEvent += 1
+            // After the watch was asleep, don't fire every missed bell at once.
+            if case .bell = event.kind, elapsed - event.time > 2.5 { continue }
+            handle(event)
             if isFinished { return }
         }
         if let current = timeline.breath(at: elapsed) {

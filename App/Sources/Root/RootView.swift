@@ -54,6 +54,10 @@ struct RootView: View {
                 rescheduleReminders()
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchPractice)) { _ in consumePendingLaunch() }
+            .onChange(of: SyncMonitor.shared.importCount) { _, _ in
+                // Records just arrived from another device – merge seeded duplicates right away.
+                LibraryService.deduplicate(context)
+            }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
     }
 
@@ -113,10 +117,6 @@ struct RootView: View {
 
     private func startUp() async {
         LibraryService.seedIfNeeded(context)
-        NotificationService.shared.configure()
-        NotificationService.shared.onOpenPractice = { id in
-            app.startPractice(externalID: id, context: context)
-        }
         rescheduleReminders()
         SharedSummary.update(context: context)
         consumePendingLaunch()
@@ -156,9 +156,9 @@ struct MacSidebar: View {
                     Label(tab.title, systemImage: tab.symbol).tag(tab)
                 }
             }
-            if !collections.isEmpty {
+            if collections.contains(where: { !$0.isHidden }) {
                 Section("Collections") {
-                    ForEach(collections) { collection in
+                    ForEach(collections.filter { !$0.isHidden }) { collection in
                         Button {
                             app.libraryCollectionFilter = collection.name
                             app.macSelection = .library

@@ -20,6 +20,7 @@ struct LibraryView: View {
     @AppStorage("library.grid") private var gridLayout = true
 
     private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .smart }
+    private var visibleCollections: [PracticeCollection] { collections.filter { !$0.isHidden } }
     private var grouping: LibraryGrouping { LibraryGrouping(rawValue: groupRaw) ?? .kind }
 
     private var filtered: [Practice] {
@@ -129,7 +130,7 @@ struct LibraryView: View {
     private func gridView(_ groups: [PracticeGroup]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 26) {
-                if app.libraryCollectionFilter == nil && search.isEmpty && !collections.isEmpty {
+                if app.libraryCollectionFilter == nil && search.isEmpty && !visibleCollections.isEmpty {
                     collectionShelf
                 }
                 ForEach(groups) { group in
@@ -159,7 +160,7 @@ struct LibraryView: View {
             SectionHeader(title: "Collections", actionTitle: "New") { app.sheet = .newCollection }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(collections) { collection in
+                    ForEach(visibleCollections) { collection in
                         Button {
                             app.libraryCollectionFilter = collection.name
                         } label: {
@@ -175,8 +176,7 @@ struct LibraryView: View {
                         .glassEffect(.regular.tint(collection.palette.middle.opacity(0.25)).interactive(), in: .capsule)
                         .contextMenu {
                             Button(role: .destructive) {
-                                context.delete(collection)
-                                try? context.save()
+                                LibraryService.remove(collection, in: context)
                             } label: { Label("Delete collection", systemImage: "trash") }
                         }
                     }
@@ -277,7 +277,7 @@ struct LibraryView: View {
                 }
             }
             Menu("Add to collection") {
-                ForEach(collections) { collection in
+                ForEach(visibleCollections) { collection in
                     Button(collection.name) {
                         for p in selectedPractices where !p.collectionList.contains(where: { $0 === collection }) {
                             p.collections = (p.collections ?? []) + [collection]
@@ -333,7 +333,7 @@ struct SearchView: View {
                         }
                     }
                 }
-                let matchingSituations = situations.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query) }
+                let matchingSituations = situations.filter { !$0.isHidden && ($0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query)) }
                 if !matchingSituations.isEmpty {
                     Section("Anchors") {
                         ForEach(matchingSituations) { s in

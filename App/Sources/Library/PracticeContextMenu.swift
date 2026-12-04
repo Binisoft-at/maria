@@ -38,7 +38,7 @@ struct PracticeContextMenu: View {
             }
         } label: { Label("Plan", systemImage: "calendar.badge.plus") }
         Menu {
-            ForEach(collections) { collection in
+            ForEach(collections.filter { !$0.isHidden }) { collection in
                 Button {
                     toggle(collection)
                 } label: {

@@ -7,6 +7,7 @@ final class BellPlayer: NSObject {
     enum Chime: String { case inhale, exhale, hold }
 
     private var players: [AVAudioPlayer] = []
+    private var pausedPlayers: [AVAudioPlayer] = []
     var volume: Float = 0.7
 
     func ring(_ bell: BellSound) {
@@ -38,10 +39,20 @@ final class BellPlayer: NSObject {
     func stopAll() {
         players.forEach { $0.stop() }
         players.removeAll()
+        pausedPlayers.removeAll()
     }
 
-    func pauseAll() { players.forEach { $0.pause() } }
-    func resumeAll() { players.forEach { $0.play() } }
+    /// Pauses only sounds that are still ringing, so resuming never replays finished bells.
+    func pauseAll() {
+        players.removeAll { !$0.isPlaying }
+        pausedPlayers = players
+        pausedPlayers.forEach { $0.pause() }
+    }
+
+    func resumeAll() {
+        pausedPlayers.forEach { $0.play() }
+        pausedPlayers.removeAll()
+    }
 
     private func play(url: URL?, gain: Float = 1) {
         guard let url else { return }

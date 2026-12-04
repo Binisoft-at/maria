@@ -10,6 +10,8 @@ struct MariaApp: App {
     init() {
         Prefs.registerDefaults()
         SyncMonitor.shared.start()
+        // The notification delegate must exist before launch finishes, or a tap that launched the app is lost.
+        NotificationService.shared.configure()
         _app = State(initialValue: AppModel())
         container = MariaStore.shared
         BellPlayer.warmUp()

@@ -1,4 +1,5 @@
 import Foundation
+import AVFoundation
 import Observation
 import SwiftData
 import MariaCore
@@ -39,6 +40,8 @@ final class PlayerModel: Identifiable {
     var captionsOn: Bool
     private(set) var startedAt: Date?
     private(set) var completed = false
+    /// True when the finished session was written to the journal.
+    private(set) var didLog = false
 
     @ObservationIgnored let voice: VoiceService
     @ObservationIgnored private let context: ModelContext
@@ -58,6 +61,8 @@ final class PlayerModel: Identifiable {
     @ObservationIgnored private var lastNowPlayingUpdate: TimeInterval = -10
     @ObservationIgnored private var log: SessionLog?
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var pausedByInterruption = false
 
     init(spec: PracticeSpec, practice: Practice?, voice: VoiceService, context: ModelContext, styleOverride: VoiceStyle? = nil, contextTitle: String? = nil) {
         self.baseSpec = spec
@@ -159,6 +164,7 @@ final class PlayerModel: Identifiable {
     private func startPlayback() {
         generation += 1
         log = nil
+        didLog = false
         startedAt = Date()
         accumulated = 0
         clockStart = Date()
@@ -167,8 +173,10 @@ final class PlayerModel: Identifiable {
         completed = false
         lastInteraction = Date()
         ambient.volume = Float(Prefs.double(Prefs.ambientVolume))
+        ambient.duck(false)
         bells.volume = Float(Prefs.double(Prefs.bellVolume))
         ambient.start(soundscape)
+        observeAudioSession()
         BellPlayer.warmUp()
         phase = .playing
         ScreenAwake.keepAwake(hasBreathing)
@@ -203,13 +211,22 @@ final class PlayerModel: Identifiable {
         while nextEventIndex < events.count, events[nextEventIndex].time <= elapsed + 0.001 {
             let event = events[nextEventIndex]
             nextEventIndex += 1
-            // When catching up (e.g. after the app was suspended) only speak the latest line.
-            if case .speak = event.kind,
-               nextEventIndex < events.count,
-               events[nextEventIndex...].contains(where: { e in
-                   if case .speak = e.kind { return e.time <= self.elapsed } else { return false }
-               }) {
-                continue
+            // Catching up after the app was suspended: skip bells and lines that are long past,
+            // and of several due lines only speak the latest.
+            let stale = elapsed - event.time > 2.5
+            switch event.kind {
+            case .bell:
+                if stale { continue }
+            case .speak:
+                if stale { continue }
+                if nextEventIndex < events.count,
+                   events[nextEventIndex...].contains(where: { e in
+                       if case .speak = e.kind { return e.time <= self.elapsed } else { return false }
+                   }) {
+                    continue
+                }
+            case .segmentStart, .end:
+                break
             }
             handle(event)
             if phase != .playing { return }
@@ -218,7 +235,8 @@ final class PlayerModel: Identifiable {
             segmentIndex = index
         }
         updateBreath()
-        if Prefs.bool(Prefs.autoDim), !eyesClosed, !hasBreathingNow, Date().timeIntervalSince(lastInteraction) > 25 {
+        if Prefs.bool(Prefs.autoDim), !eyesClosed, !hasBreathingNow, currentSegment?.kind != .activity,
+           Date().timeIntervalSince(lastInteraction) > 25 {
             eyesClosed = true
         }
         if elapsed - lastNowPlayingUpdate > 5 {
@@ -236,6 +254,10 @@ final class PlayerModel: Identifiable {
             segmentIndex = index
             currentLine = ""
             lastBreathPhase = nil
+            // Workouts and other activities show a countdown – wake the screen for them.
+            if spec.segments.indices.contains(index), spec.segments[index].kind == .activity {
+                registerInteraction()
+            }
         case .speak(let item):
             say(item)
         case .bell(let sound):
@@ -297,6 +319,7 @@ final class PlayerModel: Identifiable {
     }
 
     func togglePlay() {
+        registerInteraction()
         switch phase {
         case .playing: pause()
         case .paused: resume()
@@ -343,6 +366,7 @@ final class PlayerModel: Identifiable {
     }
 
     func skipForward() {
+        guard isActive else { return }
         registerInteraction()
         if let next = timeline.nextSegmentStart(after: elapsed) {
             seek(to: next)
@@ -352,20 +376,21 @@ final class PlayerModel: Identifiable {
     }
 
     func skipBack() {
+        guard isActive else { return }
         registerInteraction()
         seek(to: timeline.previousSegmentStart(before: elapsed))
     }
 
     func jump(to index: Int) {
-        guard timeline.starts.indices.contains(index) else { return }
+        guard isActive, timeline.starts.indices.contains(index) else { return }
         registerInteraction()
         seek(to: timeline.starts[index])
     }
 
     func setStyle(_ style: VoiceStyle?) {
         styleOverride = style
+        // Only the voice style changes – event times and order stay identical, so the cursor stays put.
         timeline = Timeline(spec: PlayerModel.effectiveSpec(baseSpec, style: style))
-        nextEventIndex = timeline.firstEventIndex(atOrAfter: elapsed + 0.01)
         prefetchInBackground()
     }
 
@@ -376,7 +401,11 @@ final class PlayerModel: Identifiable {
 
     func setSoundscape(_ kind: Soundscape) {
         soundscape = kind
-        if isActive { ambient.start(kind) }
+        if phase == .playing {
+            ambient.start(kind)
+        } else if phase == .paused {
+            ambient.setSoundscape(kind)
+        }
     }
 
     private func prefetchInBackground() {
@@ -388,8 +417,8 @@ final class PlayerModel: Identifiable {
         }
     }
 
-    /// Ends the session and writes the journal entry (and Apple Health mindful minutes).
-    func finish(completed: Bool) {
+    /// Ends the session and (unless `log` is false) writes the journal entry and Apple Health mindful minutes.
+    func finish(completed: Bool, log shouldLog: Bool = true) {
         guard phase != .finished else { return }
         runTask?.cancel()
         ticker?.invalidate()
@@ -410,7 +439,9 @@ final class PlayerModel: Identifiable {
         ScreenAwake.keepAwake(false)
         nowPlaying.deactivate()
         if completed { Haptics.play(.success) }
-        if wasRunning, elapsed >= 30, let startedAt {
+        removeObservers()
+        if shouldLog, wasRunning, elapsed >= 30, let startedAt {
+            didLog = true
             log = LibraryService.logSession(spec: baseSpec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: .maria, in: context)
             #if os(iOS)
             let end = startedAt.addingTimeInterval(elapsed)
@@ -419,11 +450,12 @@ final class PlayerModel: Identifiable {
         }
     }
 
-    /// Stops everything immediately (closing the player).
-    func tearDown() {
+    /// Stops everything immediately (closing the player). `log: false` discards a running session.
+    func tearDown(log shouldLog: Bool = true) {
         if phase == .playing || phase == .paused {
-            finish(completed: false)
+            finish(completed: false, log: shouldLog)
         }
+        removeObservers()
         runTask?.cancel()
         backgroundPrepare?.cancel()
         ticker?.invalidate()
@@ -441,4 +473,67 @@ final class PlayerModel: Identifiable {
     }
 
     var loggedEntry: SessionLog? { log }
+
+    /// "Again" after a finished session: back to the ready screen with a fresh check-in.
+    func prepareAgain() {
+        guard phase == .finished else { return }
+        log = nil
+        didLog = false
+        moodBefore = 0
+        moodAfter = 0
+        note = ""
+        elapsed = 0
+        segmentIndex = 0
+        currentLine = ""
+        breath = nil
+        completed = false
+        eyesClosed = false
+        phase = .ready
+    }
+
+    // MARK: Audio session events (iOS)
+
+    private func observeAudioSession() {
+        guard observers.isEmpty else { return }
+        #if os(iOS)
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let typeRaw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            MainActor.assumeIsolated { self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw) }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            MainActor.assumeIsolated {
+                // Headphones removed: pause instead of continuing out loud.
+                if reasonRaw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                    self?.pause()
+                }
+            }
+        })
+        #endif
+    }
+
+    #if os(iOS)
+    private func handleInterruption(typeRaw: UInt?, optionsRaw: UInt) {
+        guard let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
+        switch type {
+        case .began:
+            pausedByInterruption = phase == .playing
+            pause()
+        case .ended:
+            if pausedByInterruption, AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) {
+                resume()
+            }
+            pausedByInterruption = false
+        @unknown default:
+            break
+        }
+    }
+    #endif
+
+    private func removeObservers() {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+    }
 }

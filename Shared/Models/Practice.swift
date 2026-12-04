@@ -114,8 +114,8 @@ final class Practice {
         set { notesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
     }
 
-    var collectionList: [PracticeCollection] { collections ?? [] }
-    var situationList: [Situation] { situations ?? [] }
+    var collectionList: [PracticeCollection] { (collections ?? []).filter { !$0.isHidden } }
+    var situationList: [Situation] { (situations ?? []).filter { !$0.isHidden } }
 
     var durationText: String { TimeCode.minutes(durationSeconds) }
 

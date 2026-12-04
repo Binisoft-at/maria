@@ -83,16 +83,26 @@ final class AppModel {
     }
 
     func play(spec: PracticeSpec, practice: Practice? = nil, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {
-        if let current = player, current.isActive {
-            current.tearDown()
+        // Always stop the previous player – also while it is still preparing or counting down.
+        if let current = player {
+            current.tearDown(log: current.isActive)
         }
         player = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
-        isPlayerPresented = true
         Haptics.play(.medium)
+        if sheet != nil {
+            // The player can't appear on top of an open sheet: close the sheet first.
+            sheet = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                self?.isPlayerPresented = true
+            }
+        } else {
+            isPlayerPresented = true
+        }
     }
 
-    func closePlayer() {
-        player?.tearDown()
+    /// `discard: true` ends a running session without writing it to the journal or Health.
+    func closePlayer(discard: Bool = false) {
+        player?.tearDown(log: !discard)
         isPlayerPresented = false
         player = nil
     }

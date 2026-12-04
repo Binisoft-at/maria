@@ -11,6 +11,9 @@ final class AmbientEngine {
     private var baseVolume: Float = 0.45
     private var ducked = false
     private var fadeTask: Task<Void, Never>?
+    /// True while a session wants ambience; used to restart after audio route changes.
+    private var shouldRun = false
+    private var configObserver: NSObjectProtocol?
 
     init() {
         engine.attach(mixer)
@@ -27,6 +30,8 @@ final class AmbientEngine {
     }
 
     func start(_ soundscape: Soundscape) {
+        shouldRun = true
+        observeConfigurationChanges()
         AudioSessionManager.activate()
         setSoundscape(soundscape)
         if !engine.isRunning {
@@ -53,6 +58,7 @@ final class AmbientEngine {
             engine.disconnectNodeOutput(old)
             engine.detach(old)
         }
+        applyVolume(animated: true)
     }
 
     /// Lowers the ambience while the voice speaks.
@@ -63,15 +69,23 @@ final class AmbientEngine {
     }
 
     func pause() {
+        shouldRun = false
         engine.pause()
     }
 
     func resume() {
+        shouldRun = true
         guard !engine.isRunning else { return }
+        AudioSessionManager.activate()
         try? engine.start()
     }
 
     func stop() {
+        shouldRun = false
+        if let configObserver {
+            NotificationCenter.default.removeObserver(configObserver)
+            self.configObserver = nil
+        }
         fadeTask?.cancel()
         mixer.outputVolume = 0
         engine.stop()
@@ -81,6 +95,29 @@ final class AmbientEngine {
         }
         source = nil
         soundscape = .silence
+    }
+
+    /// AirPods connecting/disconnecting or a sample-rate change stops AVAudioEngine; restart it.
+    private func observeConfigurationChanges() {
+        guard configObserver == nil else { return }
+        configObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartAfterConfigurationChange() }
+        }
+    }
+
+    private func restartAfterConfigurationChange() {
+        guard shouldRun, !engine.isRunning else { return }
+        AudioSessionManager.activate()
+        engine.prepare()
+        do {
+            try engine.start()
+        } catch {
+            print("[Maria] Could not restart the audio engine after a route change: \(error)")
+        }
     }
 
     private func applyVolume(animated: Bool) {

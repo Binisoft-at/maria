@@ -196,8 +196,8 @@ struct PracticeEditorView: View {
                         Text("Medium").tag(2)
                         Text("High").tag(3)
                     }
-                    if !collections.isEmpty {
-                        ForEach(collections) { collection in
+                    if collections.contains(where: { !$0.isHidden }) {
+                        ForEach(collections.filter { !$0.isHidden }) { collection in
                             Toggle(isOn: Binding(
                                 get: { selectedCollections.contains(collection.name) },
                                 set: { on in if on { selectedCollections.insert(collection.name) } else { selectedCollections.remove(collection.name) } }
@@ -281,7 +281,8 @@ struct PracticeEditorView: View {
             target = Practice(spec: final, source: .custom)
             context.insert(target)
         }
-        target.collections = collections.filter { selectedCollections.contains($0.name) }
+        let hidden = (target.collections ?? []).filter(\.isHidden)
+        target.collections = collections.filter { !$0.isHidden && selectedCollections.contains($0.name) } + hidden
         try? context.save()
         app.show(practice == nil ? "Created “\(final.title)”" : "Saved")
         dismiss()
@@ -431,7 +432,14 @@ struct CollectionEditorView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Create") {
-                        context.insert(PracticeCollection(name: name.trimmingCharacters(in: .whitespaces), symbol: symbol, palette: palette, sortIndex: collections.count))
+                        let trimmed = name.trimmingCharacters(in: .whitespaces)
+                        if let hidden = collections.first(where: { $0.isHidden && $0.name.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                            hidden.sortIndex = collections.count
+                            hidden.symbol = symbol
+                            hidden.palette = palette
+                        } else {
+                            context.insert(PracticeCollection(name: trimmed, symbol: symbol, palette: palette, sortIndex: collections.count))
+                        }
                         try? context.save()
                         app.show("Collection “\(name)” created")
                         dismiss()

@@ -10,9 +10,6 @@ final class NotificationService: NSObject {
     static let startAction = "maria.start.now"
     private static let focusID = "maria.focus.end"
 
-    /// Called with a practice external id when the user taps a notification.
-    var onOpenPractice: ((String) -> Void)?
-
     private let center = UNUserNotificationCenter.current()
 
     func configure() {
@@ -86,9 +83,11 @@ extension NotificationService: UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let practiceID = response.notification.request.content.userInfo["practice"] as? String ?? ""
+        // Works even when the tap launched the app: RootView picks this up as soon as it appears.
         Task { @MainActor in
             if !practiceID.isEmpty {
-                NotificationService.shared.onOpenPractice?(practiceID)
+                PendingLaunch.practiceID = practiceID
+                NotificationCenter.default.post(name: .mariaLaunchPractice, object: nil)
             }
         }
         completionHandler()

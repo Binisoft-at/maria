@@ -46,6 +46,13 @@ final class Situation {
         set { styleRaw = newValue?.rawValue ?? "" }
     }
 
+    /// Deleted built-in anchors are hidden (not deleted) so re-seeding on another device or
+    /// after an update can't bring them back. Reuses `sourceRaw` – no CloudKit schema change.
+    var isHidden: Bool { sourceRaw == Situation.hiddenSource }
+    static let hiddenSource = "hidden"
+
+    func hide() { sourceRaw = Situation.hiddenSource }
+
     var practiceList: [Practice] {
         (practices ?? []).filter { !$0.isArchived }.sorted { $0.durationSeconds < $1.durationSeconds }
     }
