@@ -36,6 +36,10 @@ xcodebuild -project Maria.xcodeproj -scheme Maria-iOS -configuration Debug \
     grep -E "error:" build/logs/screenshots-build.log | sort -u | head -60; exit 1; }
 app=$(find build/DD/Build/Products -maxdepth 2 -name "Maria.app" -path "*iphonesimulator*" | head -1)
 echo "App: $app"
+# The simulator only launches signed apps, but refuses ad-hoc signatures with iCloud/HealthKit
+# entitlements – so sign ad hoc without entitlements (the app falls back to a local store).
+codesign --force --deep --sign - --timestamp=none "$app"
+codesign --verify --deep "$app" && echo "Ad-hoc signed without entitlements"
 
 xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
