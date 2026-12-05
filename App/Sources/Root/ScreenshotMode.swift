@@ -26,6 +26,7 @@ enum ScreenshotMode {
         case "library": app.tab = .library
         case "detail":
             app.tab = .library
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
             if let p = practice("ultra-rest-short") { app.libraryPath.append(p) }
         case "anchors": app.tab = .anchors
         case "journal": app.tab = .journal
