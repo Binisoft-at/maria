@@ -8,6 +8,11 @@ Maria – Your Meditation Buddy: iOS + macOS (one source tree) + watchOS, SwiftU
 - Verify before pushing what can be verified here: `swift` is not available in the container, so CI is the compiler. After pushing, watch the runs with `gh api repos/Binisoft-at/maria/actions/runs` and read job logs via `gh api repos/Binisoft-at/maria/actions/jobs/<id>/logs`. Fix until both CI and TestFlight are green, then tell the user the build number.
 - `MariaCore` tests run on Linux in `core.yml`; app targets compile in `ci.yml` (`scripts/ci/build-all.sh` prints an error summary at the end of the log).
 
+## Looking at the UI (screenshots)
+- `gh workflow run screenshots.yml --ref <branch>` builds a Debug simulator app and shoots every main screen in light + dark (`scripts/ci/screenshots.sh`). Results land on branch `ui-snapshots` (from main) or `snapshots-<branch>`; fetch with `git fetch origin +refs/heads/ui-snapshots:refs/remotes/origin/ui-snapshots` and `git archive … | tar -x`.
+- Screens are opened by Debug-only launch args (`-MariaScreenshot <screen>`, `-MariaDemoData`, see `App/Sources/Root/ScreenshotMode.swift`); the app writes `Documents/screenshot-ready.txt` when the screen is open. Screenshot runs use a local store without CloudKit (the unsigned simulator build has no entitlements – touching CloudKit there traps).
+- Add a case to `ScreenshotMode.prepare` and a `shoot` line to the script for new screens.
+
 ## Never break iCloud sync
 - The SwiftData models in `Shared/Models` are mirrored to CloudKit. The **Production schema only changes when someone deploys it in the CloudKit Console**. A build with new/renamed model properties breaks sync on the user's devices until then.
 - `scripts/ci/schema_guard.py` compares the models with `Config/cloudkit-schema.lock`; CI fails and **TestFlight uploads are blocked** if they differ.
