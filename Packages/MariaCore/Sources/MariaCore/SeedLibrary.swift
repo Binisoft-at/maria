@@ -3,7 +3,7 @@
 
 /// Maria's built-in library in the public CSV import format (the same format an AI produces).
 public enum SeedLibrary {
-    public static let version = "7c1f172657e2"
+    public static let version = "8f2bca01efb9"
 
     public static let csv = #"""
 type,practice_id,title,subtitle,kind,start,end,duration,text,caption,breath,bell,style,voice,soundscape,tags,collection,symbol,color,priority,date,mood_before,mood_after,source,weekdays,time
@@ -462,7 +462,7 @@ segment,tomorrow-rehearsal,If-then,,speak,4:30,5:25,,"What might pull you off tr
 segment,tomorrow-rehearsal,Rest,,speak,5:25,6:00,,"That's tomorrow, done well in advance. [pause 3s] Let it go now. The plan will be there in the morning. [pause 4s] Rest.",The plan will be there in the morning,,,,,,,,,,,,,,,,
 note,tomorrow-rehearsal,Plans quiet the mind,,,,,,Unfinished tasks keep tugging at attention. Making a specific plan for them reduced those intrusive thoughts in experiments (Masicampo & Baumeister 2011). Five minutes of writing tomorrow's to-do list at bedtime even helped people fall asleep faster (Scullin et al. 2018) – so jot the plan down if you like.,,,,,,,,,,,,,,,,,
 note,tomorrow-rehearsal,One good thing,,,,,,"Noticing what went well and why is a short form of the “three good things” exercise, which raised well-being in a randomized trial (Seligman et al. 2005).",,,,,,,,,,,,,,,,,
-practice,cyclic-sighing,Cyclic Sighing · 5 min,"5 min · double inhale, long exhale",breathing,,,5:00,"Five minutes of sighing breaths: a double inhale through the nose, a long exhale through the mouth. Done daily, it lifted mood more than the same time of mindfulness meditation (Balban et al. 2023).",,,,calm,,ocean,stress;mood;calm;daily,Breathwork;Quick Resets,wind,ocean,,,,,,,
+practice,cyclic-sighing,Cyclic Sighing,"5 min · double inhale, long exhale",breathing,,,5:00,"Five minutes of sighing breaths: a double inhale through the nose, a long exhale through the mouth. Done daily, it lifted mood more than the same time of mindfulness meditation (Balban et al. 2023).",,,,calm,,ocean,stress;mood;calm;daily,Breathwork;Quick Resets,wind,ocean,,,,,,,
 segment,cyclic-sighing,How it works,,speak,0:00,0:18,,"Inhale through the nose… then a second short sip to fill the lungs. [pause 1s] Then breathe out slowly through the mouth, all the way.",Double inhale through the nose · long exhale through the mouth,,,,,,,,,,,,,,,,
 segment,cyclic-sighing,Cyclic sighing,,breathe,0:18,4:48,,,"In · sip · long, slow out",2+1-0-6,,,,,,,,,,,,,,,
 segment,cyclic-sighing,Done,,rest,4:48,5:00,,Let the breath return to its own rhythm. [pause 2s] Notice how you feel.,Notice how you feel,,,,,,,,,,,,,,,,

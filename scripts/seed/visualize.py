@@ -361,7 +361,7 @@ add(practice("tomorrow-rehearsal", "Tomorrow, Done Well", "6 min · evening revi
     ])
 
 # ---------------------------------------------------------------- Check-in recommendations
-add(practice("cyclic-sighing", "Cyclic Sighing · 5 min", "5 min · double inhale, long exhale", "breathing",
+add(practice("cyclic-sighing", "Cyclic Sighing", "5 min · double inhale, long exhale", "breathing",
              "Five minutes of sighing breaths: a double inhale through the nose, a long exhale through the mouth. "
              "Done daily, it lifted mood more than the same time of mindfulness meditation (Balban et al. 2023).",
              style="calm", soundscape="ocean", tags="stress;mood;calm;daily", collection="Breathwork;Quick Resets",

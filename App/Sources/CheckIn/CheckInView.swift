@@ -642,7 +642,7 @@ struct CheckInCard: View {
                         Text(recent == nil ? "How are you, really?" : "Check in again")
                             .font(.displayTitle3)
                         if let recent, let pick = recent.result.primary {
-                            Text("\(recent.result.quadrant.title) at \(recent.date.formatted(date: .omitted, time: .shortened)) · \(title(pick.practiceID)), \(pick.minutes) min")
+                            Text("\(recent.result.quadrant.title) at \(recent.date.formatted(date: .omitted, time: .shortened)) · \(title(pick.practiceID)) · \(pick.minutes) min")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
@@ -681,7 +681,10 @@ struct CheckInCard: View {
     }
 
     private func title(_ id: String) -> String {
-        LibraryService.practice(externalID: id, in: context)?.title ?? id
+        let full = LibraryService.practice(externalID: id, in: context)?.title ?? id
+        // Titles like "Something · 5 min" already carry the length.
+        if let range = full.range(of: " · "), full[range.upperBound...].hasSuffix("min") { return String(full[..<range.lowerBound]) }
+        return full
     }
 }
 

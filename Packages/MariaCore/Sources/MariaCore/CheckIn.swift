@@ -337,7 +337,16 @@ public enum CheckIn {
         }
         let body = BodyState.allCases.filter { answers.body.contains($0) && $0 != .relaxed }
         if !body.isEmpty {
-            parts.append(body.prefix(2).map { $0 == .shallowBreath ? "tight chest" : $0.title.lowercased() }.joined(separator: " & ") + (body.contains(.craving) && body.count == 1 ? "" : " body"))
+            parts.append(body.prefix(2).map { state -> String in
+                switch state {
+                case .tense: return "tense body"
+                case .restless: return "restless body"
+                case .shallowBreath: return "tight chest"
+                case .tired: return "tired body"
+                case .craving: return "craving"
+                case .relaxed: return "body at ease"
+                }
+            }.joined(separator: " & "))
         } else if answers.body.contains(.relaxed) {
             parts.append("body at ease")
         }
