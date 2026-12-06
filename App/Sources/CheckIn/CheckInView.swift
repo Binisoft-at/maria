@@ -270,7 +270,7 @@ struct CheckInView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if let pick = result.primary, let practice = practice(pick.practiceID) {
+                if let pick = result.primary, let practice = findPractice(pick.practiceID) {
                     VStack(alignment: .leading, spacing: 14) {
                         ArtCard(practice: practice, size: .regular) {
                             HStack(spacing: 12) {
@@ -306,12 +306,12 @@ struct CheckInView: View {
                 } else {
                     EmptyHint(symbol: "sparkles", title: "Nothing fitting in your library", message: "Restore the built-in practices in Settings, then check in again.", actionTitle: nil, action: nil)
                 }
-                let others = result.alternatives.filter { practice($0.practiceID) != nil }
+                let others = result.alternatives.filter { findPractice($0.practiceID) != nil }
                 if !others.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Or try").eyebrowStyle().foregroundStyle(.secondary)
                         ForEach(others) { pick in
-                            if let practice = practice(pick.practiceID) {
+                            if let practice = findPractice(pick.practiceID) {
                                 AlternativeRow(pick: pick, practice: practice) { begin(practice) }
                             }
                         }
@@ -336,7 +336,7 @@ struct CheckInView: View {
         }
     }
 
-    private func practice(_ id: String) -> Practice? {
+    private func findPractice(_ id: String) -> Practice? {
         practices.first { $0.externalID == id }
     }
 
