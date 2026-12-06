@@ -1,0 +1,1 @@
+Screenshots of feature/checkin-world (890fa8e315eca5dabbacbdc868f16acb38f12ad7)
