@@ -27,6 +27,7 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private var nextEvent = 0
     @ObservationIgnored private var lastBreathKey = ""
     @ObservationIgnored private let runtime = RuntimeSession()
+    @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private var started = false
 
     init(spec: PracticeSpec, practice: Practice?, context: ModelContext) {
@@ -48,6 +49,7 @@ final class WatchSessionModel: Identifiable {
         clockStart = Date()
         accumulated = 0
         runtime.start()
+        audio.start()
         WKInterfaceDevice.current().play(.start)
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -60,9 +62,11 @@ final class WatchSessionModel: Identifiable {
         if isPaused {
             clockStart = Date()
             isPaused = false
+            audio.resume()
         } else {
             accumulated += Date().timeIntervalSince(clockStart)
             isPaused = true
+            audio.pause()
         }
         WKInterfaceDevice.current().play(.click)
     }
@@ -74,8 +78,15 @@ final class WatchSessionModel: Identifiable {
         while nextEvent < events.count, events[nextEvent].time <= elapsed {
             let event = events[nextEvent]
             nextEvent += 1
-            // After the watch was asleep, don't fire every missed bell at once.
-            if case .bell = event.kind, elapsed - event.time > 2.5 { continue }
+            // After the watch was asleep, don't fire every missed bell or line at once.
+            let stale = elapsed - event.time > 2.5
+            switch event.kind {
+            case .bell where stale: continue
+            case .speak(let item) where stale:
+                line = SpeechScript.plainText(item.text)
+                continue
+            default: break
+            }
             handle(event)
             if isFinished { return }
         }
@@ -89,6 +100,17 @@ final class WatchSessionModel: Identifiable {
                 case .inhale, .topUp: WKInterfaceDevice.current().play(.directionUp)
                 case .exhale: WKInterfaceDevice.current().play(.directionDown)
                 case .holdIn, .holdOut: WKInterfaceDevice.current().play(.click)
+                }
+                switch state.phase {
+                case .inhale: audio.chime(.inhale)
+                case .exhale: audio.chime(.exhale)
+                case .holdIn, .holdOut: audio.chime(.hold)
+                case .topUp: break
+                }
+                // Spoken cues for the first two cycles of a breathing segment, unless a line is still playing.
+                let isIntro = current.elapsed < 1 && state.cycle == 0 && state.phase == .inhale && !line.isEmpty
+                if state.cycle < 2, !audio.isSpeaking, !isIntro {
+                    audio.speak(SpeechItem(id: "breath-\(state.phase.rawValue)", text: state.phase.spokenCue, style: .calm), gain: 0.85)
                 }
             }
         } else {
@@ -104,8 +126,10 @@ final class WatchSessionModel: Identifiable {
             if index > 0 { WKInterfaceDevice.current().play(.notification) }
         case .speak(let item):
             line = SpeechScript.plainText(item.text)
-        case .bell:
+            audio.speak(item)
+        case .bell(let sound):
             WKInterfaceDevice.current().play(.retry)
+            audio.ring(sound)
         case .end:
             finish(completed: true)
         }
@@ -116,6 +140,16 @@ final class WatchSessionModel: Identifiable {
         isFinished = true
         timer?.invalidate()
         runtime.stop()
+        if completed {
+            // The closing bowl from the timeline is still ringing – let it fade before releasing the speaker.
+            let sound = self.audio
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 11_000_000_000)
+                sound.stop()
+            }
+        } else {
+            audio.stop()
+        }
         WKInterfaceDevice.current().play(completed ? .success : .stop)
         if elapsed >= 30 {
             LibraryService.logSession(spec: spec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: 0, moodAfter: 0, note: "", source: .watch, in: context)
@@ -230,7 +264,7 @@ struct WatchQuickLogView: View {
                     .focusable()
                     .digitalCrownRotation($minutes, from: 1, through: 180, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
                 Picker("Kind", selection: $kind) {
-                    ForEach([PracticeKind.meditation, .breathing, .mindfulness, .prayer, .breakProtocol, .bodyScan, .sleep, .movement], id: \.self) {
+                    ForEach([PracticeKind.meditation, .breathing, .mindfulness, .visualization, .prayer, .breakProtocol, .bodyScan, .sleep, .movement], id: \.self) {
                         Label($0.title, systemImage: $0.symbol).tag($0)
                     }
                 }

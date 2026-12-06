@@ -108,6 +108,8 @@ for appearance in light dark; do
   shoot "12-player-completion-$appearance" 5 completion
   shoot "13-search-$appearance" 3 search
   shoot "14-settings-$appearance" 3 settings
+  shoot "15-checkin-$appearance" 3 checkin
+  shoot "16-checkin-result-$appearance" 4 checkin-result
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

@@ -38,7 +38,7 @@ public enum MariaCSV {
         Column(name: "practice_id", usedBy: "all but log", help: "Stable slug like ultra-rest-short. Segment/cue/note/reminder rows point to their practice with it. Situation rows: one or more practice ids separated by ;"),
         Column(name: "title", usedBy: "practice, segment, note, situation, log, reminder", help: "Display name"),
         Column(name: "subtitle", usedBy: "practice", help: "Short line under the title, e.g. “8 min · after 50 min of work”"),
-        Column(name: "kind", usedBy: "practice, segment, log", help: "practice/log: meditation | breathing | mindfulness | body_scan | prayer | break | anchor | sleep | focus | movement | timer | custom. segment: speak | breathe | rest | activity | prayer | timer"),
+        Column(name: "kind", usedBy: "practice, segment, log", help: "practice/log: meditation | breathing | mindfulness | body_scan | prayer | break | anchor | sleep | focus | movement | timer | visualization | custom. segment: speak | breathe | rest | activity | prayer | timer"),
         Column(name: "start", usedBy: "segment, cue", help: "Time from the beginning of the practice, m:ss (0:30) or h:mm:ss"),
         Column(name: "end", usedBy: "segment", help: "End time m:ss. Or leave start/end empty and use duration – segments then follow each other"),
         Column(name: "duration", usedBy: "practice, segment, log", help: "m:ss, 90s or 8m. Practice: total length when it has no segments"),

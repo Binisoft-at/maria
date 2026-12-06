@@ -25,3 +25,7 @@ Config/Local.xcconfig
 
 # OS
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc

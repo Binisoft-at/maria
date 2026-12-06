@@ -97,7 +97,7 @@ public enum DayMoment: String, CaseIterable, Sendable {
     public var suggestedKinds: [PracticeKind] {
         switch self {
         case .earlyMorning: return [.meditation, .mindfulness, .prayer, .breathing]
-        case .morning: return [.mindfulness, .breathing, .meditation, .focus]
+        case .morning: return [.mindfulness, .breathing, .meditation, .focus, .visualization]
         case .midday: return [.breakProtocol, .breathing, .movement]
         case .afternoon: return [.breakProtocol, .breathing, .anchor, .movement]
         case .evening: return [.prayer, .bodyScan, .meditation, .breathing]

@@ -15,6 +15,7 @@ enum ArtMotif {
         case .breathing: self = .rings
         case .prayer: self = .rays
         case .anchor, .breakProtocol: self = .waves
+        case .visualization: self = .rays
         default: self = .hills
         }
     }

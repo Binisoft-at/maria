@@ -15,6 +15,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case focus
     case movement
     case timer
+    case visualization
     case custom
 
     public var id: String { rawValue }
@@ -32,6 +33,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .focus: return "Focus"
         case .movement: return "Movement"
         case .timer: return "Timer"
+        case .visualization: return "Visualization"
         case .custom: return "Custom"
         }
     }
@@ -49,6 +51,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .focus: return "Focus"
         case .movement: return "Movement"
         case .timer: return "Timers"
+        case .visualization: return "Visualizations"
         case .custom: return "Custom"
         }
     }
@@ -67,6 +70,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .focus: return "scope"
         case .movement: return "figure.walk"
         case .timer: return "timer"
+        case .visualization: return "eye"
         case .custom: return "sparkles"
         }
     }
@@ -84,6 +88,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .focus: return .mist
         case .movement: return .forest
         case .timer: return .sand
+        case .visualization: return .dawn
         case .custom: return .dusk
         }
     }
@@ -94,7 +99,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .prayer: return .prayerful
         case .movement, .focus: return .neutral
         case .breakProtocol, .meditation, .mindfulness, .timer: return .meditative
-        case .breathing, .anchor, .custom: return .calm
+        case .breathing, .anchor, .visualization, .custom: return .calm
         }
     }
 
@@ -115,6 +120,8 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case "concentration", "work", "deep_work": return .focus
         case "move", "workout", "stretch", "exercise", "walk", "yoga": return .movement
         case "unguided", "silent", "silence", "open": return .timer
+        case "visualisation", "visualize", "visualise", "visualizations", "visualisations", "imagery",
+             "guided_imagery", "mental_rehearsal", "rehearsal": return .visualization
         default: return nil
         }
     }

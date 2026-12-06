@@ -31,7 +31,7 @@ One file can contain practices with their timeline, spoken cues, field notes, si
 | `practice_id` | all but log | Stable slug like ultra-rest-short. Segment/cue/note/reminder rows point to their practice with it. Situation rows: one or more practice ids separated by ; |
 | `title` | practice, segment, note, situation, log, reminder | Display name |
 | `subtitle` | practice | Short line under the title, e.g. “8 min · after 50 min of work” |
-| `kind` | practice, segment, log | practice/log: meditation \| breathing \| mindfulness \| body_scan \| prayer \| break \| anchor \| sleep \| focus \| movement \| timer \| custom. segment: speak \| breathe \| rest \| activity \| prayer \| timer |
+| `kind` | practice, segment, log | practice/log: meditation \| breathing \| mindfulness \| body_scan \| prayer \| break \| anchor \| sleep \| focus \| movement \| timer \| visualization \| custom. segment: speak \| breathe \| rest \| activity \| prayer \| timer |
 | `start` | segment, cue | Time from the beginning of the practice, m:ss (0:30) or h:mm:ss |
 | `end` | segment | End time m:ss. Or leave start/end empty and use duration – segments then follow each other |
 | `duration` | practice, segment, log | m:ss, 90s or 8m. Practice: total length when it has no segments |

@@ -8,6 +8,7 @@ public enum AIPrompt {
         case breakProtocol
         case breathing
         case meditation
+        case visualization
         case prayer
         case history
 
@@ -20,6 +21,7 @@ public enum AIPrompt {
             case .breakProtocol: return "A break protocol"
             case .breathing: return "Breathing sessions"
             case .meditation: return "A guided meditation"
+            case .visualization: return "Visualize a goal"
             case .prayer: return "A prayer session"
             case .history: return "Import my history"
             }
@@ -32,6 +34,7 @@ public enum AIPrompt {
             case .breakProtocol: return "cup.and.saucer"
             case .breathing: return "wind"
             case .meditation: return "figure.mind.and.body"
+            case .visualization: return "eye"
             case .prayer: return "hands.sparkles"
             case .history: return "clock.arrow.circlepath"
             }
@@ -50,6 +53,8 @@ public enum AIPrompt {
                 return "Create 3 breathing sessions (2, 5 and 10 minutes) for [goal, e.g. calming down before presentations]. Use suitable breathing patterns and explain each in one spoken sentence."
             case .meditation:
                 return "Create a [15]-minute guided meditation about [topic]. Leave long silences between the spoken parts."
+            case .visualization:
+                return "Create a [10]-minute visualization (kind visualization) for my goal: [goal, deadline, why it matters]. Follow the research: first person, all senses, real tempo; rehearse the concrete steps, not only the result; name my main inner obstacle and end with an if-then plan I repeat (WOOP). Leave silence to imagine."
             case .prayer:
                 return "Create a [5]-minute prayer session about [intention], spoken slowly, with time for silence and personal words."
             case .history:

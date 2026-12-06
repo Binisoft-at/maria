@@ -1,0 +1,701 @@
+import SwiftUI
+import SwiftData
+import MariaCore
+
+/// The last check-in lives on this device only (no iCloud schema involved).
+enum CheckInStore {
+    static let key = "checkin.last"
+
+    static func load(from data: Data) -> CheckInRecord? {
+        guard !data.isEmpty else { return nil }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try? decoder.decode(CheckInRecord.self, from: data)
+    }
+
+    static func save(_ record: CheckInRecord) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let data = try? encoder.encode(record) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+
+    static func catalog(_ practices: [Practice]) -> [String: TimeInterval] {
+        var map: [String: TimeInterval] = [:]
+        for p in practices where !p.isArchived && !p.externalID.isEmpty && map[p.externalID] == nil {
+            map[p.externalID] = p.durationSeconds
+        }
+        return map
+    }
+}
+
+extension CheckInQuadrant {
+    var examples: String {
+        switch self {
+        case .stressed: return "Stressed, anxious, on edge"
+        case .energized: return "Excited, motivated, upbeat"
+        case .drained: return "Tired, low, flat"
+        case .calm: return "Calm, content, at ease"
+        case .steady: return "Okay, neutral, in between"
+        }
+    }
+}
+
+/// A few quick questions about body and mind, then one practice and its length.
+struct CheckInView: View {
+    enum Step: Int, CaseIterable {
+        case feeling, mind, body, need, time, result
+    }
+
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
+
+    @State private var step: Step
+    @State private var point = CGPoint(x: 0.5, y: 0.5)
+    @State private var touchedPad = false
+    @State private var mind: Set<MindState> = []
+    @State private var bodyStates: Set<BodyState> = []
+    @State private var need: CheckInNeed?
+    @State private var minutes = 10
+    @State private var result: CheckInResult?
+    @State private var forward = true
+
+    init(preset: CheckInAnswers? = nil) {
+        if let preset {
+            _point = State(initialValue: CGPoint(x: Double(preset.pleasantness - 1) / 4, y: Double(preset.energy - 1) / 4))
+            _touchedPad = State(initialValue: true)
+            _mind = State(initialValue: preset.mind)
+            _bodyStates = State(initialValue: preset.body)
+            _need = State(initialValue: preset.need)
+            _minutes = State(initialValue: preset.minutes)
+            _step = State(initialValue: .result)
+        } else {
+            _step = State(initialValue: .feeling)
+        }
+    }
+
+    private var answers: CheckInAnswers {
+        CheckInAnswers(
+            energy: 1 + Int((point.y * 4).rounded()),
+            pleasantness: 1 + Int((point.x * 4).rounded()),
+            mind: mind,
+            body: bodyStates,
+            need: need ?? .calm,
+            minutes: minutes
+        )
+    }
+
+    private var quadrant: CheckInQuadrant { CheckIn.quadrant(for: answers) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    Group {
+                        switch step {
+                        case .feeling: feelingStep
+                        case .mind: mindStep
+                        case .body: bodyStep
+                        case .need: needStep
+                        case .time: timeStep
+                        case .result: resultStep
+                        }
+                    }
+                    .id(step)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                        removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
+                    ))
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 8)
+                .padding(.bottom, 40)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .background(alignment: .top) {
+                AmbientAura(palette: step == .result ? (result?.quadrant.palette ?? quadrant.palette) : quadrant.palette, height: 420)
+                    .animation(.easeInOut(duration: 0.6), value: quadrant)
+            }
+            .safeAreaInset(edge: .bottom) { if step != .result { bottomBar } }
+            .navigationTitle("Check-in")
+            .inlineNavigationTitle()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Close")
+                }
+            }
+            .onAppear {
+                if step == .result && result == nil { computeResult() }
+            }
+        }
+    }
+
+    // MARK: Steps
+
+    private func header(_ question: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(0..<5, id: \.self) { i in
+                    Capsule()
+                        .fill(i <= step.rawValue ? AnyShapeStyle(quadrant.palette.middle) : AnyShapeStyle(HierarchicalShapeStyle.quaternary))
+                        .frame(width: i == step.rawValue ? 22 : 8, height: 6)
+                }
+            }
+            .animation(.snappy, value: step)
+            .padding(.bottom, 6)
+            .accessibilityLabel("Step \(step.rawValue + 1) of 5")
+            Text(question)
+                .font(.display(30))
+                .fixedSize(horizontal: false, vertical: true)
+            Text(detail)
+                .font(.system(.body, design: .serif))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var feelingStep: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header("How are you, really?", "Touch the spot that fits: up for more energy, right for more pleasant.")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(touchedPad ? quadrant.title : "Somewhere here")
+                    .font(.display(24))
+                    .contentTransition(.opacity)
+                Text(touchedPad ? quadrant.examples : "There is no wrong answer.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .animation(.easeInOut(duration: 0.25), value: quadrant)
+            MoodPad(point: $point, isPlaced: touchedPad) {
+                if !touchedPad { touchedPad = true }
+            }
+            .frame(maxWidth: 420)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var mindStep: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header("What’s your mind doing?", "Pick everything that fits.")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                ForEach(MindState.allCases) { state in
+                    ChoiceTile(title: state.title, symbol: state.symbol, isOn: mind.contains(state), tint: quadrant.palette.middle) {
+                        toggle(state)
+                    }
+                }
+            }
+        }
+    }
+
+    private var bodyStep: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header("And your body?", "Scan from jaw to belly for a second. Pick everything that fits.")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                ForEach(BodyState.allCases) { state in
+                    ChoiceTile(title: state.title, symbol: state.symbol, isOn: bodyStates.contains(state), tint: quadrant.palette.middle) {
+                        toggle(state)
+                    }
+                }
+            }
+        }
+    }
+
+    private var needStep: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header("What would help most?", "One thing for the next few minutes.")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                ForEach(CheckInNeed.allCases) { item in
+                    ChoiceTile(title: item.title, detail: item.detail, symbol: item.symbol, isOn: need == item, tint: quadrant.palette.middle) {
+                        need = item
+                        Haptics.play(.selection)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { go(to: .time) }
+                    }
+                }
+            }
+        }
+    }
+
+    private var timeStep: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            header("How much time do you have?", "Maria picks a practice that fits – and how long it takes.")
+            VStack(spacing: 12) {
+                ForEach(CheckInAnswers.timeChoices, id: \.self) { value in
+                    ChoiceTile(title: "\(value) min", detail: timeDetail(value), symbol: timeSymbol(value), isOn: minutes == value, tint: quadrant.palette.middle) {
+                        minutes = value
+                        Haptics.play(.selection)
+                    }
+                }
+            }
+        }
+    }
+
+    private func timeDetail(_ value: Int) -> String {
+        switch value {
+        case ...2: return "Just a breath"
+        case ...5: return "A short reset"
+        case ...10: return "A real session"
+        default: return "Deep practice"
+        }
+    }
+
+    private func timeSymbol(_ value: Int) -> String {
+        switch value {
+        case ...2: return "clock"
+        case ...5: return "clock.badge"
+        case ...10: return "hourglass"
+        default: return "hourglass.bottomhalf.filled"
+        }
+    }
+
+    // MARK: Result
+
+    @ViewBuilder
+    private var resultStep: some View {
+        if let result {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Your check-in", systemImage: result.quadrant.symbol)
+                        .font(.eyebrow).tracking(1.4).textCase(.uppercase)
+                        .foregroundStyle(.secondary)
+                    Text(result.summary)
+                        .font(.display(28))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(result.insight)
+                        .font(.system(.body, design: .serif))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let pick = result.primary, let practice = practice(pick.practiceID) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ArtCard(practice: practice, size: .regular) {
+                            HStack(spacing: 12) {
+                                Button { begin(practice) } label: {
+                                    Label("Begin · \(pick.minutes) min", systemImage: "play.fill")
+                                        .font(.headline)
+                                        .lineLimit(1)
+                                        .fixedSize()
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 3)
+                                }
+                                .buttonStyle(.glassProminent)
+                                .tint(practice.palette.middle)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.top, 14)
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Why this").eyebrowStyle().foregroundStyle(.secondary)
+                            Text(pick.reason)
+                                .font(.system(.body, design: .serif))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !pick.evidence.isEmpty {
+                                Label(pick.evidence, systemImage: "books.vertical")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(18)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    }
+                } else {
+                    EmptyHint(symbol: "sparkles", title: "Nothing fitting in your library", message: "Restore the built-in practices in Settings, then check in again.", actionTitle: nil, action: nil)
+                }
+                let others = result.alternatives.filter { practice($0.practiceID) != nil }
+                if !others.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Or try").eyebrowStyle().foregroundStyle(.secondary)
+                        ForEach(others) { pick in
+                            if let practice = practice(pick.practiceID) {
+                                AlternativeRow(pick: pick, practice: practice) { begin(practice) }
+                            }
+                        }
+                    }
+                }
+                HStack {
+                    Button {
+                        restart()
+                    } label: {
+                        Label("Check in again", systemImage: "arrow.counterclockwise")
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.glass)
+                    Spacer()
+                }
+                Text("Maria suggests practices for everyday ups and downs. It is not a diagnosis – if you feel unwell for longer, please talk to someone you trust or a professional.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func practice(_ id: String) -> Practice? {
+        practices.first { $0.externalID == id }
+    }
+
+    private func begin(_ practice: Practice) {
+        let mood = answers.mood.rawValue
+        app.play(practice, context: context, contextTitle: "From your check-in")
+        app.player?.moodBefore = mood
+    }
+
+    // MARK: Navigation
+
+    private var bottomBar: some View {
+        HStack(spacing: 12) {
+            if step != .feeling {
+                Button {
+                    if let previous = Step(rawValue: step.rawValue - 1) { go(to: previous) }
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.headline)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(.glass)
+                .accessibilityLabel("Back")
+            }
+            Button {
+                next()
+            } label: {
+                Text(nextTitle)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(quadrant.palette.middle)
+            .disabled(step == .need && need == nil)
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 10)
+    }
+
+    private var nextTitle: String {
+        switch step {
+        case .feeling: return touchedPad ? "Next" : "Skip"
+        case .mind: return mind.isEmpty ? "Skip" : "Next"
+        case .body: return bodyStates.isEmpty ? "Skip" : "Next"
+        case .need: return "Next"
+        case .time: return "Show my practice"
+        case .result: return ""
+        }
+    }
+
+    private func next() {
+        Haptics.play(.light)
+        switch step {
+        case .time:
+            computeResult()
+            go(to: .result)
+        default:
+            if let following = Step(rawValue: step.rawValue + 1) { go(to: following) }
+        }
+    }
+
+    private func go(to target: Step) {
+        forward = target.rawValue > step.rawValue
+        withAnimation(.smooth(duration: 0.4)) { step = target }
+    }
+
+    private func computeResult() {
+        let current = answers
+        let made = CheckIn.recommend(current, catalog: CheckInStore.catalog(practices))
+        result = made
+        CheckInStore.save(CheckInRecord(date: Date(), answers: current, result: made))
+        Haptics.play(.success)
+    }
+
+    private func restart() {
+        mind = []
+        bodyStates = []
+        need = nil
+        touchedPad = false
+        point = CGPoint(x: 0.5, y: 0.5)
+        result = nil
+        go(to: .feeling)
+    }
+
+    private func toggle(_ state: MindState) {
+        Haptics.play(.selection)
+        if mind.contains(state) {
+            mind.remove(state)
+        } else if state == .clear {
+            mind = [.clear]
+        } else {
+            mind.remove(.clear)
+            mind.insert(state)
+        }
+    }
+
+    private func toggle(_ state: BodyState) {
+        Haptics.play(.selection)
+        if bodyStates.contains(state) {
+            bodyStates.remove(state)
+        } else if state == .relaxed {
+            bodyStates = [.relaxed]
+        } else {
+            bodyStates.remove(.relaxed)
+            bodyStates.insert(state)
+        }
+    }
+}
+
+// MARK: - Mood pad
+
+/// Energy × pleasantness on one surface (the circumplex model of affect): drag or tap a point.
+struct MoodPad: View {
+    @Binding var point: CGPoint
+    var isPlaced: Bool
+    var onTouch: () -> Void
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                MeshGradient(
+                    width: 3, height: 3,
+                    points: [
+                        [0, 0], [0.5, 0], [1, 0],
+                        [0, 0.5], [0.5, 0.5], [1, 0.5],
+                        [0, 1], [0.5, 1], [1, 1],
+                    ],
+                    colors: [
+                        Palette.ember.top, Palette.ember.middle.mix(with: Palette.dawn.middle, by: 0.5), Palette.dawn.middle,
+                        Palette.ember.bottom.mix(with: Palette.lavender.top, by: 0.5), Palette.mist.middle, Palette.dawn.bottom.mix(with: Palette.sage.top, by: 0.5),
+                        Palette.lavender.middle, Palette.lavender.bottom.mix(with: Palette.sage.middle, by: 0.5), Palette.sage.middle,
+                    ]
+                )
+                Path { p in
+                    p.move(to: CGPoint(x: size.width / 2, y: 14))
+                    p.addLine(to: CGPoint(x: size.width / 2, y: size.height - 14))
+                    p.move(to: CGPoint(x: 14, y: size.height / 2))
+                    p.addLine(to: CGPoint(x: size.width - 14, y: size.height / 2))
+                }
+                .stroke(.white.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
+                axisLabels(size)
+                Circle()
+                    .fill(.white)
+                    .frame(width: 30, height: 30)
+                    .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 8).scaleEffect(dragging ? 2.1 : 1.6).opacity(dragging ? 0.6 : 0.35))
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                    .opacity(isPlaced ? 1 : 0.55)
+                    .scaleEffect(dragging ? 1.15 : 1)
+                    .position(x: point.x * size.width, y: (1 - point.y) * size.height)
+                    .animation(.spring(duration: 0.3), value: dragging)
+                    .allowsHitTesting(false)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if !dragging { dragging = true; onTouch() }
+                        let before = CheckIn.quadrant(for: answers(point))
+                        point = CGPoint(
+                            x: min(1, max(0, value.location.x / max(1, size.width))),
+                            y: min(1, max(0, 1 - value.location.y / max(1, size.height)))
+                        )
+                        if CheckIn.quadrant(for: answers(point)) != before { Haptics.play(.selection) }
+                    }
+                    .onEnded { _ in dragging = false }
+            )
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .shadow(color: .black.opacity(0.12), radius: 20, y: 10)
+        .accessibilityElement()
+        .accessibilityLabel("Mood")
+        .accessibilityValue("Energy \(1 + Int((point.y * 4).rounded())) of 5, pleasantness \(1 + Int((point.x * 4).rounded())) of 5")
+        .accessibilityAdjustableAction { direction in
+            onTouch()
+            switch direction {
+            case .increment: point.x = min(1, point.x + 0.25)
+            case .decrement: point.x = max(0, point.x - 0.25)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func answers(_ p: CGPoint) -> CheckInAnswers {
+        CheckInAnswers(energy: 1 + Int((p.y * 4).rounded()), pleasantness: 1 + Int((p.x * 4).rounded()))
+    }
+
+    private func axisLabels(_ size: CGSize) -> some View {
+        ZStack {
+            Text("More energy").position(x: size.width / 2, y: 20)
+            Text("Less energy").position(x: size.width / 2, y: size.height - 20)
+            Text("Unpleasant").rotationEffect(.degrees(-90)).position(x: 20, y: size.height / 2)
+            Text("Pleasant").rotationEffect(.degrees(90)).position(x: size.width - 20, y: size.height / 2)
+        }
+        .font(.caption2.weight(.semibold))
+        .textCase(.uppercase)
+        .tracking(1)
+        .foregroundStyle(.white.opacity(0.85))
+        .shadow(color: .black.opacity(0.2), radius: 3)
+        .allowsHitTesting(false)
+    }
+}
+
+// MARK: - Pieces
+
+struct ChoiceTile: View {
+    let title: String
+    var detail: String?
+    let symbol: String
+    var isOn: Bool
+    var tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .symbolVariant(isOn ? .fill : .none)
+                    .frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    if let detail {
+                        Text(detail).font(.caption).opacity(0.75)
+                    }
+                }
+                Spacer(minLength: 0)
+                if isOn {
+                    Image(systemName: "checkmark").font(.footnote.weight(.bold))
+                }
+            }
+            .foregroundStyle(isOn ? Color.white : Color.primary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(isOn ? .regular.tint(tint).interactive() : .regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .animation(.snappy(duration: 0.2), value: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+private struct AlternativeRow: View {
+    let pick: CheckInPick
+    let practice: Practice
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                PracticeArt(seed: practice.artSeed, palette: practice.palette, motif: practice.artMotif)
+                    .frame(width: 54, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(Image(systemName: practice.symbol).font(.footnote).foregroundStyle(.white))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(practice.title).font(.system(.headline, design: .serif)).lineLimit(1)
+                    Text("\(pick.minutes) min · \(firstSentence(pick.reason))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "play.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(practice.palette.middle)
+            }
+            .padding(12)
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private func firstSentence(_ text: String) -> String {
+        guard let end = text.firstIndex(where: { $0 == "." || $0 == "!" }) else { return text }
+        return String(text[...end])
+    }
+}
+
+// MARK: - Entry card (Today, Anchors)
+
+/// "How are you, really?" – opens the check-in, or offers the last recommendation again.
+struct CheckInCard: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @AppStorage(CheckInStore.key) private var lastData = Data()
+
+    var body: some View {
+        let last = CheckInStore.load(from: lastData)
+        let recent = last.flatMap { $0.date.timeIntervalSinceNow > -3 * 3600 ? $0 : nil }
+        HStack(spacing: 14) {
+            Button { app.sheet = .checkIn } label: {
+                HStack(spacing: 14) {
+                    MeshOrb()
+                        .frame(width: 48, height: 48)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(recent == nil ? "How are you, really?" : "Check in again")
+                            .font(.displayTitle3)
+                        if let recent, let pick = recent.result.primary {
+                            Text("\(recent.result.quadrant.title) at \(recent.date.formatted(date: .omitted, time: .shortened)) · \(title(pick.practiceID)), \(pick.minutes) min")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        } else {
+                            Text("A few quick questions – Maria picks the practice and how long.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if recent == nil {
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if let recent, let pick = recent.result.primary {
+                Button {
+                    app.startPractice(externalID: pick.practiceID, context: context)
+                    app.player?.moodBefore = recent.answers.mood.rawValue
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
+                .tint(recent.result.quadrant.palette.middle)
+                .accessibilityLabel("Begin \(title(pick.practiceID))")
+            }
+        }
+        .padding(16)
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func title(_ id: String) -> String {
+        LibraryService.practice(externalID: id, in: context)?.title ?? id
+    }
+}
+
+/// The mood pad's colours as a small round glyph.
+struct MeshOrb: View {
+    var body: some View {
+        MeshGradient(
+            width: 2, height: 2,
+            points: [[0, 0], [1, 0], [0, 1], [1, 1]],
+            colors: [Palette.ember.middle, Palette.dawn.middle, Palette.lavender.middle, Palette.sage.middle]
+        )
+        .clipShape(Circle())
+        .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+        .overlay(Circle().fill(.white).frame(width: 10, height: 10).shadow(color: .black.opacity(0.2), radius: 2))
+        .accessibilityHidden(true)
+    }
+}

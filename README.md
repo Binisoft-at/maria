@@ -7,8 +7,10 @@ Meditation, breathing, break protocols, prayers and situational “anchors” in
 - **Ultra-Rest built in** – short (8 min) and long (16 min) break protocols, timed to the second, with a focus-cycle timer that calls you after 50/100 minutes of work.
 - **Create anything with an AI** – Maria writes the prompt, your AI answers with CSV, Maria builds the session, timeline, cues, notes, anchors, reminders and journal entries – and generates the voice.
 - **Anchors** – recurring situations (“before a hard conversation”, “anger spike”) linked to calm and motivational practices.
+- **Check-in** – energy × pleasantness, mind, body, need and time available → one evidence-based practice with its length and the research behind it (`MariaCore/CheckIn.swift`).
+- **World traditions & visualizations** – Ānāpānasati, Zazen, Yoga Nidra, Tonglen, Dhikr, Centering Prayer, Autogenic Training … plus research-based success visualizations (WOOP, Best Possible Self, mental rehearsal).
 - **Journal** – streaks, minutes, mood lift and a consistency heatmap, including sessions from Insight Timer, Calm, The Breathing App or freestyle sits.
-- **Apple-native** – SwiftUI + Liquid Glass, SwiftData + CloudKit, HealthKit mindful minutes, App Intents/Siri, Now Playing controls, Mac menu bar, watchOS haptics.
+- **Apple-native** – SwiftUI + Liquid Glass, SwiftData + CloudKit, HealthKit mindful minutes, App Intents/Siri, Now Playing controls, Mac menu bar, watchOS voice, bowls and haptics.
 
 ## Docs
 

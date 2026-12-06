@@ -9,6 +9,7 @@ struct MariaWatchApp: App {
     init() {
         SyncMonitor.shared.start()
         container = MariaStore.shared
+        WatchAudio.warmUp()
     }
 
     var body: some Scene {

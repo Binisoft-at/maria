@@ -17,6 +17,7 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
                 header(moment)
+                CheckInCard()
                 if !suggestions.isEmpty {
                     heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)
                 }

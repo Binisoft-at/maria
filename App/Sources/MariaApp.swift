@@ -82,6 +82,9 @@ struct MariaCommands: Commands {
                 .keyboardShortcut("l", modifiers: .command)
         }
         CommandMenu("Practice") {
+            Button("Check In…") { app.sheet = .checkIn }
+                .keyboardShortcut("k", modifiers: [.command, .shift])
+            Divider()
             Button("Short Ultra-Rest Break") { app.startPractice(externalID: "ultra-rest-short", context: container.mainContext) }
                 .keyboardShortcut("1", modifiers: .command)
             Button("Long Ultra-Rest Break") { app.startPractice(externalID: "ultra-rest-long", context: container.mainContext) }

@@ -171,6 +171,7 @@ struct MacSidebar: View {
                 }
             }
             Section("Create") {
+                Button { app.sheet = .checkIn } label: { Label("Check in…", systemImage: "heart.text.square") }.buttonStyle(.plain)
                 Button { app.sheet = .breathe } label: { Label("Breathe…", systemImage: "wind") }.buttonStyle(.plain)
                 Button { app.sheet = .timer } label: { Label("Timer…", systemImage: "timer") }.buttonStyle(.plain)
                 Button { app.sheet = .importCSV(nil) } label: { Label("Import from AI…", systemImage: "square.and.arrow.down") }.buttonStyle(.plain)
@@ -200,6 +201,8 @@ struct SheetHost: View {
             case .newSituation: SituationEditorView(situation: nil)
             case .editSituation(let situation): SituationEditorView(situation: situation)
             case .newCollection: CollectionEditorView()
+            case .checkIn: CheckInView()
+            case .checkInPreset(let answers): CheckInView(preset: answers)
             }
         }
         #if os(macOS)

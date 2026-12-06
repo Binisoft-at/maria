@@ -320,7 +320,7 @@ enum UserGoal: String, CaseIterable, Identifiable {
         case .stress: return [.anchor, .breathing, .mindfulness]
         case .sleep: return [.sleep, .bodyScan]
         case .breathing: return [.breathing]
-        case .focus: return [.focus, .breakProtocol]
+        case .focus: return [.focus, .visualization, .breakProtocol]
         case .prayer: return [.prayer]
         case .mornings: return [.mindfulness, .meditation]
         }

@@ -311,3 +311,12 @@ SITUATIONS = [
     ("Racing thoughts", "Spiralling, worrying, can't settle.", "racing-thoughts;three-minute-space", "tornado", "mist", ""),
     ("Afternoon slump", "Heavy head, low energy, too much coffee already.", "afternoon-lift;micro-break", "battery.25", "dawn", "motivational"),
 ]
+
+# ---------------------------------------------------------------- More modules
+# Each module calls add(...) and appends to SITUATIONS. SEED_MODULES=world,visualize limits
+# which ones load (handy while writing one module; never ship a seed built that way).
+import os as _os  # noqa: E402
+
+for _name in (_os.environ.get("SEED_MODULES") or "world,visualize").split(","):
+    if _name.strip():
+        __import__(_name.strip())

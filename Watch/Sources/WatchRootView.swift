@@ -8,6 +8,10 @@ struct WatchRootView: View {
     @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
     @AppStorage("watch.goal") private var goal = 15
     @AppStorage("health.enabled") private var healthEnabled = false
+    @AppStorage(WatchSound.enabledKey) private var soundOn = true
+    @AppStorage(WatchSound.voiceKey) private var voiceOn = true
+    @AppStorage(WatchSound.chimesKey) private var chimesOn = false
+    @AppStorage(WatchSound.headphonesKey) private var headphones = false
     @State private var session: WatchSessionModel?
 
     var body: some View {
@@ -31,6 +35,13 @@ struct WatchRootView: View {
                         WatchTimerPicker { start($0) }
                     } label: {
                         Label("Silent timer", systemImage: "timer")
+                    }
+                    NavigationLink {
+                        WatchLibraryView { spec in
+                            start(spec, practice: LibraryService.practice(externalID: spec.id, in: context))
+                        }
+                    } label: {
+                        Label("Library", systemImage: "books.vertical")
                     }
                     NavigationLink {
                         WatchQuickLogView()
@@ -72,6 +83,18 @@ struct WatchRootView: View {
                     if let error = SyncMonitor.shared.currentProblem {
                         Text(error).font(.caption2).foregroundStyle(.orange)
                     }
+                }
+                Section {
+                    Toggle("Sound", isOn: $soundOn)
+                    if soundOn {
+                        Toggle("Voice guidance", isOn: $voiceOn)
+                        Toggle("Breath chimes", isOn: $chimesOn)
+                        Toggle("AirPods", isOn: $headphones)
+                    }
+                } header: {
+                    Text("Sound")
+                } footer: {
+                    Text(headphones ? "Sessions ask for your AirPods or headphones when they start." : "Voice and singing bowls play on the watch speaker.")
                 }
                 Section("Settings") {
                     Stepper("Goal \(goal) min", value: $goal, in: 5...120, step: 5)
@@ -213,5 +236,39 @@ struct WatchTimerPicker: View {
             .buttonStyle(.glassProminent)
         }
         .navigationTitle("Timer")
+    }
+}
+
+/// Every built-in practice, grouped by kind – straight from the seed, so it works before iCloud has synced.
+struct WatchLibraryView: View {
+    let onStart: (PracticeSpec) -> Void
+
+    private var groups: [(PracticeKind, [PracticeSpec])] {
+        let all = WatchLibrary.builtIns
+        return PracticeKind.allCases.compactMap { kind in
+            let items = all.filter { $0.kind == kind }
+            return items.isEmpty ? nil : (kind, items)
+        }
+    }
+
+    var body: some View {
+        List {
+            ForEach(groups, id: \.0) { kind, items in
+                Section(kind.pluralTitle) {
+                    ForEach(items, id: \.id) { spec in
+                        Button { onStart(spec) } label: {
+                            HStack {
+                                Image(systemName: spec.symbol).foregroundStyle(spec.palette.tint)
+                                VStack(alignment: .leading) {
+                                    Text(spec.title).lineLimit(2)
+                                    Text(TimeCode.minutes(spec.duration)).font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Library")
     }
 }

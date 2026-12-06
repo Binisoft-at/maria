@@ -16,7 +16,8 @@ COLUMNS = ["type", "practice_id", "title", "subtitle", "kind", "start", "end", "
 
 WPM = {"meditative": 120, "calm": 135, "neutral": 150, "motivational": 160, "prayerful": 115, "sleepy": 105}
 KIND_STYLE = {"sleep": "sleepy", "body_scan": "sleepy", "prayer": "prayerful", "movement": "neutral", "focus": "neutral",
-              "break": "meditative", "meditation": "meditative", "mindfulness": "meditative", "timer": "meditative"}
+              "break": "meditative", "meditation": "meditative", "mindfulness": "meditative", "timer": "meditative",
+              "visualization": "calm"}
 BELL_GAP = 2.5
 
 

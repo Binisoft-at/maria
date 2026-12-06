@@ -22,6 +22,7 @@ struct AnchorsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 4)
+                CheckInCard()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 14)], spacing: 14) {
                     ForEach(situations.filter { !$0.isHidden }) { situation in
                         NavigationLink(value: situation) {

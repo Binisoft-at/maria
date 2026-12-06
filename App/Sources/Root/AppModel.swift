@@ -40,6 +40,9 @@ enum SheetRoute: Identifiable {
     case newSituation
     case editSituation(Situation)
     case newCollection
+    case checkIn
+    /// Opens straight on the result (screenshots, "check in again" with the same answers).
+    case checkInPreset(CheckInAnswers)
 
     var id: String {
         switch self {
@@ -55,6 +58,8 @@ enum SheetRoute: Identifiable {
         case .newSituation: return "new-situation"
         case .editSituation(let s): return "situation-\(s.uuid)"
         case .newCollection: return "new-collection"
+        case .checkIn: return "checkin"
+        case .checkInPreset: return "checkin-preset"
         }
     }
 }
@@ -137,6 +142,7 @@ final class AppModel {
         case "breathe": sheet = .breathe
         case "timer": sheet = .timer
         case "import": sheet = .importCSV(nil)
+        case "checkin": sheet = .checkIn
         case "focus": focus.start()
         case "journal": tab = .journal; macSelection = .journal
         default: break

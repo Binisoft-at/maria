@@ -139,7 +139,7 @@ struct LibraryView: View {
 
     // MARK: Browse
 
-    private static let browseOrder: [PracticeKind] = [.breakProtocol, .breathing, .mindfulness, .meditation, .sleep, .bodyScan, .prayer, .anchor, .movement, .focus, .timer, .custom]
+    private static let browseOrder: [PracticeKind] = [.breakProtocol, .breathing, .mindfulness, .meditation, .sleep, .bodyScan, .visualization, .prayer, .anchor, .movement, .focus, .timer, .custom]
 
     private var browseView: some View {
         let featured = ["ultra-rest-short", "ultra-rest-long"].compactMap { id in practices.first { $0.externalID == id } }

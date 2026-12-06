@@ -26,9 +26,9 @@ Maria – Your Meditation Buddy: iOS + macOS (one source tree) + watchOS, SwiftU
 - Apple warned: from April 2027 iOS builds need the iOS 27 SDK (Xcode 27) – `scripts/ci/select-xcode.sh` picks the newest non-beta Xcode on the runner.
 
 ## Code map
-- `Packages/MariaCore` – CSV import/export format (`MariaCSV`), `Timeline`, `BreathPattern`, `SpeechScript`, sound synthesis, seed library (`SeedLibrary.swift` is generated: edit `scripts/seed/library.py`, run `python3 scripts/seed/build_seed.py` – it validates that spoken text fits each segment).
+- `Packages/MariaCore` – CSV import/export format (`MariaCSV`), `Timeline`, `BreathPattern`, `SpeechScript`, sound synthesis, check-in engine (`CheckIn.swift`: candidates reference seed ids – a test fails if one is missing), seed library (`SeedLibrary.swift` is generated: edit `scripts/seed/library.py` + modules `world.py`/`visualize.py`, run `python3 scripts/seed/build_seed.py` – it validates that spoken text fits each segment).
 - `Shared/` – SwiftData models, `MariaStore` (CloudKit container `iCloud.at.binisoft.maria`, named explicitly), `LibraryService` (seed, import, de-duplication across devices, journal), `SyncMonitor` (sync status), theme.
 - `App/Sources` – iOS/macOS UI; `Player/PlayerModel.swift` runs sessions; `Audio/` (ElevenLabs + Apple speech, procedural ambience, bells).
-- `Watch/Sources` – watch app; built-in practices come from the seed so it works before iCloud syncs.
+- `Watch/Sources` – watch app; built-in practices come from the seed so it works before iCloud syncs. `WatchAudio` speaks with Apple voices and plays bowls on the watch speaker (or AirPods via long-form audio).
 - Swift 5 language mode; deployment targets iOS/macOS/watchOS 26. Don't hard-code identifiers – they live in `Config/Base.xcconfig`.
 - Never commit secrets: the ElevenLabs key lives in the user's iCloud Keychain, Apple keys only in GitHub repository secrets. The repo is public.

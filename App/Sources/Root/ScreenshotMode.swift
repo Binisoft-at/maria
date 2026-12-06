@@ -34,6 +34,9 @@ enum ScreenshotMode {
         case "import": app.sheet = .aiPrompt(.fromDocument)
         case "breathe": app.sheet = .breathe
         case "settings": app.sheet = .settings
+        case "checkin": app.sheet = .checkIn
+        case "checkin-result":
+            app.sheet = .checkInPreset(CheckInAnswers(energy: 5, pleasantness: 2, mind: [.racing, .worried], body: [.tense, .shallowBreath], need: .calm, minutes: 5))
         case "player-ready":
             if let p = practice("ultra-rest-short") { app.play(p, context: context) }
         case "player":
