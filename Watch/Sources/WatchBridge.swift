@@ -8,6 +8,8 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     private static let setupKey = "watch.voiceSetup"
     private static let contextKey = "voiceSetup"
+    private static let breathingKey = "breathing"
+    private static let breathingStoreKey = "watch.breathingOptions"
 
     static var clipDirectory: URL {
         let fm = FileManager.default
@@ -21,6 +23,14 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     static var setup: VoiceSetup? {
         guard let data = UserDefaults.standard.data(forKey: setupKey) else { return nil }
         return try? JSONDecoder().decode(VoiceSetup.self, from: data)
+    }
+
+    /// Breathing choices made on the phone for a practice (quick mode, own cycles).
+    static func breathingOptions(for practiceID: String) -> BreathingOptions {
+        guard let all = UserDefaults.standard.dictionary(forKey: breathingStoreKey),
+              let data = all[practiceID] as? Data,
+              let options = try? JSONDecoder().decode(BreathingOptions.self, from: data) else { return .standard }
+        return options
     }
 
     static func clipURL(named name: String) -> URL? {
@@ -40,6 +50,9 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     private func store(_ context: [String: Any]) {
+        if let breathing = context[Self.breathingKey] as? [String: Data] {
+            UserDefaults.standard.set(breathing, forKey: Self.breathingStoreKey)
+        }
         guard let data = context[Self.contextKey] as? Data,
               (try? JSONDecoder().decode(VoiceSetup.self, from: data)) != nil else { return }
         UserDefaults.standard.set(data, forKey: Self.setupKey)

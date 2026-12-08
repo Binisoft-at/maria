@@ -11,6 +11,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     private static let sentKey = "watch.sentClips"
     private static let contextKey = "voiceSetup"
+    private static let breathingKey = "breathing"
     /// Enough for every practice in a normal library; newest clips go first.
     private static let maxQueued = 400
 
@@ -26,9 +27,10 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     /// Call on launch, when the app becomes active, after clips were generated and when voice settings change.
-    func sync(setup: VoiceSetup) {
+    /// Without a setup, the last one is sent again (e.g. after breathing choices changed).
+    func sync(setup: VoiceSetup? = nil) {
         queue.async {
-            self.setup = setup
+            if let setup { self.setup = setup }
             self.flush()
         }
     }
@@ -47,12 +49,12 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             UserDefaults.standard.removeObject(forKey: Self.sentKey)
             return
         }
-        if let setup, let data = try? JSONEncoder().encode(setup) {
-            do {
-                try session.updateApplicationContext([Self.contextKey: data])
-            } catch {
-                print("[Maria] Watch context failed: \(error)")
-            }
+        var context: [String: Any] = [Self.breathingKey: BreathingStore.all()]
+        if let setup, let data = try? JSONEncoder().encode(setup) { context[Self.contextKey] = data }
+        do {
+            try session.updateApplicationContext(context)
+        } catch {
+            print("[Maria] Watch context failed: \(error)")
         }
         sendClips(session)
     }

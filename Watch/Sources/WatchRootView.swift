@@ -149,7 +149,9 @@ struct WatchRootView: View {
     }
 
     private func start(_ spec: PracticeSpec, practice: Practice? = nil) {
-        session = WatchSessionModel(spec: spec, practice: practice, context: context)
+        // Quick mode and own cycles chosen on the iPhone apply here too.
+        let chosen = spec.hasBreathing ? spec.applying(WatchBridge.breathingOptions(for: spec.id)) : spec
+        session = WatchSessionModel(spec: chosen, practice: practice, context: context)
     }
 }
 
