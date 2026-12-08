@@ -538,7 +538,8 @@ struct PracticeDetailView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "play.fill")
                         Text("Begin")
-                        Text("· \(TimeCode.minutes(spec.duration))").opacity(0.8)
+                        // Quick breathing takes a minute or two – show the exact length then.
+                        Text("· \(spec.duration < 600 ? TimeCode.short(spec.duration) : TimeCode.minutes(spec.duration))").opacity(0.8)
                     }
                     .font(.headline)
                     .lineLimit(1)
