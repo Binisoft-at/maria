@@ -28,6 +28,12 @@ enum ScreenshotMode {
             app.tab = .library
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             if let p = practice("ultra-rest-short") { app.libraryPath.append(p) }
+        case "detail-breathing":
+            // 4-7-8 set to quick with four cycles – the way you'd do it between two meetings.
+            BreathingStore.save(BreathingOptions(mode: .quick, cycles: [4]), for: "relax-478")
+            app.tab = .library
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if let p = practice("relax-478") { app.libraryPath.append(p) }
         case "anchors": app.tab = .anchors
         case "journal": app.tab = .journal
         case "search": app.tab = .search

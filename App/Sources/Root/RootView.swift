@@ -46,6 +46,7 @@ struct RootView: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     app.focus.refresh()
+                    app.voice.syncToWatch()
                     LibraryService.deduplicate(context)
                     consumePendingLaunch()
                 }

@@ -1,0 +1,110 @@
+#if os(iOS)
+import Foundation
+import WatchConnectivity
+import MariaCore
+
+/// Hands the voice setup and the generated ElevenLabs clips to Apple Watch,
+/// so guidance on the wrist uses the same voice as the phone instead of an Apple voice.
+/// Transfers run in the background; the watch stores the clips under the same file names.
+final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
+    static let shared = WatchBridge()
+
+    private static let sentKey = "watch.sentClips"
+    private static let contextKey = "voiceSetup"
+    /// Enough for every practice in a normal library; newest clips go first.
+    private static let maxQueued = 400
+
+    private let queue = DispatchQueue(label: "at.binisoft.maria.watchbridge")
+    private var setup: VoiceSetup?
+
+    private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
+
+    func activate() {
+        guard let session else { return }
+        session.delegate = self
+        session.activate()
+    }
+
+    /// Call on launch, when the app becomes active, after clips were generated and when voice settings change.
+    func sync(setup: VoiceSetup) {
+        queue.async {
+            self.setup = setup
+            self.flush()
+        }
+    }
+
+    /// The phone's cache was cleared – clips generated again will be sent again.
+    func forgetSentClips() {
+        queue.async { UserDefaults.standard.removeObject(forKey: Self.sentKey) }
+    }
+
+    // MARK: Sending
+
+    private func flush() {
+        guard let session, session.activationState == .activated else { return }
+        guard session.isPaired, session.isWatchAppInstalled else {
+            // Reinstalling the watch app starts empty – send everything again then.
+            UserDefaults.standard.removeObject(forKey: Self.sentKey)
+            return
+        }
+        if let setup, let data = try? JSONEncoder().encode(setup) {
+            do {
+                try session.updateApplicationContext([Self.contextKey: data])
+            } catch {
+                print("[Maria] Watch context failed: \(error)")
+            }
+        }
+        sendClips(session)
+    }
+
+    private func sendClips(_ session: WCSession) {
+        let sent = Set(UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? [])
+        let inFlight = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["name"] as? String })
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: VoiceService.cacheDirectory, includingPropertiesForKeys: Array(keys))) ?? []
+        func modified(_ url: URL) -> Date {
+            (try? url.resourceValues(forKeys: keys).contentModificationDate) ?? .distantPast
+        }
+        let fresh = files
+            .filter { $0.pathExtension == "mp3" && !sent.contains($0.lastPathComponent) && !inFlight.contains($0.lastPathComponent) }
+            .sorted { modified($0) > modified($1) }
+        let room = max(0, Self.maxQueued - inFlight.count)
+        for url in fresh.prefix(room) {
+            session.transferFile(url, metadata: ["name": url.lastPathComponent])
+        }
+    }
+
+    // MARK: WCSessionDelegate
+
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        if let error { print("[Maria] Watch session: \(error)") }
+        queue.async { self.flush() }
+    }
+
+    func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        guard let name = fileTransfer.file.metadata?["name"] as? String else { return }
+        if let error {
+            print("[Maria] Clip transfer failed: \(error)")
+            return
+        }
+        queue.async {
+            var sent = UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? []
+            if !sent.contains(name) {
+                sent.append(name)
+                UserDefaults.standard.set(sent, forKey: Self.sentKey)
+            }
+        }
+    }
+
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        queue.async { self.flush() }
+    }
+
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    func sessionDidDeactivate(_ session: WCSession) {
+        // The user switched watches – reconnect to the new one.
+        session.activate()
+    }
+}
+#endif

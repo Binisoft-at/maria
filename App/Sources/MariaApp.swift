@@ -12,11 +12,14 @@ struct MariaApp: App {
         SyncMonitor.shared.start()
         // The notification delegate must exist before launch finishes, or a tap that launched the app is lost.
         NotificationService.shared.configure()
-        _app = State(initialValue: AppModel())
+        let model = AppModel()
+        _app = State(initialValue: model)
         container = MariaStore.shared
         BellPlayer.warmUp()
         #if os(iOS)
         Self.styleNavigationTitles()
+        WatchBridge.shared.activate()
+        model.voice.syncToWatch()
         #endif
     }
 

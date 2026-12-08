@@ -10,6 +10,7 @@ struct MariaWatchApp: App {
         SyncMonitor.shared.start()
         container = MariaStore.shared
         WatchAudio.warmUp()
+        WatchBridge.shared.activate()
     }
 
     var body: some Scene {

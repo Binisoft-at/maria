@@ -88,13 +88,16 @@ struct WatchRootView: View {
                     Toggle("Sound", isOn: $soundOn)
                     if soundOn {
                         Toggle("Voice guidance", isOn: $voiceOn)
+                        if voiceOn {
+                            LabeledContent("Voice", value: voiceStatus)
+                        }
                         Toggle("Breath chimes", isOn: $chimesOn)
                         Toggle("AirPods", isOn: $headphones)
                     }
                 } header: {
                     Text("Sound")
                 } footer: {
-                    Text(headphones ? "Sessions ask for your AirPods or headphones when they start." : "Voice and singing bowls play on the watch speaker.")
+                    Text(headphones ? "Sessions ask for your AirPods or headphones when they start." : "Voice and singing bowls play on the watch speaker. Lines you have generated on the iPhone play here in the same voice.")
                 }
                 Section("Settings") {
                     Stepper("Goal \(goal) min", value: $goal, in: 5...120, step: 5)
@@ -112,6 +115,12 @@ struct WatchRootView: View {
                 WatchSessionView(model: model) { session = nil }
             }
         }
+    }
+
+    private var voiceStatus: String {
+        let clips = WatchBridge.clipCount
+        if WatchBridge.setup?.usesElevenLabs == true, clips > 0 { return "iPhone · \(clips) lines" }
+        return "Apple"
     }
 
     private var todaySeconds: Double {
@@ -172,26 +181,12 @@ struct TodayRing: View {
 
 struct WatchBreathePicker: View {
     let onStart: (PracticeSpec) -> Void
-    @State private var minutes = 3.0
 
     var body: some View {
         List {
-            Section {
-                Stepper("\(Int(minutes)) min", value: $minutes, in: 1...20, step: 1)
-            }
             ForEach(BreathPattern.presets) { preset in
-                Button {
-                    let p = preset.pattern
-                    let duration = max(p.cycleDuration, Double(p.cycles(in: minutes * 60)) * p.cycleDuration)
-                    onStart(PracticeSpec(
-                        id: "breathe-\(preset.id)",
-                        title: preset.name,
-                        subtitle: p.summary,
-                        kind: .breathing,
-                        segments: [Segment(kind: .breathe, title: preset.name, duration: duration, caption: p.summary, breath: p)],
-                        palette: .ocean,
-                        symbol: preset.symbol
-                    ))
+                NavigationLink {
+                    WatchBreatheSetup(preset: preset, onStart: onStart)
                 } label: {
                     VStack(alignment: .leading) {
                         Label(preset.name, systemImage: preset.symbol)
@@ -201,6 +196,55 @@ struct WatchBreathePicker: View {
             }
         }
         .navigationTitle("Breathe")
+    }
+}
+
+/// Cycles with the crown, a short intro or none – then straight into breathing.
+struct WatchBreatheSetup: View {
+    let preset: NamedBreathPattern
+    let onStart: (PracticeSpec) -> Void
+    @State private var cycles = 4.0
+    @AppStorage("watch.breathe.intro") private var intro = true
+
+    private var key: String { "watch.breathe.cycles.\(preset.id)" }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Text("\(Int(cycles))")
+                    .font(.system(size: 46, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .focusable()
+                    .digitalCrownRotation($cycles, from: 1, through: 60, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                Text("cycles · \(TimeCode.short(Double(Int(cycles)) * preset.pattern.cycleDuration))")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                Text(preset.pattern.summary)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Toggle("Short intro", isOn: $intro)
+                    .font(.footnote)
+                Button {
+                    UserDefaults.standard.set(Int(cycles), forKey: key)
+                    var spec = PracticeSpec.breathing(preset.pattern, name: preset.name, cycles: Int(cycles), quick: true, soundscape: .silence, symbol: preset.symbol)
+                    if !intro {
+                        // Straight into the rhythm, no words at all.
+                        spec.segments = spec.segments.filter { $0.kind == .breathe }
+                        spec.segments[0].bell.atStart = true
+                    }
+                    onStart(spec)
+                } label: {
+                    Label("Start", systemImage: "play.fill")
+                }
+                .buttonStyle(.glassProminent)
+            }
+        }
+        .navigationTitle(preset.name)
+        .onAppear {
+            let saved = UserDefaults.standard.integer(forKey: key)
+            cycles = Double(saved > 0 ? saved : preset.pattern.suggestedCycles)
+        }
     }
 }
 

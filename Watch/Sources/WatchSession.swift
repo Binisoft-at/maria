@@ -49,6 +49,7 @@ final class WatchSessionModel: Identifiable {
         clockStart = Date()
         accumulated = 0
         runtime.start()
+        audio.prepare(for: spec)
         audio.start()
         WKInterfaceDevice.current().play(.start)
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
@@ -107,10 +108,11 @@ final class WatchSessionModel: Identifiable {
                 case .holdIn, .holdOut: audio.chime(.hold)
                 case .topUp: break
                 }
-                // Spoken cues for the first two cycles of a breathing segment, unless a line is still playing.
-                let isIntro = current.elapsed < 1 && state.cycle == 0 && state.phase == .inhale && !line.isEmpty
-                if state.cycle < 2, !audio.isSpeaking, !isIntro {
-                    audio.speak(SpeechItem(id: "breath-\(state.phase.rawValue)", text: state.phase.spokenCue, style: .calm), gain: 0.85)
+                // Spoken cues for the first two cycles of a breathing segment, unless a line is still playing
+                // or the segment's own text is about to start.
+                let segmentSpeaks = current.elapsed < 1 && !(segment?.text.isEmpty ?? true)
+                if state.cycle < 2, !audio.isSpeaking, !segmentSpeaks {
+                    audio.speak(VoiceSetup.breathCue(state.phase, practiceStyle: spec.style), gain: 0.85)
                 }
             }
         } else {
@@ -123,12 +125,13 @@ final class WatchSessionModel: Identifiable {
         case .segmentStart(let index):
             segmentIndex = index
             line = spec.segments[index].caption
-            if index > 0 { WKInterfaceDevice.current().play(.notification) }
+            // With sound on, the bowl marks the new part – a system tone on top of it sounded odd.
+            if index > 0, !audio.isEnabled { WKInterfaceDevice.current().play(.notification) }
         case .speak(let item):
             line = SpeechScript.plainText(item.text)
             audio.speak(item)
         case .bell(let sound):
-            WKInterfaceDevice.current().play(.retry)
+            WKInterfaceDevice.current().play(audio.isEnabled ? .click : .retry)
             audio.ring(sound)
         case .end:
             finish(completed: true)

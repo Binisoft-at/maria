@@ -110,6 +110,7 @@ for appearance in light dark; do
   shoot "14-settings-$appearance" 3 settings
   shoot "15-checkin-$appearance" 3 checkin
   shoot "16-checkin-result-$appearance" 4 checkin-result
+  shoot "17-detail-breathing-$appearance" 5 detail-breathing
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

@@ -116,7 +116,7 @@ final class PlayerModel: Identifiable {
     }
 
     private func breathItem(for phase: BreathPhase) -> SpeechItem {
-        SpeechItem(id: "breath-\(phase.rawValue)", text: phase.spokenCue, style: effectiveStyle == .motivational ? .neutral : .calm)
+        VoiceSetup.breathCue(phase, practiceStyle: effectiveStyle)
     }
 
     var allSpeechItems: [SpeechItem] { timeline.speechItems + breathCueItems }

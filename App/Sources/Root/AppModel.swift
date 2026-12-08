@@ -89,7 +89,8 @@ final class AppModel {
     // MARK: Playing
 
     func play(_ practice: Practice, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {
-        play(spec: practice.spec, practice: practice, context: context, style: style, contextTitle: contextTitle)
+        // Breathing choices made on this device (quick mode, own cycles) apply wherever the practice starts.
+        play(spec: BreathingStore.apply(to: practice.spec), practice: practice, context: context, style: style, contextTitle: contextTitle)
     }
 
     func play(spec: PracticeSpec, practice: Practice? = nil, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {

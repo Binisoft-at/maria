@@ -105,7 +105,7 @@ final class BreathingOptionsTests: XCTestCase {
         var guided = BreathingOptions()
         guided.setCycles(20, at: 0) // 220 s
         let longer = spec.applying(guided)
-        XCTAssertEqual(longer.cues.map(\.at), [10, 60, 130, 250 + 10])
+        XCTAssertEqual(longer.cues.map(\.at), [10, 60, 130, 260] as [TimeInterval], "the rest cue moves 110 s later")
     }
 
     func testSetCyclesTrimsTrailingDefaults() {

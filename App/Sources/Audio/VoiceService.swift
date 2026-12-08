@@ -22,12 +22,12 @@ final class VoiceService {
     var lastError: String?
     var isLoadingVoices = false
 
-    var primaryVoiceID: String { didSet { UserDefaults.standard.set(primaryVoiceID, forKey: Prefs.primaryVoiceID) } }
+    var primaryVoiceID: String { didSet { UserDefaults.standard.set(primaryVoiceID, forKey: Prefs.primaryVoiceID); syncToWatch() } }
     var primaryVoiceName: String { didSet { UserDefaults.standard.set(primaryVoiceName, forKey: Prefs.primaryVoiceName) } }
-    var alternateVoiceID: String { didSet { UserDefaults.standard.set(alternateVoiceID, forKey: Prefs.alternateVoiceID) } }
+    var alternateVoiceID: String { didSet { UserDefaults.standard.set(alternateVoiceID, forKey: Prefs.alternateVoiceID); syncToWatch() } }
     var alternateVoiceName: String { didSet { UserDefaults.standard.set(alternateVoiceName, forKey: Prefs.alternateVoiceName) } }
-    var modelID: String { didSet { UserDefaults.standard.set(modelID, forKey: Prefs.voiceModel) } }
-    var appleVoiceID: String { didSet { UserDefaults.standard.set(appleVoiceID, forKey: Prefs.appleVoiceID) } }
+    var modelID: String { didSet { UserDefaults.standard.set(modelID, forKey: Prefs.voiceModel); syncToWatch() } }
+    var appleVoiceID: String { didSet { UserDefaults.standard.set(appleVoiceID, forKey: Prefs.appleVoiceID); syncToWatch() } }
 
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
@@ -72,6 +72,7 @@ final class VoiceService {
         hasAPIKey = !trimmed.isEmpty
         voices = []
         subscription = nil
+        syncToWatch()
     }
 
     var maskedKey: String {
@@ -141,13 +142,27 @@ final class VoiceService {
 
     /// A practice-level voice string ("male", "female", "apple" or an ElevenLabs id) → choice + optional explicit id.
     func resolve(_ practiceVoice: String) -> (choice: VoiceChoice, explicitID: String?) {
-        let key = practiceVoice.trimmingCharacters(in: .whitespaces).lowercased()
-        switch key {
-        case "", "default", "male", "primary", "dallin": return (.primary, nil)
-        case "female", "alternate", "second", "girl", "woman": return (.alternate, nil)
-        case "apple", "system", "offline": return (.apple, nil)
-        default: return (.primary, practiceVoice.trimmingCharacters(in: .whitespaces))
-        }
+        let resolved = VoiceSetup.resolve(practiceVoice)
+        return (VoiceChoice(rawValue: resolved.choice.rawValue) ?? .primary, resolved.explicitID)
+    }
+
+    /// Everything the watch needs to find the same clips (sent with them over WatchConnectivity).
+    var setup: VoiceSetup {
+        VoiceSetup(
+            primaryVoiceID: primaryVoiceID,
+            alternateVoiceID: alternateVoiceID,
+            modelID: modelID,
+            usesElevenLabs: usesElevenLabs,
+            defaultChoice: VoiceSetup.Choice(rawValue: UserDefaults.standard.string(forKey: Prefs.defaultVoiceChoice) ?? "") ?? .primary,
+            appleVoiceID: appleVoiceID
+        )
+    }
+
+    /// Hands the voice setup and any new clips to Apple Watch.
+    func syncToWatch() {
+        #if os(iOS)
+        WatchBridge.shared.sync(setup: setup)
+        #endif
     }
 
     // MARK: Cache
@@ -188,6 +203,9 @@ final class VoiceService {
         for url in (try? fm.contentsOfDirectory(at: Self.cacheDirectory, includingPropertiesForKeys: nil)) ?? [] {
             try? fm.removeItem(at: url)
         }
+        #if os(iOS)
+        WatchBridge.shared.forgetSentClips()
+        #endif
     }
 
     /// Generates every missing clip. Returns the number of failures.
@@ -219,6 +237,7 @@ final class VoiceService {
             progress(Double(index + 1) / Double(missing.count))
         }
         self.lastError = lastError
+        syncToWatch()
         return (failed, lastError)
     }
 
@@ -312,26 +331,11 @@ final class VoiceService {
     }
 
     var appleVoice: AVSpeechSynthesisVoice? {
-        if !appleVoiceID.isEmpty, let voice = AVSpeechSynthesisVoice(identifier: appleVoiceID) { return voice }
-        return Self.bestAppleVoices.first
+        SpeechVoices.best(preferring: appleVoiceID)
     }
 
-    /// English voices, best quality first.
-    static var bestAppleVoices: [AVSpeechSynthesisVoice] {
-        let preferred = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "en"
-        let all = AVSpeechSynthesisVoice.speechVoices()
-        func rank(_ v: AVSpeechSynthesisVoice) -> Int {
-            switch v.quality {
-            case .premium: return 0
-            case .enhanced: return 1
-            default: return 2
-            }
-        }
-        let english = all.filter { $0.language.hasPrefix("en") }
-        let local = all.filter { $0.language.lowercased().hasPrefix(preferred) }
-        let pool = english.isEmpty ? local : english
-        return pool.sorted { (rank($0), $0.name) < (rank($1), $1.name) }
-    }
+    /// Natural English voices, best quality first (no novelty or robotic voices).
+    static var bestAppleVoices: [AVSpeechSynthesisVoice] { SpeechVoices.ranked }
 }
 
 private final class SpeechDelegate: NSObject, AVSpeechSynthesizerDelegate {

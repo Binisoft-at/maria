@@ -12,6 +12,8 @@ struct PracticeDetailView: View {
     @State private var preparing = false
     @State private var prepareProgress: Double = 0
     @State private var prepareMessage: String?
+    @State private var breathing: BreathingOptions = .standard
+    @AppStorage(Prefs.breathVoiceCycles) private var breathCueCycles = 3
 
     private static let headerHeight: CGFloat = 470
 
@@ -29,7 +31,10 @@ struct PracticeDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        let spec = practice.spec
+        let base = practice.spec
+        // What will actually play: the practice with this device's breathing choices.
+        let spec = base.applying(breathing)
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 header(spec)
@@ -41,6 +46,7 @@ struct PracticeDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     infoRow(spec)
+                    if base.hasBreathing { breathingSection(base).id("breathing") }
                     journey(spec)
                     if !spec.notes.isEmpty { notesSection(spec) }
                     voiceSection(spec)
@@ -52,6 +58,15 @@ struct PracticeDetailView: View {
                 .padding(.bottom, 40)
             }
         }
+        #if DEBUG
+        .task {
+            // Screenshot run: show the breathing controls instead of the header.
+            guard ScreenshotMode.screen == "detail-breathing" else { return }
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            proxy.scrollTo("breathing", anchor: .top)
+        }
+        #endif
+        }
         .scrollIndicators(.hidden)
         #if os(iOS)
         .ignoresSafeArea(edges: .top)
@@ -61,6 +76,8 @@ struct PracticeDetailView: View {
         #endif
         .transparentNavigationBar()
         .safeAreaInset(edge: .bottom) { beginBar(spec) }
+        .onAppear { breathing = BreathingStore.options(for: base.id) }
+        .onChange(of: breathing) { _, options in BreathingStore.save(options, for: base.id) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -152,6 +169,77 @@ struct PracticeDetailView: View {
             .padding(.vertical, 8)
             .background(Capsule().fill(practice.palette.tint.opacity(0.12)))
             .foregroundStyle(.primary)
+    }
+
+    // MARK: Breathing
+
+    /// Guided or quick, and how many cycles – remembered per practice on this device.
+    private func breathingSection(_ base: PracticeSpec) -> some View {
+        let indices = base.breathingSegmentIndices
+        return VStack(alignment: .leading, spacing: 14) {
+            ShelfHeader(title: "Your breathing", subtitle: "Remembered for this practice on this device")
+            VStack(alignment: .leading, spacing: 16) {
+                if base.isBreathingFocused {
+                    Picker("Version", selection: $breathing.mode.animation(.snappy)) {
+                        ForEach(BreathingOptions.Mode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(breathing.mode.detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Divider()
+                }
+                ForEach(Array(indices.enumerated()), id: \.offset) { ordinal, index in
+                    cyclesRow(base, ordinal: ordinal, index: index, showsTitle: indices.count > 1)
+                }
+                Divider()
+                Stepper(value: $breathCueCycles, in: 0...20) {
+                    Text(breathCueCycles == 0 ? "No spoken breath cues" : "The voice guides the first \(breathCueCycles) breaths")
+                        .font(.subheadline)
+                }
+                if !breathing.isStandard {
+                    Button {
+                        withAnimation(.snappy) { breathing = .standard }
+                    } label: {
+                        Label("Back to the written version", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline)
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(base.palette.tint)
+                }
+            }
+            .padding(20)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+    }
+
+    private func cyclesRow(_ base: PracticeSpec, ordinal: Int, index: Int, showsTitle: Bool) -> some View {
+        let segment = base.segments[index]
+        let pattern = segment.breath ?? .coherent
+        let written = base.writtenCycles(ofSegment: index)
+        let current = breathing.cycles(at: ordinal) ?? written
+        let binding = Binding<Int>(
+            get: { current },
+            set: { value in withAnimation(.snappy) { breathing.setCycles(value == written ? nil : value, at: ordinal) } }
+        )
+        return Stepper(value: binding, in: 1...200) {
+            VStack(alignment: .leading, spacing: 3) {
+                if showsTitle {
+                    Text(segment.title.isEmpty ? "Breathing" : segment.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Text("\(current) cycles")
+                    .font(.headline.monospacedDigit())
+                    .contentTransition(.numericText())
+                Text("\(pattern.summary) · \(TimeCode.short(Double(current) * pattern.cycleDuration))\(current == written ? " · as written" : "")")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityValue("\(current) cycles")
     }
 
     // MARK: Journey

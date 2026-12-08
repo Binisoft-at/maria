@@ -8,12 +8,21 @@ struct BreatheSetupView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var app
     @AppStorage("breathe.lastPattern") private var lastPattern = BreathPattern.coherent.notation
-    @AppStorage("breathe.minutes") private var minutes = 5.0
+    @AppStorage("breathe.quick") private var quick = true
     @AppStorage("breathe.soundscape") private var soundscapeRaw = Soundscape.ocean.rawValue
     @AppStorage(Prefs.breathVoiceCycles) private var voiceCycles = 3
     @State private var customText = ""
+    @State private var cycles = 0
 
     private var pattern: BreathPattern { BreathPattern(string: lastPattern) ?? .coherent }
+
+    /// Cycles are remembered per rhythm (4-7-8 is usually four breaths, coherent breathing many more).
+    private static func cyclesKey(_ pattern: BreathPattern) -> String { "breathe.cycles.\(pattern.notation)" }
+
+    private static func savedCycles(_ pattern: BreathPattern) -> Int {
+        let saved = UserDefaults.standard.integer(forKey: cyclesKey(pattern))
+        return saved > 0 ? saved : pattern.suggestedCycles
+    }
 
     var body: some View {
         NavigationStack {
@@ -48,10 +57,23 @@ struct BreatheSetupView: View {
                             }
                             .disabled(BreathPattern(string: customText) == nil)
                         }
-                        HStack {
-                            Text("Length")
-                            Slider(value: $minutes, in: 1...30, step: 1)
-                            Text("\(Int(minutes)) min").monospacedDigit().frame(width: 60, alignment: .trailing)
+                        Picker("Version", selection: $quick.animation(.snappy)) {
+                            Text("Quick").tag(true)
+                            Text("Guided").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        Text(quick ? BreathingOptions.Mode.quick.detail : "Arrive, breathe, settle – with a short opening and closing.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Stepper(value: $cycles, in: 1...200) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(cycles) cycles")
+                                    .font(.headline.monospacedDigit())
+                                    .contentTransition(.numericText())
+                                Text("Breathing \(TimeCode.short(Double(cycles) * pattern.cycleDuration)) · in total \(TimeCode.short(spec.duration))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         Picker("Background", selection: $soundscapeRaw) {
                             ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
@@ -68,7 +90,7 @@ struct BreatheSetupView: View {
             .scrollIndicators(.hidden)
             .safeAreaInset(edge: .bottom) {
                 Button(action: start) {
-                    Label("Begin · \(Int(minutes)) min", systemImage: "play.fill")
+                    Label("Begin · \(TimeCode.short(spec.duration))", systemImage: "play.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -81,6 +103,11 @@ struct BreatheSetupView: View {
             }
             .navigationTitle("Breathe")
             .inlineNavigationTitle()
+            .onAppear { cycles = Self.savedCycles(pattern) }
+            .onChange(of: lastPattern) { _, _ in cycles = Self.savedCycles(pattern) }
+            .onChange(of: cycles) { _, value in
+                if value > 0 { UserDefaults.standard.set(value, forKey: Self.cyclesKey(pattern)) }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
@@ -121,23 +148,8 @@ struct BreatheSetupView: View {
 
     private var spec: PracticeSpec {
         let p = pattern
-        let breatheDuration = Double(p.cycles(in: max(30, minutes * 60 - 20))) * p.cycleDuration
         let name = BreathPattern.presets.first { $0.pattern == p }?.name ?? "Custom \(p.notation)"
-        return PracticeSpec(
-            id: "breathe-\(p.notation)-\(Int(minutes))",
-            title: "\(name) Breathing",
-            subtitle: "\(Int(minutes)) min · \(p.summary)",
-            kind: .breathing,
-            segments: [
-                Segment(kind: .speak, title: "Arrive", duration: 10, text: "Sit tall and soft. Follow the circle."),
-                Segment(kind: .breathe, title: name, duration: max(p.cycleDuration, breatheDuration), caption: p.summary, breath: p),
-                Segment(kind: .rest, title: "Settle", duration: 10, text: "Let the breath return to its own rhythm."),
-            ],
-            style: .calm,
-            soundscape: Soundscape(rawValue: soundscapeRaw) ?? .ocean,
-            palette: .ocean,
-            symbol: "wind"
-        )
+        return PracticeSpec.breathing(p, name: name, cycles: max(1, cycles), quick: quick, soundscape: Soundscape(rawValue: soundscapeRaw) ?? .ocean)
     }
 
     private func start() {

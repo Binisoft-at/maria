@@ -103,6 +103,8 @@ struct SettingsForm: View {
         }
         .formStyle(.grouped)
         .onAppear { cacheText = app.voice.cacheSizeText }
+        .onChange(of: provider) { _, _ in app.voice.syncToWatch() }
+        .onChange(of: defaultChoice) { _, _ in app.voice.syncToWatch() }
         .task { if app.voice.hasAPIKey && app.voice.voices.isEmpty { await app.voice.refreshAccount() } }
         .confirmationDialog("Restore all built-in practices?", isPresented: $showRestoreConfirm) {
             Button("Restore") { restoreBuiltIns() }

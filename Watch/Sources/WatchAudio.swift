@@ -24,23 +24,31 @@ enum WatchSound {
 }
 
 /// Voice guidance, bowls and breathing chimes on Apple Watch.
-/// Uses Apple speech (ElevenLabs clips live on the phone) and the same synthesized bowls as the phone,
-/// pitched up an octave so the small watch speaker can carry them.
+/// Speaks with the phone's ElevenLabs clips when the phone has sent them (see WatchBridge),
+/// otherwise with a natural Apple voice. Bowls are the phone's bowls, a fifth higher for the small speaker.
 @MainActor
 final class WatchAudio: NSObject {
     enum Chime: String { case inhale, exhale, hold }
 
     private let synthesizer = AVSpeechSynthesizer()
     private var players: [AVAudioPlayer] = []
+    private var clipPlayer: AVAudioPlayer?
     private var active = false
     private var stopped = false
     /// Sessions can overlap for a few seconds (closing bowl still ringing while the next one starts).
     private static var activeCount = 0
     private(set) var isEnabled = WatchSound.enabled
     private let volume = WatchSound.volume
-    private lazy var voice: AVSpeechSynthesisVoice? = WatchAudio.bestVoice()
+    private let setup = WatchBridge.setup
+    private var voiceID: String?
+    private lazy var voice: AVSpeechSynthesisVoice? = SpeechVoices.best(preferring: setup?.appleVoiceID)
 
-    var isSpeaking: Bool { synthesizer.isSpeaking }
+    var isSpeaking: Bool { synthesizer.isSpeaking || (clipPlayer?.isPlaying ?? false) }
+
+    /// Picks the phone's ElevenLabs voice for this practice (same rules as the phone).
+    func prepare(for spec: PracticeSpec) {
+        voiceID = setup?.voiceID(forPracticeVoice: spec.voice)
+    }
 
     /// Activates the audio session. With headphones on, watchOS shows its route picker first.
     func start() {
@@ -77,6 +85,8 @@ final class WatchAudio: NSObject {
     func stop() {
         stopped = true
         synthesizer.stopSpeaking(at: .immediate)
+        clipPlayer?.stop()
+        clipPlayer = nil
         players.forEach { $0.stop() }
         players.removeAll()
         guard active else { return }
@@ -89,26 +99,44 @@ final class WatchAudio: NSObject {
 
     func pause() {
         if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
+        if let clip = clipPlayer, clip.isPlaying { clip.pause() } else { clipPlayer = nil }
         players.removeAll { !$0.isPlaying }
         players.forEach { $0.pause() }
     }
 
     func resume() {
         if synthesizer.isPaused { synthesizer.continueSpeaking() }
+        clipPlayer?.play()
         players.forEach { $0.play() }
     }
 
     // MARK: Voice
 
+    /// Speaks a line – with the phone's clip if it is here, otherwise with the Apple voice.
+    /// A line that is still running stops first, like on the phone, so the voice stays on the timeline.
     func speak(_ item: SpeechItem, gain: Float = 1) {
         guard isEnabled, WatchSound.voice else { return }
+        interruptSpeech(immediately: true)
+        if let voiceID, let setup, let url = WatchBridge.clipURL(named: setup.clipFileName(for: item, voiceID: voiceID)) {
+            do {
+                let player = try AVAudioPlayer(contentsOf: url)
+                player.volume = volume * gain
+                player.prepareToPlay()
+                player.play()
+                clipPlayer = player
+                return
+            } catch {
+                print("[Maria] Watch clip failed: \(error)")
+            }
+        }
         var utterances: [AVSpeechUtterance] = []
         for piece in SpeechScript.pieces(item.text) {
             switch piece {
             case .text(let text):
                 let u = AVSpeechUtterance(string: text)
                 u.rate = AVSpeechUtteranceDefaultSpeechRate * (item.style.appleSpeechRate / 0.5)
-                u.pitchMultiplier = item.style.applePitch
+                // Pitch shifts make the compact watch voices sound artificial – keep the natural pitch.
+                u.pitchMultiplier = 1
                 u.volume = volume * gain
                 u.voice = voice
                 u.postUtteranceDelay = 0.25
@@ -123,8 +151,10 @@ final class WatchAudio: NSObject {
     }
 
     /// Stops a line that is still being spoken, e.g. when the next segment starts early.
-    func interruptSpeech() {
-        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .word) }
+    func interruptSpeech(immediately: Bool = false) {
+        if synthesizer.isSpeaking || synthesizer.isPaused { synthesizer.stopSpeaking(at: immediately ? .immediate : .word) }
+        clipPlayer?.stop()
+        clipPlayer = nil
     }
 
     // MARK: Bowls and chimes
@@ -157,12 +187,14 @@ final class WatchAudio: NSObject {
 
     private nonisolated static let sampleRate = 22_050.0
 
+    /// The phone's bowls (220 / 330 / 196 Hz) a fifth higher: the watch speaker can't carry the low fundamental,
+    /// but a full octave up sounded thin and tinny. Same decay as the phone, slightly darker strike.
     nonisolated static func render(_ bell: BellSound) -> [Float] {
         switch bell {
-        case .strike: return BellSynth.render(fundamental: 440, duration: 5, sampleRate: sampleRate, brightness: 1)
-        case .soft: return BellSynth.render(fundamental: 660, duration: 3.5, sampleRate: sampleRate, brightness: 0.6)
+        case .strike: return BellSynth.render(fundamental: 330, duration: 7, sampleRate: sampleRate, brightness: 0.75)
+        case .soft: return BellSynth.render(fundamental: 495, duration: 5, sampleRate: sampleRate, brightness: 0.45)
         case .closing:
-            let one = BellSynth.render(fundamental: 392, duration: 5.5, sampleRate: sampleRate)
+            let one = BellSynth.render(fundamental: 294, duration: 8, sampleRate: sampleRate, brightness: 0.75)
             let gap = Int(2.2 * sampleRate)
             var out = [Float](repeating: 0, count: one.count + gap * 2)
             for (k, gain) in [(0, Float(1)), (1, Float(0.8)), (2, Float(0.65))] {
@@ -180,16 +212,22 @@ final class WatchAudio: NSObject {
     nonisolated static func renderChime(_ chime: Chime) -> [Float] {
         let frequency: Double
         switch chime {
-        case .inhale: frequency = 1046.5
-        case .exhale: frequency = 784.0
-        case .hold: frequency = 880.0
+        case .inhale: frequency = 784.0
+        case .exhale: frequency = 587.3
+        case .hold: frequency = 659.3
         }
-        return BellSynth.chime(frequency: frequency, duration: 0.9, sampleRate: sampleRate)
+        return BellSynth.chime(frequency: frequency, duration: 1.1, sampleRate: sampleRate)
     }
 
     /// Pre-renders the sounds in the background so the first strike has no delay.
     nonisolated static func warmUp() {
         Task.detached(priority: .utility) {
+            // Sounds from earlier versions (an octave higher) are no longer used.
+            let fm = FileManager.default
+            if let dir = fm.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("MariaSounds", isDirectory: true),
+               let old = try? fm.contentsOfDirectory(atPath: dir.path) {
+                for name in old where name.hasSuffix("-v1.wav") { try? fm.removeItem(at: dir.appendingPathComponent(name)) }
+            }
             for bell in BellSound.allCases {
                 _ = file(named: "watch-bell-\(bell.rawValue)") { render(bell) }
             }
@@ -204,7 +242,7 @@ final class WatchAudio: NSObject {
         guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
         let dir = caches.appendingPathComponent("MariaSounds", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("\(name)-v1.wav")
+        let url = dir.appendingPathComponent("\(name)-v2.wav")
         if fm.fileExists(atPath: url.path) { return url }
         do {
             try WAV.encode(render(), sampleRate: Int(sampleRate)).write(to: url, options: .atomic)
@@ -212,25 +250,5 @@ final class WatchAudio: NSObject {
         } catch {
             return nil
         }
-    }
-
-    // MARK: Voice choice
-
-    /// English voice, best quality first (the watch usually has the compact ones).
-    static func bestVoice() -> AVSpeechSynthesisVoice? {
-        let all = AVSpeechSynthesisVoice.speechVoices()
-        func rank(_ v: AVSpeechSynthesisVoice) -> Int {
-            switch v.quality {
-            case .premium: return 0
-            case .enhanced: return 1
-            default: return 2
-            }
-        }
-        let english = all.filter { $0.language.hasPrefix("en") }
-        func us(_ v: AVSpeechSynthesisVoice) -> Int { v.language == "en-US" ? 0 : 1 }
-        if let best = english.sorted(by: { (rank($0), us($0), $0.name) < (rank($1), us($1), $1.name) }).first {
-            return best
-        }
-        return AVSpeechSynthesisVoice(language: "en-US")
     }
 }
