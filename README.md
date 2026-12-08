@@ -9,8 +9,9 @@ Meditation, breathing, break protocols, prayers and situational “anchors” in
 - **Anchors** – recurring situations (“before a hard conversation”, “anger spike”) linked to calm and motivational practices.
 - **Check-in** – energy × pleasantness, mind, body, need and time available → one evidence-based practice with its length and the research behind it (`MariaCore/CheckIn.swift`).
 - **World traditions & visualizations** – Ānāpānasati, Zazen, Yoga Nidra, Tonglen, Dhikr, Centering Prayer, Autogenic Training … plus research-based success visualizations (WOOP, Best Possible Self, mental rehearsal).
+- **Breathing your way** – every breathing practice runs guided or quick (a short intro, then straight into the rhythm, no outro), with your own number of cycles per practice.
 - **Journal** – streaks, minutes, mood lift and a consistency heatmap, including sessions from Insight Timer, Calm, The Breathing App or freestyle sits.
-- **Apple-native** – SwiftUI + Liquid Glass, SwiftData + CloudKit, HealthKit mindful minutes, App Intents/Siri, Now Playing controls, Mac menu bar, watchOS voice, bowls and haptics.
+- **Apple-native** – SwiftUI + Liquid Glass, SwiftData + CloudKit, HealthKit mindful minutes, App Intents/Siri, Now Playing controls, Mac menu bar, watchOS voice (your ElevenLabs clips are sent from the iPhone), bowls and haptics.
 
 ## Docs
 
