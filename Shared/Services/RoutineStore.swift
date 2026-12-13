@@ -131,12 +131,12 @@ enum RoutineAudio {
         try? FileManager.default.removeItem(at: url(name))
     }
 
-    /// All files any step of the routine uses.
-    static func names(in routine: Routine) -> [String] {
+    /// All files any step of the routine uses (background music only on request – the watch doesn't play it).
+    static func names(in routine: Routine, includeMusic: Bool = true) -> [String] {
         var names: [String] = []
         for step in routine.steps {
             names += step.affirmations.files.map(\.id)
-            if step.music.source == .file { names.append(step.music.value) }
+            if includeMusic, step.music.source == .file { names.append(step.music.value) }
         }
         return names.filter(isValidName)
     }

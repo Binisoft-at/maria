@@ -44,7 +44,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     @MainActor
     func syncRoutine() {
         let data = RoutineStore.shared.contextData
-        let files = RoutineAudio.names(in: RoutineStore.shared.morning)
+        let files = RoutineAudio.names(in: RoutineStore.shared.morning, includeMusic: false)
         queue.async {
             self.routine = data
             self.routineFiles = files
