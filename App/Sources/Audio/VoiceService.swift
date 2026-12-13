@@ -248,8 +248,10 @@ final class VoiceService {
         #endif
     }
 
-    /// Generates every missing clip, two at a time. Returns the number of failures.
-    func prepare(_ items: [SpeechItem], voiceID: String?, progress: @escaping (Double) -> Void) async -> (failed: Int, error: String?) {
+    /// Generates every missing clip, `parallel` at a time (two while you wait, one in the background), and keeps it
+    /// for good: clips are stored by their text, voice and style, so a sentence is only generated again after an edit.
+    /// Returns the number of failures; offline, a rejected key or a used-up quota stop at once.
+    func prepare(_ items: [SpeechItem], voiceID: String?, parallel: Int = 2, progress: @escaping (Double) -> Void) async -> (failed: Int, error: String?) {
         guard let voiceID, let key = apiKey else { return (0, nil) }
         let missing = missingClips(items, voiceID: voiceID)
         guard !missing.isEmpty else {
@@ -265,7 +267,7 @@ final class VoiceService {
         var stopped = false
         await withTaskGroup(of: ClipOutcome.self) { group in
             var nextIndex = 0
-            while nextIndex < min(2, missing.count) {
+            while nextIndex < min(max(1, parallel), missing.count) {
                 let request = missing[nextIndex]
                 let url = urls[nextIndex]
                 nextIndex += 1
@@ -297,6 +299,11 @@ final class VoiceService {
         return (failed, lastError)
     }
 
+    private nonisolated static let offlineCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .timedOut,
+        .dataNotAllowed, .internationalRoamingOff, .dnsLookupFailed,
+    ]
+
     private nonisolated static func generate(_ request: ClipRequest, url: URL, client: ElevenLabsClient, voiceID: String, model: String) async -> ClipOutcome {
         do {
             let data = try await client.speech(
@@ -308,6 +315,11 @@ final class VoiceService {
         } catch {
             var fatal = false
             if case ElevenLabsError.http(let code, _)? = error as? ElevenLabsError, code == 401 || code == 402 || code == 429 {
+                fatal = true
+            }
+            // Offline (or no way through): don't make the session wait for every line – the Apple voice speaks
+            // what's missing, and the clips are fetched the next time you're online.
+            if let urlError = error as? URLError, VoiceService.offlineCodes.contains(urlError.code) {
                 fatal = true
             }
             return ClipOutcome(error: error.localizedDescription, fatal: fatal)

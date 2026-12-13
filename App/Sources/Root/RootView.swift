@@ -49,6 +49,7 @@ struct RootView: View {
                     app.voice.syncToWatch()
                     LibraryService.deduplicate(context)
                     consumePendingLaunch()
+                    prefetchVoices()
                 }
             }
             .onChange(of: reminders.map { "\($0.uuid)\($0.hour)\($0.minute)\($0.weekdaysRaw)\($0.isEnabled)" }) { _, _ in
@@ -58,6 +59,7 @@ struct RootView: View {
             .onChange(of: SyncMonitor.shared.importCount) { _, _ in
                 // Records just arrived from another device – merge seeded duplicates right away.
                 LibraryService.deduplicate(context)
+                prefetchVoices()
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
     }
@@ -127,6 +129,14 @@ struct RootView: View {
             // The watch speaks its breathing cues in the same voice (e.g. Dallin) once these clips are there.
             await app.voice.prepareWatchPhrases()
         }
+        prefetchVoices()
+    }
+
+    /// Practices used anywhere (also on the watch) get their voice on this iPhone for offline use.
+    private func prefetchVoices() {
+        #if os(iOS)
+        Task { await VoicePrefetch.run(app: app, context: context) }
+        #endif
     }
 
     private func rescheduleReminders() {

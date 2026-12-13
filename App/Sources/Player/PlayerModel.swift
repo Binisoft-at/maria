@@ -106,13 +106,29 @@ final class PlayerModel: Identifiable {
         return copy
     }
 
-    private var breathCueItems: [SpeechItem] {
-        guard hasBreathing, Prefs.int(Prefs.breathVoiceCycles) > 0 else { return [] }
+    private var breathCueItems: [SpeechItem] { PlayerModel.breathCueItems(spec, style: effectiveStyle) }
+
+    /// What a session of `timeline` speaks: its lines plus the spoken breathing cues – the items the player prepares.
+    static func speechItems(_ timeline: Timeline, style: VoiceStyle) -> [SpeechItem] {
+        timeline.speechItems + breathCueItems(timeline.spec, style: style)
+    }
+
+    static func breathCueItems(_ spec: PracticeSpec, style: VoiceStyle) -> [SpeechItem] {
+        guard spec.segments.contains(where: { $0.kind == .breathe }), Prefs.int(Prefs.breathVoiceCycles) > 0 else { return [] }
         var phases = Set<BreathPhase>()
         for segment in spec.segments where segment.kind == .breathe {
             for p in (segment.breath ?? .coherent).phases { phases.insert(p.phase) }
         }
-        return BreathPhase.allCases.filter { phases.contains($0) }.map { breathItem(for: $0) }
+        return BreathPhase.allCases.filter { phases.contains($0) }.map { VoiceSetup.breathCue($0, practiceStyle: style) }
+    }
+
+    /// The ElevenLabs voice a session of `spec` starts with: the practice's own voice, else the default choice.
+    static func startVoiceID(for spec: PracticeSpec, voice: VoiceService) -> String? {
+        let resolved = voice.resolve(spec.voice)
+        let defaultChoice = VoiceChoice(rawValue: Prefs.string(Prefs.defaultVoiceChoice)) ?? .primary
+        let choice = spec.voice.isEmpty ? defaultChoice : resolved.choice
+        if choice == .primary, let explicit = resolved.explicitID, voice.usesElevenLabs { return explicit }
+        return voice.voiceID(for: choice)
     }
 
     private func breathItem(for phase: BreathPhase) -> SpeechItem {
