@@ -14,7 +14,7 @@ final class NotificationService: NSObject {
 
     func configure() {
         center.delegate = self
-        let start = UNNotificationAction(identifier: Self.startAction, title: "Start now", options: [.foreground])
+        let start = UNNotificationAction(identifier: Self.startAction, title: String(localized: "Start now"), options: [.foreground])
         let category = UNNotificationCategory(identifier: Self.startCategory, actions: [start], intentIdentifiers: [], options: [])
         center.setNotificationCategories([category])
     }
@@ -44,8 +44,8 @@ final class NotificationService: NSObject {
                 if day > 0 { components.weekday = day }
                 let content = UNMutableNotificationContent()
                 let practiceTitle = titles[reminder.practiceExternalID] ?? ""
-                content.title = reminder.title.isEmpty ? (practiceTitle.isEmpty ? "Time for a pause" : practiceTitle) : reminder.title
-                content.body = practiceTitle.isEmpty ? "A few minutes for yourself." : "\(practiceTitle) is ready when you are."
+                content.title = reminder.title.isEmpty ? (practiceTitle.isEmpty ? String(localized: "Time for a pause") : practiceTitle) : reminder.title
+                content.body = practiceTitle.isEmpty ? String(localized: "A few minutes for yourself.") : String(localized: "\(practiceTitle) is ready when you are.")
                 content.sound = .default
                 content.categoryIdentifier = Self.startCategory
                 content.userInfo = ["practice": reminder.practiceExternalID]
@@ -62,8 +62,8 @@ final class NotificationService: NSObject {
         let interval = date.timeIntervalSinceNow
         guard interval > 1 else { return }
         let content = UNMutableNotificationContent()
-        content.title = isLong ? "Time for a long break" : "Time for a short break"
-        content.body = isLong ? "100 minutes of work done. 16 min Ultra-Rest + workout." : "50 minutes of work done. 8 min Ultra-Rest + workout."
+        content.title = isLong ? String(localized: "Time for a long break") : String(localized: "Time for a short break")
+        content.body = isLong ? String(localized: "100 minutes of work done. 16 min Ultra-Rest + workout.") : String(localized: "50 minutes of work done. 8 min Ultra-Rest + workout.")
         content.sound = .default
         content.categoryIdentifier = Self.startCategory
         content.userInfo = ["practice": practiceID]

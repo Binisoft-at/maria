@@ -8,11 +8,11 @@ enum MainTab: String, Hashable, CaseIterable {
 
     var title: String {
         switch self {
-        case .today: return "Today"
-        case .library: return "Library"
-        case .anchors: return "Anchors"
-        case .journal: return "Journal"
-        case .search: return "Search"
+        case .today: return String(localized: "Today")
+        case .library: return String(localized: "Library")
+        case .anchors: return String(localized: "Anchors")
+        case .journal: return String(localized: "Journal")
+        case .search: return String(localized: "Search")
         }
     }
 
@@ -127,7 +127,7 @@ final class AppModel {
             play(practice, context: context)
             if externalID == focus.dueBreakPracticeID { focus.completeBreak() }
         } else {
-            show("Couldn’t find “\(externalID)”.")
+            show(String(localized: "Couldn’t find “\(externalID)”."))
         }
     }
 

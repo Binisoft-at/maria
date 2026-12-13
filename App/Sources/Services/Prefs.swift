@@ -80,9 +80,9 @@ enum ElevenLabsModel: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .multilingualV2: return "Multilingual v2 – richest"
-        case .turboV25: return "Turbo v2.5 – balanced"
-        case .flashV25: return "Flash v2.5 – cheapest"
+        case .multilingualV2: return String(localized: "Multilingual v2 – richest")
+        case .turboV25: return String(localized: "Turbo v2.5 – balanced")
+        case .flashV25: return String(localized: "Flash v2.5 – cheapest")
         }
     }
 }

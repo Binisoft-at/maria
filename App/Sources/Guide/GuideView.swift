@@ -55,9 +55,9 @@ struct OnboardingView: View {
     private struct Page {
         let palette: Palette
         let motif: ArtMotif
-        let eyebrow: String
-        let title: String
-        let text: String
+        let eyebrow: LocalizedStringKey
+        let title: LocalizedStringKey
+        let text: LocalizedStringKey
     }
 
     private let pages: [Page] = [

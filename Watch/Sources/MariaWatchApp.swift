@@ -7,6 +7,7 @@ struct MariaWatchApp: App {
     private let container: ModelContainer
 
     init() {
+        LanguageSync.apply()
         SyncMonitor.shared.start()
         container = MariaStore.shared
         WatchAudio.warmUp()
@@ -17,6 +18,7 @@ struct MariaWatchApp: App {
         WindowGroup {
             WatchRootView()
                 .fontDesign(.rounded)
+                .environment(\.locale, AppLanguage.current.locale)
         }
         .modelContainer(container)
     }

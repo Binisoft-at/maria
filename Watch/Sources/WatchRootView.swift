@@ -127,7 +127,7 @@ struct WatchRootView: View {
 
     private var voiceStatus: String {
         let clips = WatchBridge.clipCount
-        if WatchBridge.setup?.usesElevenLabs == true, clips > 0 { return "iPhone · \(clips) lines" }
+        if WatchBridge.setup?.usesElevenLabs == true, clips > 0 { return String(localized: "iPhone · \(clips) lines") }
         return "Apple"
     }
 
@@ -164,7 +164,7 @@ struct WatchRootView: View {
         session = WatchSessionModel(spec: spec, practice: nil, context: context, countdown: 3, cueCycles: everyCycle ? Int.max : 2)
     }
 
-    private func startRow(_ title: String, _ subtitle: String, _ symbol: String, _ palette: Palette, spec: @escaping () -> PracticeSpec?) -> some View {
+    private func startRow(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, _ symbol: String, _ palette: Palette, spec: @escaping () -> PracticeSpec?) -> some View {
         Button {
             if let s = spec() {
                 start(s, practice: LibraryService.practice(externalID: s.id, in: context))
@@ -339,10 +339,10 @@ struct WatchTimerPicker: View {
             Button("Start") {
                 onStart(PracticeSpec(
                     id: "timer-\(Int(minutes))",
-                    title: "Silent Timer",
-                    subtitle: "\(Int(minutes)) min",
+                    title: String(localized: "Silent Timer"),
+                    subtitle: String(localized: "\(Int(minutes)) min"),
                     kind: .timer,
-                    segments: [Segment(kind: .timer, title: "Sit", duration: minutes * 60, bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil))],
+                    segments: [Segment(kind: .timer, title: String(localized: "Sit"), duration: minutes * 60, bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil))],
                     palette: .sand,
                     symbol: "timer"
                 ))

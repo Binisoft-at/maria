@@ -180,7 +180,7 @@ struct ShelfHeader: View {
 
 /// Glass capsule used for quick starts and metadata.
 struct QuickPill: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     var tint: Color = .accentColor
     let action: () -> Void
@@ -292,13 +292,13 @@ enum UserGoal: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .breaks: return "Better breaks"
-        case .stress: return "Less stress"
-        case .sleep: return "Sleep"
-        case .breathing: return "Breathwork"
-        case .focus: return "Focus"
-        case .prayer: return "Prayer"
-        case .mornings: return "Calm mornings"
+        case .breaks: return String(localized: "Better breaks")
+        case .stress: return String(localized: "Less stress")
+        case .sleep: return String(localized: "Sleep")
+        case .breathing: return String(localized: "Breathwork")
+        case .focus: return String(localized: "Focus")
+        case .prayer: return String(localized: "Prayer")
+        case .mornings: return String(localized: "Calm mornings")
         }
     }
 

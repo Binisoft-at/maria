@@ -152,7 +152,7 @@ struct SettingsForm: View {
                 if app.voice.hasAPIKey {
                     LabeledContent("API key", value: app.voice.maskedKey)
                     if let sub = app.voice.subscription {
-                        LabeledContent("Credits left", value: "\(sub.remaining.formatted()) of \(sub.limit.formatted()) characters")
+                        LabeledContent("Credits left", value: String(localized: "\(sub.remaining.formatted()) of \(sub.limit.formatted()) characters"))
                     }
                     if app.voice.isLoadingVoices { ProgressView() }
                     voicePicker(title: "Main voice", id: app.voice.primaryVoiceID) { v in
@@ -229,7 +229,7 @@ struct SettingsForm: View {
     }
 
     @ViewBuilder
-    private func voicePicker(title: String, id: String, onPick: @escaping (ElevenLabsVoice) -> Void) -> some View {
+    private func voicePicker(title: LocalizedStringKey, id: String, onPick: @escaping (ElevenLabsVoice) -> Void) -> some View {
         Menu {
             ForEach(app.voice.voices) { v in
                 Button {
@@ -240,14 +240,14 @@ struct SettingsForm: View {
                 }
             }
         } label: {
-            LabeledContent(title, value: app.voice.voices.first { $0.id == id }?.name ?? (id.isEmpty ? "Choose…" : "Custom"))
+            LabeledContent(title, value: app.voice.voices.first { $0.id == id }?.name ?? (id.isEmpty ? String(localized: "Choose…") : String(localized: "Custom")))
         }
     }
 
     private func testVoice() async {
         testing = true
         defer { testing = false }
-        let item = SpeechItem(id: "test", text: "Hi, I'm your Maria voice. [pause 1s] Let the shoulders drop… and breathe out slowly.", style: .calm)
+        let item = SpeechItem(id: "test", text: String(localized: "Hi, I'm your Maria voice. [pause 1s] Let the shoulders drop… and breathe out slowly."), style: .calm)
         let voiceID = app.voice.voiceID(for: VoiceChoice(rawValue: defaultChoice) ?? .primary)
         _ = await app.voice.prepare([item], voiceID: voiceID) { _ in }
         app.voice.speak(item, voiceID: voiceID, volume: Float(voiceVolume)) {}
@@ -268,7 +268,7 @@ struct SettingsForm: View {
         }
     }
 
-    private func slider(_ title: String, value: Binding<Double>, symbol: String) -> some View {
+    private func slider(_ title: LocalizedStringKey, value: Binding<Double>, symbol: String) -> some View {
         HStack {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
@@ -341,15 +341,15 @@ struct SettingsForm: View {
 
     private var accountText: String {
         switch sync.account {
-        case .unknown: return "Checking…"
-        case .available: return "Signed in"
+        case .unknown: return String(localized: "Checking…")
+        case .available: return String(localized: "Signed in")
         case .unavailable(let reason): return reason
         }
     }
 
     private var syncSection: some View {
         Section {
-            LabeledContent("Store", value: MariaStore.isSyncing ? "iCloud" : "This device only")
+            LabeledContent("Store", value: MariaStore.isSyncing ? "iCloud" : String(localized: "This device only"))
             LabeledContent("iCloud account", value: accountText)
             LabeledContent("Connected", value: sync.line(sync.setup))
             LabeledContent("Last upload", value: sync.line(sync.lastExport))
@@ -394,7 +394,7 @@ struct SettingsForm: View {
             p.isArchived = false
         }
         LibraryService.seedIfNeeded(context, force: true)
-        app.show("Built-ins restored")
+        app.show(String(localized: "Built-ins restored"))
     }
 }
 
@@ -406,7 +406,7 @@ private struct ReminderRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Toggle(isOn: $reminder.isEnabled) {
-                    Text(practices.first { $0.externalID == reminder.practiceExternalID }?.title ?? "Any practice")
+                    Text(practices.first { $0.externalID == reminder.practiceExternalID }?.title ?? String(localized: "Any practice"))
                         .font(.body.weight(.medium))
                 }
             }

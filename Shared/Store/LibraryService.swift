@@ -15,13 +15,13 @@ struct ImportSummary: Equatable {
 
     var text: String {
         var parts: [String] = []
-        if createdPractices > 0 { parts.append("\(createdPractices) new") }
-        if updatedPractices > 0 { parts.append("\(updatedPractices) updated") }
-        if situations > 0 { parts.append("\(situations) anchors") }
-        if collections > 0 { parts.append("\(collections) collections") }
-        if logs > 0 { parts.append("\(logs) journal entries") }
-        if reminders > 0 { parts.append("\(reminders) reminders") }
-        return parts.isEmpty ? "Nothing changed" : parts.joined(separator: " · ")
+        if createdPractices > 0 { parts.append(String(localized: "\(createdPractices) new")) }
+        if updatedPractices > 0 { parts.append(String(localized: "\(updatedPractices) updated")) }
+        if situations > 0 { parts.append(String(localized: "\(situations) anchors")) }
+        if collections > 0 { parts.append(String(localized: "\(collections) collections")) }
+        if logs > 0 { parts.append(String(localized: "\(logs) journal entries")) }
+        if reminders > 0 { parts.append(String(localized: "\(reminders) reminders")) }
+        return parts.isEmpty ? String(localized: "Nothing changed") : parts.joined(separator: " · ")
     }
 }
 

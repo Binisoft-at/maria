@@ -156,9 +156,9 @@ final class VoiceService {
 
     func displayName(for choice: VoiceChoice) -> String {
         switch choice {
-        case .primary: return primaryVoiceName.isEmpty ? "Main voice" : primaryVoiceName
-        case .alternate: return alternateVoiceName.isEmpty ? "Second voice" : alternateVoiceName
-        case .apple: return "Apple voice (offline)"
+        case .primary: return primaryVoiceName.isEmpty ? String(localized: "Main voice") : primaryVoiceName
+        case .alternate: return alternateVoiceName.isEmpty ? String(localized: "Second voice") : alternateVoiceName
+        case .apple: return String(localized: "Apple voice (offline)")
         }
     }
 
@@ -235,7 +235,7 @@ final class VoiceService {
         let fm = FileManager.default
         let files = (try? fm.contentsOfDirectory(at: Self.cacheDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
         let bytes = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + " · \(files.count) clips"
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + " · " + String(localized: "\(files.count) clips")
     }
 
     func clearCache() {

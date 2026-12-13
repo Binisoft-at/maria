@@ -534,7 +534,7 @@ struct CompletionView: View {
         }
     }
 
-    private func stat(_ value: String, _ label: String, _ symbol: String) -> some View {
+    private func stat(_ value: String, _ label: LocalizedStringKey, _ symbol: String) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.caption)

@@ -56,7 +56,7 @@ struct AnchorsView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
-        .scrollRevealedTitle("Anchors", after: 150)
+        .scrollRevealedTitle(String(localized: "Anchors"), after: 150)
         .background(alignment: .top) { AmbientAura(palette: .ember, height: 380) }
         .navigationTitle("Anchors")
         .inlineNavigationTitle()
@@ -168,7 +168,7 @@ struct SituationDetailView: View {
                     .pickerStyle(.segmented)
                 }
 
-                ShelfHeader(title: "What helps", subtitle: "Shortest first")
+                ShelfHeader(title: String(localized: "What helps"), subtitle: String(localized: "Shortest first"))
                 ForEach(situation.practiceList) { practice in
                     HStack {
                         NavigationLink(value: practice) {

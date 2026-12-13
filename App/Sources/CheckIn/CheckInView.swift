@@ -33,11 +33,11 @@ enum CheckInStore {
 extension CheckInQuadrant {
     var examples: String {
         switch self {
-        case .stressed: return "Stressed, anxious, on edge"
-        case .energized: return "Excited, motivated, upbeat"
-        case .drained: return "Tired, low, flat"
-        case .calm: return "Calm, content, at ease"
-        case .steady: return "Okay, neutral, in between"
+        case .stressed: return String(localized: "Stressed, anxious, on edge")
+        case .energized: return String(localized: "Excited, motivated, upbeat")
+        case .drained: return String(localized: "Tired, low, flat")
+        case .calm: return String(localized: "Calm, content, at ease")
+        case .steady: return String(localized: "Okay, neutral, in between")
         }
     }
 }
@@ -137,7 +137,7 @@ struct CheckInView: View {
 
     // MARK: Steps
 
-    private func header(_ question: String, _ detail: String) -> some View {
+    private func header(_ question: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 ForEach(0..<5, id: \.self) { i in
@@ -163,10 +163,10 @@ struct CheckInView: View {
         VStack(alignment: .leading, spacing: 20) {
             header("How are you, really?", "Touch the spot that fits: up for more energy, right for more pleasant.")
             VStack(alignment: .leading, spacing: 2) {
-                Text(touchedPad ? quadrant.title : "Somewhere here")
+                Text(touchedPad ? quadrant.title : String(localized: "Somewhere here"))
                     .font(.display(24))
                     .contentTransition(.opacity)
-                Text(touchedPad ? quadrant.examples : "There is no wrong answer.")
+                Text(touchedPad ? quadrant.examples : String(localized: "There is no wrong answer."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -225,7 +225,7 @@ struct CheckInView: View {
             header("How much time do you have?", "Maria picks a practice that fits – and how long it takes.")
             VStack(spacing: 12) {
                 ForEach(CheckInAnswers.timeChoices, id: \.self) { value in
-                    ChoiceTile(title: "\(value) min", detail: timeDetail(value), symbol: timeSymbol(value), isOn: minutes == value, tint: quadrant.palette.middle) {
+                    ChoiceTile(title: String(localized: "\(value) min"), detail: timeDetail(value), symbol: timeSymbol(value), isOn: minutes == value, tint: quadrant.palette.middle) {
                         minutes = value
                         Haptics.play(.selection)
                     }
@@ -236,10 +236,10 @@ struct CheckInView: View {
 
     private func timeDetail(_ value: Int) -> String {
         switch value {
-        case ...2: return "Just a breath"
-        case ...5: return "A short reset"
-        case ...10: return "A real session"
-        default: return "Deep practice"
+        case ...2: return String(localized: "Just a breath")
+        case ...5: return String(localized: "A short reset")
+        case ...10: return String(localized: "A real session")
+        default: return String(localized: "Deep practice")
         }
     }
 
@@ -342,7 +342,7 @@ struct CheckInView: View {
 
     private func begin(_ practice: Practice) {
         let mood = answers.mood.rawValue
-        app.play(practice, context: context, contextTitle: "From your check-in")
+        app.play(practice, context: context, contextTitle: String(localized: "From your check-in"))
         app.player?.moodBefore = mood
     }
 
@@ -379,11 +379,11 @@ struct CheckInView: View {
 
     private var nextTitle: String {
         switch step {
-        case .feeling: return touchedPad ? "Next" : "Skip"
-        case .mind: return mind.isEmpty ? "Skip" : "Next"
-        case .body: return bodyStates.isEmpty ? "Skip" : "Next"
-        case .need: return "Next"
-        case .time: return "Show my practice"
+        case .feeling: return touchedPad ? String(localized: "Next") : String(localized: "Skip")
+        case .mind: return mind.isEmpty ? String(localized: "Skip") : String(localized: "Next")
+        case .body: return bodyStates.isEmpty ? String(localized: "Skip") : String(localized: "Next")
+        case .need: return String(localized: "Next")
+        case .time: return String(localized: "Show my practice")
         case .result: return ""
         }
     }

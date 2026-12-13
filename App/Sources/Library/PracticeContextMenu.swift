@@ -86,12 +86,12 @@ struct PracticeContextMenu: View {
         context.insert(copy)
         copy.collections = practice.collections
         save()
-        app.show("Duplicated “\(practice.title)”")
+        app.show(String(localized: "Duplicated “\(practice.title)”"))
     }
 
     private func remove() {
         PracticeActions.remove(practice, context: context)
-        app.show(practice.source == .builtIn ? "Hidden – restore in Settings" : "Deleted")
+        app.show(practice.source == .builtIn ? String(localized: "Hidden – restore in Settings") : String(localized: "Deleted"))
     }
 }
 

@@ -148,7 +148,7 @@ struct MenuBarPanel: View {
         .frame(width: 340)
     }
 
-    private func panelButton(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+    private func panelButton(_ title: LocalizedStringKey, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol).frame(maxWidth: .infinity)
         }
