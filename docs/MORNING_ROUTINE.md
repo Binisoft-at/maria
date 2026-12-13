@@ -60,13 +60,41 @@ Zweiter Teil …
 Dritter Teil …
 ```
 
-Leerzeile = neuer Teil, `# Titel` benennt den Teil, `[Position]` gilt bis zur nächsten Position. Der Text bleibt
-privat auf deinen Geräten und in deinem iCloud, nie im Repo.
+Leerzeile = neuer Teil, `# Titel` benennt den Teil, `[Position]` gilt bis zur nächsten Position. `3×` am Anfang eines
+Teils spricht ihn dreimal, `# Vorbereitung (40 s)` gibt dem Teil eine eigene, längere Zeit (nach dem Vorlesen wartet
+Maria, bis sie um ist). Der Text bleibt privat auf deinen Geräten und in deinem iCloud, nie im Repo.
+
+## Gebetsliste
+
+Einstellungen → Gebete (oder die Karte „Gebete“ auf Heute). Mehrere Gebete auf einmal importieren – einfügen oder aus
+einer Textdatei:
+
+```
+== Morgengebet ==
+> Morgendämmerung · 2 Zyklen
+
+[Stehen]
+# Beginn
+…
+
+== Abendgebet ==
+…
+```
+
+- Jedes Gebet ist eine eigene kleine Routine (`Routine.prayer`, KVS-Schlüssel `routine.prayers`, an die Watch
+  komprimiert im Application Context), mit eigener Serie (`routine.<id>`) und als Journal-Art `prayer`
+  (Thalia: `kind-prayer`).
+- Der Gebets-Schritt der Morgenroutine kann ein Gebet der Liste nutzen (`PrayerOptions.source`): Text, Modus und was du
+  auswendig kannst, kommen dann von dort.
+- Erneuter Import mit gleichem Namen aktualisiert das Gebet; auswendig Gelerntes bleibt gelernt. Gleiche Worte in jedem
+  Zyklus werden zusammen als gelernt markiert.
 
 ## Hintergrundmusik
 
-Klangteppiche von Maria (offline erzeugt), eigene Audio-Dateien oder freie Musik aus Openverse (Creative Commons,
-ohne Konto). Ein gewählter Titel wird geladen, spielt offline und behält seine Quellenangabe.
+Klangteppiche von Maria (offline erzeugt), eigene Audio-Dateien, freie Musik aus Openverse (Creative Commons,
+ohne Konto) oder eine Playlist bzw. ein Titel aus der Musik-App (nur iPhone, `MusicLibrary.swift`: startet in der
+Musik-App, Marias Klänge mischen sich dazu, pausiert am Ende des Schritts; nur Musik = der Schritt dauert bis „Fertig“).
+Ein gewählter Openverse-Titel wird geladen, spielt offline und behält seine Quellenangabe.
 
 ## Weiche Fakten – Quellen
 
