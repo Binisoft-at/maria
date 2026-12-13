@@ -60,6 +60,16 @@ struct SettingsForm: View {
             voiceSection
             soundSection
             sessionSection
+            Section {
+                NavigationLink {
+                    RoutineEditorView()
+                } label: {
+                    Label { Text(verbatim: tr("Morning routine", "Morgenroutine")) } icon: { Image(systemName: "sunrise") }
+                }
+            } footer: {
+                Text(verbatim: tr("Steps, music, voice and reminder – start it from Today, Siri or after your alarm.",
+                                  "Schritte, Musik, Stimme und Erinnerung – starten über Heute, Siri oder nach dem Wecker."))
+            }
             focusSection
             remindersSection
             #if os(iOS)

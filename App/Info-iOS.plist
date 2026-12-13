@@ -49,7 +49,7 @@
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Maria reads your mindful minutes so your journal and Apple Health tell the same story.</string>
+	<string>Maria reads your mindful minutes so your journal and Apple Health tell the same story, and the heart rate your Apple Watch measured during your morning routine, to show how your body responded. Heart rate is only shown, never stored by Maria.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Maria saves finished sessions as mindful minutes in Apple Health.</string>
 	<key>UIApplicationSceneManifest</key>

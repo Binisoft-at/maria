@@ -6,13 +6,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maria liest deine Achtsamkeitsminuten, damit dein Tagebuch und Apple Health dasselbe erzählen."
+            "value" : "Maria liest deine Achtsamkeitsminuten, damit dein Tagebuch und Apple Health dasselbe erzählen, und den Puls, den deine Apple Watch während deiner Morgenroutine gemessen hat, um zu zeigen, wie dein Körper reagiert hat. Der Puls wird nur angezeigt, nie von Maria gespeichert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maria reads your mindful minutes so your journal and Apple Health tell the same story."
+            "value" : "Maria reads your mindful minutes so your journal and Apple Health tell the same story, and the heart rate your Apple Watch measured during your morning routine, to show how your body responded. Heart rate is only shown, never stored by Maria."
           }
         }
       }

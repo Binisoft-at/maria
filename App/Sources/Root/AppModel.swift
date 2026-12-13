@@ -43,6 +43,7 @@ enum SheetRoute: Identifiable {
     case checkIn
     /// Opens straight on the result (screenshots, "check in again" with the same answers).
     case checkInPreset(CheckInAnswers)
+    case routineEditor
 
     var id: String {
         switch self {
@@ -60,6 +61,7 @@ enum SheetRoute: Identifiable {
         case .newCollection: return "new-collection"
         case .checkIn: return "checkin"
         case .checkInPreset: return "checkin-preset"
+        case .routineEditor: return "routine-editor"
         }
     }
 }
@@ -73,6 +75,9 @@ final class AppModel {
     var sheet: SheetRoute?
     var player: PlayerModel?
     var isPlayerPresented = false
+    /// The running morning routine (full screen on iPhone, a sheet on the Mac).
+    var routine: RoutineRunModel?
+    var isRoutinePresented = false
     var toast: String?
     var libraryCollectionFilter: String?
     var todayPath = NavigationPath()
@@ -98,6 +103,7 @@ final class AppModel {
         if let current = player {
             current.tearDown(log: current.isActive)
         }
+        if routine != nil { closeRoutine(save: true) }
         player = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
         Haptics.play(.medium)
         if sheet != nil {
@@ -122,6 +128,50 @@ final class AppModel {
         isPlayerPresented = false
     }
 
+    // MARK: Morning routine
+
+    /// Starts the morning routine – or brings the running one back.
+    func startRoutine(context: ModelContext) {
+        if let routine, routine.phase == .running, routine.hasStarted {
+            presentRoutine()
+            return
+        }
+        if let current = player {
+            current.tearDown(log: current.isActive)
+            isPlayerPresented = false
+            player = nil
+        }
+        routine?.tearDown()
+        let model = RoutineRunModel(routine: RoutineStore.shared.morning, voice: voice, context: context)
+        routine = model
+        Haptics.play(.medium)
+        model.start()
+        presentRoutine()
+    }
+
+    private func presentRoutine() {
+        if sheet != nil {
+            // Full-screen covers can't appear on top of an open sheet: close the sheet first.
+            sheet = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                guard let self, self.routine != nil else { return }
+                self.isRoutinePresented = true
+            }
+        } else {
+            isRoutinePresented = true
+        }
+    }
+
+    /// Closes the routine. `save: true` first ends a running routine and keeps what was done.
+    func closeRoutine(save: Bool = false) {
+        if save, let routine, routine.phase == .running, routine.hasStarted {
+            routine.finish(save: true)
+        }
+        routine?.tearDown()
+        isRoutinePresented = false
+        routine = nil
+    }
+
     func startPractice(externalID: String, context: ModelContext) {
         if let practice = LibraryService.practice(externalID: externalID, in: context) {
             play(practice, context: context)
@@ -131,7 +181,8 @@ final class AppModel {
         }
     }
 
-    // MARK: Deep links: maria://play/<id>, maria://breathe, maria://timer, maria://import, maria://focus
+    // MARK: Deep links: maria://play/<id>, maria://breathe, maria://timer, maria://import, maria://focus,
+    // maria://routine, maria://routine/edit
 
     func handle(url: URL, context: ModelContext) {
         guard url.scheme == "maria" else { return }
@@ -146,6 +197,12 @@ final class AppModel {
         case "checkin": sheet = .checkIn
         case "focus": focus.start()
         case "journal": tab = .journal; macSelection = .journal
+        case "routine":
+            if rest.first == "edit" {
+                sheet = .routineEditor
+            } else {
+                startRoutine(context: context)
+            }
         default: break
         }
     }

@@ -63,10 +63,52 @@ enum ScreenshotMode {
                 app.play(p, context: context)
                 app.player?.debugShowCompletion()
             }
+        case "routine-plank", "routine-shower", "routine-prayer":
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            switch screen {
+            case "routine-plank": app.routine?.debugJump(to: "plank", elapsed: 340)
+            case "routine-shower": app.routine?.debugJump(to: "cold-shower", elapsed: 48)
+            default: app.routine?.debugJump(to: "prayer", elapsed: 24)
+            }
+        case "routine-breathing":
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            app.routine?.debugBreathing(round: 2, at: 51.5, holds: [72])
+        case "routine-summary":
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            app.routine?.debugShowSummary()
+        case "routine-editor":
+            fillDemoRoutine()
+            app.sheet = .routineEditor
         default:
             break
         }
         signalReady(screen)
+    }
+
+    /// The default morning routine with a prayer and affirmations filled in, as someone would set it up.
+    @MainActor
+    private static func fillDemoRoutine() {
+        var routine = RoutineStore.shared.morning
+        if let i = routine.steps.firstIndex(where: { $0.id == "prayer" }), routine.steps[i].prayer.parts.isEmpty {
+            routine.steps[i].prayer.parts = PrayerText.parts(from: tr(
+                "[Standing]\n# Gratitude\nThank you for this new day,\nfor rest in the night and breath in the morning.\n\n# Asking\nGive me a clear head and a kind heart\nfor everyone I meet today.\n\n[Kneeling]\n# Silence\nI am here. I listen.\n\n[Standing]\n# Blessing\nBless this day and all that it brings.",
+                "[Stehen]\n# Dank\nDanke für diesen neuen Tag,\nfür die Ruhe der Nacht und den Atem am Morgen.\n\n# Bitte\nGib mir einen klaren Kopf und ein gütiges Herz\nfür alle, denen ich heute begegne.\n\n[Knien]\n# Stille\nIch bin da. Ich höre.\n\n[Stehen]\n# Segen\nSegne diesen Tag und alles, was er bringt."))
+            if routine.steps[i].prayer.parts.count > 2 { routine.steps[i].prayer.parts[2].spoken = false }
+        }
+        if let i = routine.steps.firstIndex(where: { $0.id == "incantations" }), routine.steps[i].affirmations.isEmpty {
+            routine.steps[i].affirmations.text = tr(
+                "I am strong, I am clear, I am ready.\nToday I choose courage over comfort.\nEvery breath gives me energy.\nI make this day count.",
+                "Ich bin stark, ich bin klar, ich bin bereit.\nHeute wähle ich Mut statt Bequemlichkeit.\nJeder Atemzug gibt mir Energie.\nDieser Tag zählt.")
+            routine.steps[i].affirmations.repeats = 3
+            routine.steps[i].music = RoutineMusic(source: .soundscape, value: Soundscape.drone.rawValue, volume: 0.45)
+        }
+        RoutineStore.shared.save(routine)
     }
 
     /// Tells `screenshots.sh` that the screen is open: it polls for this file in the app's data container.
@@ -106,6 +148,15 @@ enum ScreenshotMode {
                 practice.totalPlayedSeconds += item.minutes * 60
                 practice.lastPlayedAt = max(practice.lastPlayedAt ?? .distantPast, start)
             }
+        }
+        // Eleven mornings in a row with the routine – a streak for the Today card and the summary.
+        let routine = RoutineStore.shared.morning
+        for day in 1...11 {
+            guard let date = calendar.date(byAdding: .day, value: -day, to: today),
+                  let start = calendar.date(bySettingHour: 6, minute: 35 + day % 4 * 5, second: 0, of: date) else { continue }
+            let seconds = 1_320 + Double(day % 5) * 70
+            context.insert(SessionLog(startedAt: start, durationSeconds: seconds, title: routine.displayTitle, kind: .routine, source: .maria,
+                                      practiceExternalID: routine.logID, plannedSeconds: routine.estimatedSeconds, moodAfter: day % 3 == 0 ? 4 : 5))
         }
         for id in ["ultra-rest-short", "coherent-breathing", "body-scan-sleep", "evening-gratitude"] {
             LibraryService.practice(externalID: id, in: context)?.isFavorite = true

@@ -1,0 +1,1132 @@
+import Foundation
+import AVFoundation
+import Observation
+import SwiftData
+import MariaCore
+
+/// Runs the morning routine on iPhone and Mac: one step after another with its own clock – spoken time and haptics
+/// for timers and the plank, Wim Hof rounds, prayer parts, recordings and affirmations over music – and at the end
+/// the run for the summary (local records, one journal session for the streak).
+@MainActor
+@Observable
+final class RoutineRunModel: Identifiable {
+    enum StepState: Equatable {
+        case ready
+        case countdown(Int)
+        case running
+    }
+
+    enum Phase: Equatable {
+        case running
+        case finished
+    }
+
+    /// The big button of the current moment.
+    enum PrimaryAction: Equatable {
+        case start
+        case done
+        case breathe
+        case next(isLast: Bool)
+        case none
+
+        var title: String {
+            switch self {
+            case .start: return tr("Start", "Starten")
+            case .done: return tr("Done", "Erledigt")
+            case .breathe: return tr("Breathe", "Atmen")
+            case .next(let isLast): return isLast ? tr("Finish", "Fertig") : tr("Next", "Weiter")
+            case .none: return ""
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .start: return "play.fill"
+            case .done: return "checkmark"
+            case .breathe: return "wind"
+            case .next(let isLast): return isLast ? "checkmark" : "arrow.right"
+            case .none: return "circle"
+            }
+        }
+    }
+
+    /// Where an audio step (incantations) is.
+    enum AudioStage: Equatable {
+        case idle
+        case file(Int)
+        case line(index: Int, round: Int)
+        case gap(index: Int, round: Int, until: TimeInterval)
+        case finished
+    }
+
+    /// Where a prayer part is.
+    enum PartStage: Equatable {
+        /// Read aloud; ends when the voice has finished.
+        case speaking
+        /// A short breath after the spoken text.
+        case settling(until: TimeInterval)
+        /// Marked by a sound, timed by the part's seconds.
+        case timed
+        /// Text on screen – you go on with "Next".
+        case manual
+    }
+
+    let id = UUID()
+    let routine: Routine
+    let steps: [RoutineStep]
+
+    private(set) var phase: Phase = .running
+    private(set) var index = 0
+    private(set) var stepState: StepState = .ready
+    private(set) var isPaused = false
+    private(set) var hasStarted = false
+    private(set) var startedAt = Date()
+    private(set) var endedAt: Date?
+    /// Active seconds of the whole routine (without pauses).
+    private(set) var totalElapsed: TimeInterval = 0
+    /// Active seconds of the current step since it started running.
+    private(set) var stepElapsed: TimeInterval = 0
+    private(set) var results: [RoutineStepResult] = []
+    /// Timer: the length picked before the start (one of the quick choices).
+    private(set) var chosenTarget: Int = 0
+    /// The last spoken line of guidance.
+    private(set) var caption = ""
+
+    // Breathing
+    private(set) var plan: WimHofPlan?
+    private(set) var blockIndex = 0
+    private(set) var blockElapsed: TimeInterval = 0
+    private(set) var breath: WimHofBreath?
+    private(set) var holds: [TimeInterval] = []
+    private(set) var breathsTaken = 0
+
+    // Prayer
+    private(set) var partIndex = 0
+    private(set) var partStage: PartStage = .manual
+    private(set) var partElapsed: TimeInterval = 0
+
+    // Audio
+    private(set) var audioStage: AudioStage = .idle
+    /// The recording or affirmation playing now.
+    private(set) var audioLine = ""
+
+    /// Bests of earlier runs on this device (the plank shows its record while you hold).
+    private(set) var records = RoutineBests()
+
+    // Summary
+    private(set) var run: RoutineRun?
+    private(set) var previousBest = RoutineBests()
+    private(set) var streak = 0
+    private(set) var didLog = false
+    var moodAfter = 0 { didSet { updateLog() } }
+    var note = "" { didSet { updateLog() } }
+    #if DEBUG
+    /// Screenshot mode: a made-up pulse curve (never real Health data).
+    var debugHeartSamples: [HeartRateSample]?
+    #endif
+
+    @ObservationIgnored let voice: VoiceService
+    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private let bells = BellPlayer()
+    @ObservationIgnored private let music = RoutineMusicPlayer()
+    @ObservationIgnored private var filePlayer: AVAudioPlayer?
+    @ObservationIgnored private var ticker: Timer?
+    @ObservationIgnored private var routineClock = RoutineClock()
+    @ObservationIgnored private var stepClock = RoutineClock()
+    /// Seconds since the routine started (wall clock) when the current step began to run – matches pulse readings.
+    @ObservationIgnored private var stepStartOffset: TimeInterval = 0
+    @ObservationIgnored private var countdownEnd: Date?
+    @ObservationIgnored private var cues: [RoutineCue] = []
+    @ObservationIgnored private var nextCue = 0
+    @ObservationIgnored private var blockStart: TimeInterval = 0
+    @ObservationIgnored private var blockCues: [RoutineCue] = []
+    @ObservationIgnored private var nextBlockCue = 0
+    @ObservationIgnored private var partStart: TimeInterval = 0
+    @ObservationIgnored private var audioStageStart: TimeInterval = 0
+    @ObservationIgnored private var audioFiles: [RoutineAudioFile] = []
+    @ObservationIgnored private var speechToken = 0
+    @ObservationIgnored private var guidanceQueue: [SpeechItem] = []
+    @ObservationIgnored private var log: SessionLog?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var pausedByInterruption = false
+    /// Screenshot runs stay silent.
+    @ObservationIgnored private var muted = false
+
+    init(routine: Routine, voice: VoiceService, context: ModelContext) {
+        self.routine = routine
+        self.steps = routine.activeSteps
+        self.voice = voice
+        self.context = context
+        if let first = routine.activeSteps.first {
+            chosenTarget = Self.rememberedTarget(for: first)
+        }
+        records = RoutineHistory.bests(for: routine.id)
+    }
+
+    // MARK: Derived
+
+    var currentStep: RoutineStep? { steps.indices.contains(index) ? steps[index] : nil }
+    var isActive: Bool { hasStarted && phase == .running }
+    var isEmptyRoutine: Bool { steps.isEmpty }
+
+    /// Timer: the picked length; challenge: the step's target.
+    var target: Int {
+        guard let step = currentStep else { return 0 }
+        return step.kind == .timer ? max(1, chosenTarget) : max(1, step.seconds)
+    }
+
+    var remaining: TimeInterval { max(0, Double(target) - stepElapsed) }
+    var isOvertime: Bool { stepState == .running && stepElapsed >= Double(target) }
+
+    var currentBlock: WimHofBlock? {
+        guard let plan, plan.blocks.indices.contains(blockIndex) else { return nil }
+        return plan.blocks[blockIndex]
+    }
+
+    /// Seconds of the current breathing block; nil while holding (until you tap).
+    var blockDuration: TimeInterval? { currentBlock.flatMap { plan?.duration(of: $0) } }
+
+    var currentPart: PrayerPart? {
+        guard let step = currentStep, step.kind == .prayer, step.prayer.parts.indices.contains(partIndex) else { return nil }
+        return step.prayer.parts[partIndex]
+    }
+
+    /// The position changed with this part (or the prayer starts with one).
+    var postureChanged: Bool {
+        guard let step = currentStep, let part = currentPart, !part.posture.isEmpty else { return false }
+        guard partIndex > 0 else { return true }
+        return step.prayer.parts[partIndex - 1].posture != part.posture
+    }
+
+    func status(of stepIndex: Int) -> RoutineStepResult.Status? {
+        results.indices.contains(stepIndex) ? results[stepIndex].status : nil
+    }
+
+    /// 0 … 1 inside the current step (for the progress strip); nil when there is no measure.
+    var stepProgress: Double? {
+        guard let step = currentStep, stepState == .running else { return 0 }
+        if step.isEmpty { return nil }
+        switch step.kind {
+        case .check: return nil
+        case .timer, .challenge: return min(1, stepElapsed / Double(max(1, target)))
+        case .breathing:
+            guard let plan, !plan.blocks.isEmpty else { return 0 }
+            let within = blockDuration.map { min(1, blockElapsed / max(1, $0)) } ?? 0.5
+            return min(1, (Double(blockIndex) + within) / Double(plan.blocks.count))
+        case .prayer:
+            let count = max(1, step.prayer.parts.count)
+            let seconds = currentPart?.seconds ?? 1
+            return min(1, (Double(partIndex) + min(1, partElapsed / max(1, seconds))) / Double(count))
+        case .audio:
+            let lines = step.affirmations.lines
+            let rounds = max(1, step.affirmations.repeats)
+            let total = Double(audioFiles.count + lines.count * rounds)
+            guard total > 0 else { return nil }
+            switch audioStage {
+            case .idle: return 0
+            case .file(let i): return Double(i) / total
+            case .line(let i, let round), .gap(let i, let round, _): return Double(audioFiles.count + round * lines.count + i) / total
+            case .finished: return 1
+            }
+        }
+    }
+
+    var primaryAction: PrimaryAction {
+        guard phase == .running, let step = currentStep else { return .none }
+        switch stepState {
+        case .ready: return .start
+        case .countdown: return .none
+        case .running:
+            if step.isEmpty { return .done }
+            switch step.kind {
+            case .breathing:
+                if case .retention = currentBlock { return .breathe }
+                return .done
+            case .prayer:
+                if step.prayer.mode == .text { return .next(isLast: partIndex + 1 >= step.prayer.parts.count) }
+                return .done
+            default:
+                return .done
+            }
+        }
+    }
+
+    // MARK: Lifecycle
+
+    func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        startedAt = Date()
+        routineClock = RoutineClock()
+        routineClock.start(startedAt)
+        bells.volume = Float(Prefs.double(Prefs.bellVolume))
+        BellPlayer.warmUp()
+        AudioSessionManager.activate()
+        ScreenAwake.keepAwake(true)
+        observeAudioSession()
+        startTicker()
+        guard !steps.isEmpty else { return }
+        speakGuidance(RoutineSpeech.start)
+        enterStep(0)
+    }
+
+    private func startTicker() {
+        ticker?.invalidate()
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        ticker = timer
+    }
+
+    private func enterStep(_ i: Int, announce: Bool = true) {
+        guard steps.indices.contains(i) else { return }
+        index = i
+        let step = steps[i]
+        stepState = .ready
+        stepElapsed = 0
+        countdownEnd = nil
+        cues = []
+        nextCue = 0
+        plan = nil
+        blockIndex = 0
+        blockElapsed = 0
+        breath = nil
+        holds = []
+        breathsTaken = 0
+        partIndex = 0
+        partElapsed = 0
+        partStage = .manual
+        audioStage = .idle
+        audioLine = ""
+        caption = ""
+        chosenTarget = Self.rememberedTarget(for: step)
+        guidanceQueue.removeAll()
+        if announce { speakGuidance(step.displayTitle, queued: true) }
+        Haptics.play(.soft)
+        // Water and teeth (and steps with nothing to play yet) simply run until you tick them off.
+        if step.kind == .check || step.isEmpty { beginRunning() }
+    }
+
+    private func beginRunning() {
+        guard let step = currentStep else { return }
+        countdownEnd = nil
+        stepState = .running
+        stepClock = RoutineClock()
+        if !isPaused { stepClock.start() }
+        stepElapsed = 0
+        stepStartOffset = Date().timeIntervalSince(startedAt)
+        if step.music.isOn { music.play(step.music) }
+        guard !step.isEmpty else { return }
+        switch step.kind {
+        case .timer, .challenge:
+            cues = RoutineCues.cues(for: step, target: target)
+            nextCue = 0
+            if step.kind == .timer { UserDefaults.standard.set(chosenTarget, forKey: Self.targetKey(step.id)) }
+        case .breathing:
+            plan = WimHofPlan(step.breathing)
+            startBlock(0)
+        case .prayer:
+            startPart(0)
+        case .audio:
+            startAudio()
+        case .check:
+            break
+        }
+    }
+
+    // MARK: Tick
+
+    private func tick() {
+        guard phase == .running, hasStarted, !isPaused else { return }
+        let now = Date()
+        totalElapsed = routineClock.elapsed(now)
+        switch stepState {
+        case .ready:
+            return
+        case .countdown(let shown):
+            let left = Int(ceil((countdownEnd ?? now).timeIntervalSince(now)))
+            if left <= 0 {
+                Haptics.play(.medium)
+                beginRunning()
+            } else if left != shown {
+                stepState = .countdown(left)
+                Haptics.play(.selection)
+            }
+            return
+        case .running:
+            break
+        }
+        guard let step = currentStep else { return }
+        stepElapsed = stepClock.elapsed(now)
+        music.duck(voice.isSpeaking || (filePlayer?.isPlaying ?? false))
+        guard !step.isEmpty else { return }
+        switch step.kind {
+        case .check:
+            break
+        case .timer, .challenge:
+            let due = playDue(cues, from: nextCue, at: stepElapsed)
+            nextCue = due.next
+            if due.finishes {
+                completeStep(.done, seconds: Double(target))
+            }
+        case .breathing:
+            tickBreathing()
+        case .prayer:
+            tickPrayer()
+        case .audio:
+            tickAudio()
+        }
+    }
+
+    /// Plays the cues that are due; returns the next index and whether one of them ends the step.
+    /// After the app was in the background, cues more than 2.5 s late are skipped (a finishing cue still finishes),
+    /// and of several due lines only the latest is spoken.
+    private func playDue(_ list: [RoutineCue], from start: Int, at elapsed: TimeInterval) -> (next: Int, finishes: Bool) {
+        var i = start
+        var finishes = false
+        var spoken: String?
+        var haptic: RoutineCue.Haptic?
+        while i < list.count, list[i].at <= elapsed + 0.001 {
+            let cue = list[i]
+            i += 1
+            if cue.finishes { finishes = true }
+            if elapsed - cue.at > 2.5 { continue }
+            haptic = cue.haptic
+            if let text = cue.text { spoken = text }
+        }
+        if let haptic { play(haptic) }
+        if let spoken { speakGuidance(spoken) }
+        return (i, finishes)
+    }
+
+    private func play(_ haptic: RoutineCue.Haptic) {
+        let chimes = !routine.voice && Prefs.bool(Prefs.breathChimes)
+        switch haptic {
+        case .tick:
+            Haptics.play(.selection)
+            bells.chime(.hold)
+        case .inhale:
+            Haptics.play(.soft)
+            if chimes { bells.chime(.inhale) }
+        case .exhale:
+            Haptics.play(.light)
+            if chimes { bells.chime(.exhale) }
+        case .hold:
+            Haptics.play(.selection)
+        case .milestone:
+            Haptics.play(.medium)
+        case .success:
+            Haptics.play(.success)
+            bells.ring(.strike)
+        case .fire:
+            Haptics.play(.warning)
+        }
+    }
+
+    // MARK: Controls
+
+    func primary() {
+        switch primaryAction {
+        case .start: startStep()
+        case .done: markDone()
+        case .breathe: breatheNow()
+        case .next: nextPart()
+        case .none: break
+        }
+    }
+
+    /// Start: a 3-second countdown for timers, the plank and breathing; prayer and audio start at once.
+    func startStep() {
+        guard phase == .running, stepState == .ready, let step = currentStep else { return }
+        resumeIfPaused()
+        switch step.kind {
+        case .timer, .challenge, .breathing:
+            countdownEnd = Date().addingTimeInterval(3)
+            stepState = .countdown(3)
+            Haptics.play(.selection)
+        default:
+            beginRunning()
+        }
+    }
+
+    func selectTarget(_ seconds: Int) {
+        guard stepState == .ready, seconds > 0 else { return }
+        chosenTarget = seconds
+        Haptics.play(.selection)
+    }
+
+    func markDone() {
+        guard phase == .running, stepState == .running else { return }
+        resumeIfPaused()
+        completeStep(.done)
+    }
+
+    func skip() {
+        guard phase == .running, currentStep != nil else { return }
+        resumeIfPaused()
+        Haptics.play(.light)
+        completeStep(.skipped)
+    }
+
+    /// Wim Hof: let go of the hold – the hold time is recorded.
+    func breatheNow() {
+        guard case .retention = currentBlock else { return }
+        resumeIfPaused()
+        Haptics.play(.success)
+        endBlock()
+    }
+
+    func togglePause() {
+        guard isActive else { return }
+        if isPaused { resume() } else { pause() }
+    }
+
+    func pause() {
+        guard isActive, !isPaused else { return }
+        if case .countdown = stepState {
+            stepState = .ready
+            countdownEnd = nil
+        }
+        isPaused = true
+        let now = Date()
+        totalElapsed = routineClock.elapsed(now)
+        routineClock.pause(now)
+        stepClock.pause(now)
+        voice.pause()
+        music.pause()
+        filePlayer?.pause()
+        bells.pauseAll()
+        Haptics.play(.light)
+    }
+
+    func resume() {
+        guard isActive, isPaused else { return }
+        isPaused = false
+        let now = Date()
+        routineClock.start(now)
+        if stepState == .running { stepClock.start(now) }
+        AudioSessionManager.activate()
+        voice.resume()
+        music.resume()
+        filePlayer?.play()
+        bells.resumeAll()
+        Haptics.play(.light)
+    }
+
+    private func resumeIfPaused() {
+        if isPaused { resume() }
+    }
+
+    // MARK: Steps
+
+    private func completeStep(_ status: RoutineStepResult.Status, seconds: TimeInterval? = nil) {
+        guard phase == .running, let step = currentStep, results.count == index else { return }
+        let now = Date()
+        let ran = stepState == .running
+        if ran { stepElapsed = stepClock.elapsed(now) }
+        if step.kind == .breathing && ran { collectBreaths() }
+        results.append(RoutineStepResult(
+            stepID: step.id,
+            kind: step.kind,
+            effect: step.effect,
+            title: step.displayTitle,
+            start: ran ? stepStartOffset : now.timeIntervalSince(startedAt),
+            seconds: ran ? (seconds ?? stepElapsed) : 0,
+            target: step.hasTarget ? Double(target) : nil,
+            status: status,
+            breaths: step.kind == .breathing ? breathsTaken : 0,
+            holds: step.kind == .breathing ? holds : []
+        ))
+        stopStepSounds()
+        let nextIndex = index + 1
+        // The same music under the next step plays on; otherwise it fades out.
+        let nextMusic = steps.indices.contains(nextIndex) ? steps[nextIndex].music : .none
+        if !(nextMusic.isOn && nextMusic.source == step.music.source && nextMusic.value == step.music.value) {
+            music.stop()
+        }
+        if status == .done { Haptics.play(.success) }
+        if nextIndex < steps.count {
+            enterStep(nextIndex)
+        } else {
+            finish(save: true)
+        }
+    }
+
+    private func stopStepSounds() {
+        filePlayer?.stop()
+        filePlayer = nil
+    }
+
+    /// Ends the routine. With `save`, the run goes to the local records and the journal (when at least one step
+    /// was done or half a minute passed); steps not reached count as skipped.
+    func finish(save: Bool) {
+        guard phase == .running else { return }
+        let now = Date()
+        let reachedEnd = results.count == steps.count
+        if stepState == .running { stepElapsed = stepClock.elapsed(now) }
+        if results.count < steps.count {
+            for i in results.count..<steps.count {
+                let step = steps[i]
+                let isCurrent = i == index && stepState == .running
+                if isCurrent && step.kind == .breathing { collectBreaths() }
+                results.append(RoutineStepResult(
+                    stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
+                    start: isCurrent ? stepStartOffset : now.timeIntervalSince(startedAt),
+                    seconds: isCurrent ? stepElapsed : 0,
+                    target: step.hasTarget ? Double(step.kind == .timer && isCurrent ? target : step.seconds) : nil,
+                    status: .skipped,
+                    breaths: isCurrent && step.kind == .breathing ? breathsTaken : 0,
+                    holds: isCurrent && step.kind == .breathing ? holds : []
+                ))
+            }
+        }
+        totalElapsed = routineClock.elapsed(now)
+        routineClock.pause(now)
+        stepClock.pause(now)
+        endedAt = now
+        ticker?.invalidate()
+        ticker = nil
+        stopStepSounds()
+        music.stop()
+        ScreenAwake.keepAwake(false)
+        removeObservers()
+        let finishedRun = RoutineRun(routineID: routine.id, startedAt: startedAt, seconds: totalElapsed, steps: results, device: DeviceInfo.name)
+        // Records before this run, so the summary can say "New record!".
+        previousBest = RoutineHistory.bests(for: routine.id)
+        if save && (finishedRun.doneCount > 0 || finishedRun.seconds >= 30) {
+            RoutineHistory.append(finishedRun)
+            log = LibraryService.logRoutine(finishedRun, routine: routine, moodAfter: moodAfter, note: note, source: .maria, in: context)
+            didLog = true
+        }
+        streak = LibraryService.routineStreak(routine.id, in: context)
+        run = finishedRun
+        isPaused = false
+        phase = .finished
+        if reachedEnd {
+            bells.ring(.closing)
+            guidanceQueue.removeAll()
+            speakGuidance(RoutineSpeech.finished)
+        } else {
+            voice.stop()
+            bells.ring(.soft)
+        }
+    }
+
+    /// Closing the routine: everything stops at once.
+    func tearDown() {
+        ticker?.invalidate()
+        ticker = nil
+        speechToken += 1
+        guidanceQueue.removeAll()
+        voice.stop()
+        bells.stopAll()
+        stopStepSounds()
+        music.stop(fade: false)
+        removeObservers()
+        ScreenAwake.keepAwake(false)
+        AudioSessionManager.deactivate()
+    }
+
+    private func updateLog() {
+        guard let log else { return }
+        log.moodAfter = moodAfter
+        log.note = note
+        try? context.save()
+    }
+
+    // MARK: Breathing
+
+    private func startBlock(_ i: Int) {
+        guard let plan, plan.blocks.indices.contains(i) else { return }
+        blockIndex = i
+        blockStart = stepElapsed
+        blockElapsed = 0
+        blockCues = plan.cues(for: plan.blocks[i])
+        nextBlockCue = 0
+        breath = nil
+    }
+
+    private func tickBreathing() {
+        guard let plan, let block = currentBlock else { return }
+        blockElapsed = max(0, stepElapsed - blockStart)
+        let due = playDue(blockCues, from: nextBlockCue, at: blockElapsed)
+        nextBlockCue = due.next
+        if case .breaths = block {
+            breath = plan.breath(at: blockElapsed)
+        } else if breath != nil {
+            breath = nil
+        }
+        if let duration = plan.duration(of: block), blockElapsed >= duration {
+            endBlock()
+        }
+    }
+
+    private func endBlock() {
+        guard let plan, let block = currentBlock else { return }
+        switch block {
+        case .breaths:
+            breathsTaken += breathsIn(block, plan: plan)
+        case .retention:
+            holds.append(blockElapsed)
+        case .recovery, .rest:
+            break
+        }
+        if blockIndex + 1 < plan.blocks.count {
+            startBlock(blockIndex + 1)
+        } else {
+            // Marks the block as counted, so finishing doesn't count it again.
+            blockIndex = plan.blocks.count
+            completeStep(.done)
+        }
+    }
+
+    /// Breaths of a block of breaths at the current moment.
+    private func breathsIn(_ block: WimHofBlock, plan: WimHofPlan) -> Int {
+        if let duration = plan.duration(of: block), blockElapsed >= duration { return max(1, plan.options.breaths) }
+        if let current = plan.breath(at: blockElapsed) { return current.number }
+        return blockElapsed > WimHofPlan.leadIn ? max(1, plan.options.breaths) : 0
+    }
+
+    /// Ending the step in the middle of a round: the breaths so far still count.
+    private func collectBreaths() {
+        guard let plan, let block = currentBlock, case .breaths = block else { return }
+        breathsTaken += breathsIn(block, plan: plan)
+        blockIndex = plan.blocks.count
+    }
+
+    // MARK: Prayer
+
+    private func startPart(_ i: Int) {
+        guard let step = currentStep, step.prayer.parts.indices.contains(i) else { return }
+        partIndex = i
+        partStart = stepElapsed
+        partElapsed = 0
+        let part = step.prayer.parts[i]
+        switch step.prayer.mode {
+        case .audio:
+            if part.spoken && !part.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                guidanceQueue.removeAll()
+                speak(RoutinePhrases.prayerItem(part), volume: Float(Prefs.double(Prefs.voiceVolume)), isGuidance: false)
+                partStage = muted ? .timed : .speaking
+            } else {
+                // Learned by heart: a bell marks it, then it's your turn.
+                bells.ring(.strike)
+                Haptics.play(.medium)
+                partStage = .timed
+            }
+        case .text:
+            if postureChanged { bells.ring(.soft) }
+            Haptics.play(.light)
+            partStage = .manual
+        case .sounds:
+            bells.ring(postureChanged || i == 0 ? .strike : .soft)
+            Haptics.play(.medium)
+            partStage = .timed
+        }
+    }
+
+    private func tickPrayer() {
+        guard let part = currentPart else { return }
+        partElapsed = max(0, stepElapsed - partStart)
+        switch partStage {
+        case .speaking:
+            if !voice.isSpeaking && partElapsed > 0.6 {
+                partStage = .settling(until: partElapsed + 1.5)
+            }
+        case .settling(let until):
+            if partElapsed >= until { advancePart() }
+        case .timed:
+            if partElapsed >= max(2, part.seconds) { advancePart() }
+        case .manual:
+            break
+        }
+    }
+
+    /// Text mode: "Next" – after the last part the prayer is done.
+    func nextPart() {
+        guard let step = currentStep, step.kind == .prayer, stepState == .running else { return }
+        resumeIfPaused()
+        advancePart()
+    }
+
+    private func advancePart() {
+        guard let step = currentStep else { return }
+        if partIndex + 1 < step.prayer.parts.count {
+            startPart(partIndex + 1)
+        } else {
+            bells.ring(.soft)
+            completeStep(.done)
+        }
+    }
+
+    // MARK: Audio (incantations)
+
+    private func startAudio() {
+        guard let step = currentStep else { return }
+        audioFiles = step.affirmations.files.filter { RoutineAudio.exists($0.id) }
+        if !audioFiles.isEmpty {
+            playFile(0)
+        } else {
+            startLine(index: 0, round: 0)
+        }
+    }
+
+    private func playFile(_ i: Int) {
+        guard audioFiles.indices.contains(i), let step = currentStep else {
+            startLine(index: 0, round: 0)
+            return
+        }
+        audioStage = .file(i)
+        audioStageStart = stepElapsed
+        audioLine = audioFiles[i].title
+        filePlayer?.stop()
+        filePlayer = nil
+        guard !muted, let player = try? AVAudioPlayer(contentsOf: RoutineAudio.url(audioFiles[i].id)) else { return }
+        AudioSessionManager.activate()
+        player.volume = Float(max(0, min(1, step.affirmations.voiceVolume)))
+        player.prepareToPlay()
+        player.play()
+        filePlayer = player
+    }
+
+    private func startLine(index i: Int, round: Int) {
+        guard let step = currentStep else { return }
+        let lines = step.affirmations.lines
+        guard !lines.isEmpty, round < max(1, step.affirmations.repeats), lines.indices.contains(i) else {
+            audioStage = .finished
+            audioLine = ""
+            completeStep(.done)
+            return
+        }
+        audioStage = .line(index: i, round: round)
+        audioStageStart = stepElapsed
+        audioLine = lines[i]
+        guidanceQueue.removeAll()
+        speak(RoutineSpeech.item(lines[i]), volume: Float(max(0, min(1, step.affirmations.voiceVolume))), isGuidance: false)
+    }
+
+    private func tickAudio() {
+        guard let step = currentStep else { return }
+        let inStage = stepElapsed - audioStageStart
+        switch audioStage {
+        case .idle, .finished:
+            break
+        case .file(let i):
+            // A recording ended (or couldn't be played): the next one.
+            if inStage > 0.5 && !(filePlayer?.isPlaying ?? false) {
+                filePlayer = nil
+                if i + 1 < audioFiles.count { playFile(i + 1) } else { startLine(index: 0, round: 0) }
+            }
+        case .line(let i, let round):
+            let estimate = muted ? PrayerText.estimatedSeconds(audioLine) : 0
+            if inStage > max(0.6, estimate) && !voice.isSpeaking {
+                audioStage = .gap(index: i, round: round, until: stepElapsed + max(0, step.affirmations.gap))
+            }
+        case .gap(let i, let round, let until):
+            if stepElapsed >= until {
+                let count = step.affirmations.lines.count
+                if i + 1 < count { startLine(index: i + 1, round: round) } else { startLine(index: 0, round: round + 1) }
+            }
+        }
+    }
+
+    // MARK: Voice
+
+    private var voiceID: String? { voice.setup.voiceID(forPracticeVoice: "") }
+
+    /// Titles queue up behind a line that is still being spoken; time cues are said at once.
+    private func speakGuidance(_ text: String, queued: Bool = false) {
+        caption = text
+        guard routine.voice, !muted else { return }
+        let item = RoutineSpeech.item(text)
+        if queued && voice.isSpeaking {
+            guidanceQueue.append(item)
+            return
+        }
+        speak(item, volume: Float(Prefs.double(Prefs.voiceVolume)), isGuidance: true)
+    }
+
+    private func speak(_ item: SpeechItem, volume: Float, isGuidance: Bool) {
+        guard !muted else { return }
+        speechToken += 1
+        let token = speechToken
+        music.duck(true)
+        voice.speak(item, voiceID: voiceID, volume: volume) { [weak self] in
+            guard let self, self.speechToken == token else { return }
+            if !self.guidanceQueue.isEmpty {
+                let next = self.guidanceQueue.removeFirst()
+                self.caption = next.text
+                self.speak(next, volume: Float(Prefs.double(Prefs.voiceVolume)), isGuidance: true)
+            }
+        }
+    }
+
+    // MARK: Remembered timer length
+
+    private static func targetKey(_ stepID: String) -> String { "routine.target.\(stepID)" }
+
+    /// The length you picked last time, if it is still one of the step's choices.
+    static func rememberedTarget(for step: RoutineStep) -> Int {
+        guard step.kind == .timer else { return step.seconds }
+        let saved = UserDefaults.standard.integer(forKey: targetKey(step.id))
+        if saved > 0, saved == step.seconds || step.quickSeconds.contains(saved) { return saved }
+        return max(1, step.seconds)
+    }
+
+    // MARK: Audio session events (iOS)
+
+    private func observeAudioSession() {
+        guard observers.isEmpty else { return }
+        #if os(iOS)
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let typeRaw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            MainActor.assumeIsolated { self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw) }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
+            let reasonRaw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            MainActor.assumeIsolated {
+                // Headphones removed: pause instead of continuing out loud.
+                if reasonRaw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                    self?.pause()
+                }
+            }
+        })
+        #endif
+    }
+
+    #if os(iOS)
+    private func handleInterruption(typeRaw: UInt?, optionsRaw: UInt) {
+        guard let typeRaw, let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
+        switch type {
+        case .began:
+            pausedByInterruption = isActive && !isPaused
+            pause()
+        case .ended:
+            if pausedByInterruption, AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) {
+                resume()
+            }
+            pausedByInterruption = false
+        @unknown default:
+            break
+        }
+    }
+    #endif
+
+    private func removeObservers() {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+    }
+
+    // MARK: Screenshots
+
+    #if DEBUG
+    /// Screenshot mode: the routine at a step, `elapsed` seconds in; the steps before it done.
+    func debugJump(to stepID: String, elapsed: TimeInterval) {
+        muted = true
+        voice.stop()
+        guard let target = steps.firstIndex(where: { $0.id == stepID }) else { return }
+        results = []
+        var offset: TimeInterval = 0
+        for i in 0..<target {
+            let step = steps[i]
+            let seconds = step.kind == .breathing ? 420 : min(step.estimatedSeconds, 300)
+            results.append(RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
+                                             start: offset, seconds: seconds, target: step.hasTarget ? Double(step.seconds) : nil,
+                                             status: .done, breaths: step.kind == .breathing ? 90 : 0))
+            offset += seconds + 20
+        }
+        let now = Date()
+        startedAt = now.addingTimeInterval(-(offset + elapsed))
+        routineClock = RoutineClock()
+        routineClock.start(startedAt)
+        enterStep(target, announce: false)
+        if stepState != .running { beginRunning() }
+        stepClock = RoutineClock()
+        stepClock.start(now.addingTimeInterval(-elapsed))
+        stepStartOffset = offset
+        stepElapsed = elapsed
+        nextCue = cues.firstIndex { $0.at > elapsed } ?? cues.count
+        caption = ""
+    }
+
+    /// Screenshot mode: Wim Hof in round `round`, `at` seconds into its breaths, earlier holds done.
+    func debugBreathing(round: Int, at seconds: TimeInterval, holds earlier: [TimeInterval]) {
+        guard let step = steps.first(where: { $0.kind == .breathing }) else { return }
+        let plan = WimHofPlan(step.breathing)
+        guard let blockIndex = plan.blocks.firstIndex(of: .breaths(round: round)) else { return }
+        var before: TimeInterval = 0
+        for (i, block) in plan.blocks.prefix(blockIndex).enumerated() {
+            if case .retention = block {
+                before += earlier.indices.contains(i / 3) ? earlier[i / 3] : 60
+            } else {
+                before += plan.duration(of: block) ?? 60
+            }
+        }
+        debugJump(to: step.id, elapsed: before + seconds)
+        startBlock(blockIndex)
+        blockStart = before
+        blockElapsed = seconds
+        holds = earlier
+        breathsTaken = (round - 1) * max(1, step.breathing.breaths)
+        nextBlockCue = blockCues.firstIndex { $0.at > seconds } ?? blockCues.count
+        breath = plan.breath(at: seconds)
+    }
+
+    /// Screenshot mode: the summary of a full morning, with a made-up pulse curve.
+    func debugShowSummary() {
+        muted = true
+        voice.stop()
+        let now = Date()
+        let total: TimeInterval = 1_492
+        startedAt = now.addingTimeInterval(-total - 60)
+        routineClock = RoutineClock()
+        routineClock.start(startedAt)
+        routineClock.pause(startedAt.addingTimeInterval(total))
+        let plan: [(String, TimeInterval, TimeInterval, Int, [TimeInterval])] = [
+            ("water", 0, 38, 0, []), ("cold-shower", 70, 120, 0, []), ("teeth", 230, 125, 0, []),
+            ("plank", 400, 342, 0, []), ("breathing", 780, 470, 90, [64, 81, 97]), ("prayer", 1_270, 140, 0, []),
+            ("incantations", 1_420, 72, 0, []),
+        ]
+        results = steps.map { step -> RoutineStepResult in
+            let entry = plan.first { $0.0 == step.id }
+            return RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
+                                     start: entry?.1 ?? 0, seconds: entry?.2 ?? 60,
+                                     target: step.hasTarget ? Double(step.seconds) : nil, status: .done,
+                                     breaths: entry?.3 ?? 0, holds: entry?.4 ?? [])
+        }
+        index = max(0, steps.count - 1)
+        stepState = .ready
+        if RoutineHistory.bests(for: routine.id).plank == 0 {
+            RoutineHistory.append(RoutineRun(routineID: routine.id, startedAt: startedAt.addingTimeInterval(-86_400), seconds: 1_380, steps: [
+                RoutineStepResult(stepID: "cold-shower", kind: .timer, effect: .cold, title: "", start: 60, seconds: 120, target: 120, status: .done),
+                RoutineStepResult(stepID: "plank", kind: .challenge, effect: .plank, title: "", start: 300, seconds: 305, target: 300, status: .done),
+                RoutineStepResult(stepID: "breathing", kind: .breathing, effect: .wimHof, title: "", start: 700, seconds: 450, status: .done, breaths: 90, holds: [58, 76, 102]),
+            ]))
+        }
+        // A pulse that rises in the cold and the plank and settles with the breathing.
+        var samples: [HeartRateSample] = []
+        var t: TimeInterval = 0
+        while t <= total {
+            let base: Double
+            switch t {
+            case ..<70: base = 64
+            case ..<190: base = 64 + (t - 70) / 120 * 44
+            case ..<400: base = 96 - (t - 190) / 210 * 22
+            case ..<742: base = 76 + (t - 400) / 342 * 46
+            case ..<1_250: base = 112 - (t - 742) / 508 * 50
+            default: base = 62
+            }
+            samples.append(HeartRateSample(t: t, bpm: base + 3 * sin(t / 23)))
+            t += 12
+        }
+        debugHeartSamples = samples
+        finish(save: true)
+        moodAfter = Mood.bright.rawValue
+    }
+    #endif
+}
+
+/// Music under a routine step: one of Maria's soundscapes or an audio file, looped and ducked while the voice speaks.
+@MainActor
+final class RoutineMusicPlayer {
+    private let ambient = AmbientEngine()
+    private var file: AVAudioPlayer?
+    private(set) var current: RoutineMusic?
+    private var ducked = false
+    private var generation = 0
+
+    private var level: Float {
+        Float(max(0, min(1, current?.volume ?? 0))) * (ducked ? 0.4 : 1)
+    }
+
+    func play(_ music: RoutineMusic) {
+        guard music.isOn else {
+            stop()
+            return
+        }
+        if let current, current.source == music.source, current.value == music.value {
+            self.current = music
+            applyVolume()
+            return
+        }
+        stop(fade: false)
+        generation += 1
+        current = music
+        switch music.source {
+        case .soundscape:
+            guard let soundscape = music.soundscape, soundscape != .silence else {
+                current = nil
+                return
+            }
+            ambient.volume = Float(max(0, min(1, music.volume)))
+            ambient.duck(ducked)
+            ambient.start(soundscape)
+        case .file:
+            guard RoutineAudio.exists(music.value),
+                  let player = try? AVAudioPlayer(contentsOf: RoutineAudio.url(music.value)) else {
+                current = nil
+                return
+            }
+            AudioSessionManager.activate()
+            player.numberOfLoops = -1
+            player.volume = 0
+            player.prepareToPlay()
+            player.play()
+            player.setVolume(level, fadeDuration: 1.5)
+            file = player
+        case .none:
+            current = nil
+        }
+    }
+
+    func duck(_ on: Bool) {
+        guard on != ducked else { return }
+        ducked = on
+        ambient.duck(on)
+        file?.setVolume(level, fadeDuration: 0.4)
+    }
+
+    private func applyVolume() {
+        guard let current else { return }
+        if current.source == .soundscape {
+            ambient.volume = Float(max(0, min(1, current.volume)))
+        } else {
+            file?.setVolume(level, fadeDuration: 0.4)
+        }
+    }
+
+    func pause() {
+        if current?.source == .soundscape { ambient.pause() }
+        file?.pause()
+    }
+
+    func resume() {
+        if current?.source == .soundscape { ambient.resume() }
+        file?.play()
+    }
+
+    /// Fades out (or stops at once).
+    func stop(fade: Bool = true) {
+        generation += 1
+        let stopping = generation
+        let oldFile = file
+        let hadAmbient = current?.source == .soundscape
+        file = nil
+        current = nil
+        guard fade else {
+            oldFile?.stop()
+            if hadAmbient { ambient.stop() }
+            return
+        }
+        oldFile?.setVolume(0, fadeDuration: 1.2)
+        if hadAmbient { ambient.volume = 0 }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_300_000_000)
+            oldFile?.stop()
+            if hadAmbient, let self, self.generation == stopping { self.ambient.stop() }
+        }
+    }
+}

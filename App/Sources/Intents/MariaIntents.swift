@@ -55,6 +55,19 @@ struct FocusBlockIntent: AppIntent {
     }
 }
 
+struct StartRoutineIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Morning Routine"
+    static let description = IntentDescription("Opens Maria and starts your morning routine – e.g. as an automation when your alarm is stopped.")
+    static let openAppWhenRun: Bool = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        PendingLaunch.route = "routine"
+        NotificationCenter.default.post(name: .mariaLaunchRoute, object: nil)
+        return .result()
+    }
+}
+
 struct PracticeEntity: AppEntity {
     let id: String
     let title: String
@@ -130,6 +143,17 @@ struct MariaShortcuts: AppShortcutsProvider {
             phrases: ["Start a focus block in \(.applicationName)"],
             shortTitle: "Focus Block",
             systemImageName: "scope"
+        )
+        AppShortcut(
+            intent: StartRoutineIntent(),
+            phrases: [
+                "Start my morning routine in \(.applicationName)",
+                "Start the morning routine with \(.applicationName)",
+                "Starte die Morgenroutine in \(.applicationName)",
+                "Morgenroutine mit \(.applicationName) starten",
+            ],
+            shortTitle: "Morning Routine",
+            systemImageName: "sunrise"
         )
         AppShortcut(
             intent: StartPracticeIntent(),

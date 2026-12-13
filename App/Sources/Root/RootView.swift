@@ -29,12 +29,24 @@ struct RootView: View {
                     PlayerView(player: player).environment(app)
                 }
             }
+            .fullScreenCover(isPresented: $app.isRoutinePresented, onDismiss: routineDismissed) {
+                if let routine = app.routine {
+                    RoutineView(model: routine).environment(app)
+                }
+            }
             #else
             .sheet(isPresented: $app.isPlayerPresented) {
                 if let player = app.player {
                     PlayerView(player: player)
                         .environment(app)
                         .frame(minWidth: 760, idealWidth: 860, minHeight: 600, idealHeight: 680)
+                }
+            }
+            .sheet(isPresented: $app.isRoutinePresented, onDismiss: routineDismissed) {
+                if let routine = app.routine {
+                    RoutineView(model: routine)
+                        .environment(app)
+                        .frame(minWidth: 760, idealWidth: 860, minHeight: 640, idealHeight: 760)
                 }
             }
             #endif
@@ -62,6 +74,19 @@ struct RootView: View {
                 prefetchVoices()
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
+            .onReceive(NotificationCenter.default.publisher(for: .mariaRoutineChanged)) { _ in rescheduleRoutineReminder() }
+    }
+
+    /// The summary was closed some other way than "Done": nothing is left running.
+    private func routineDismissed() {
+        if let routine = app.routine, routine.phase == .finished {
+            app.closeRoutine()
+        }
+    }
+
+    private func rescheduleRoutineReminder() {
+        let routine = RoutineStore.shared.morning
+        Task { await NotificationService.shared.rescheduleRoutine(routine) }
     }
 
     @ViewBuilder
@@ -119,6 +144,7 @@ struct RootView: View {
     private func startUp() async {
         LibraryService.seedIfNeeded(context)
         rescheduleReminders()
+        rescheduleRoutineReminder()
         SharedSummary.update(context: context)
         consumePendingLaunch()
         #if DEBUG
@@ -160,6 +186,7 @@ struct RootView: View {
 #if os(macOS)
 struct MacSidebar: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
     @Query(sort: \PracticeCollection.sortIndex) private var collections: [PracticeCollection]
 
     var body: some View {
@@ -185,6 +212,10 @@ struct MacSidebar: View {
             }
             Section("Create") {
                 Button { app.sheet = .checkIn } label: { Label("Check in…", systemImage: "heart.text.square") }.buttonStyle(.plain)
+                Button { app.startRoutine(context: context) } label: {
+                    Label { Text(verbatim: tr("Morning routine…", "Morgenroutine …")) } icon: { Image(systemName: "sunrise") }
+                }
+                .buttonStyle(.plain)
                 Button { app.sheet = .breathe } label: { Label("Breathe…", systemImage: "wind") }.buttonStyle(.plain)
                 Button { app.sheet = .timer } label: { Label("Timer…", systemImage: "timer") }.buttonStyle(.plain)
                 Button { app.sheet = .importCSV(nil) } label: { Label("Import from AI…", systemImage: "square.and.arrow.down") }.buttonStyle(.plain)
@@ -216,6 +247,7 @@ struct SheetHost: View {
             case .newCollection: CollectionEditorView()
             case .checkIn: CheckInView()
             case .checkInPreset(let answers): CheckInView(preset: answers)
+            case .routineEditor: RoutineEditorSheet()
             }
         }
         #if os(macOS)
