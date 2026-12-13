@@ -266,7 +266,7 @@ final class RoutineRunModel: Identifiable {
         observeAudioSession()
         startTicker()
         guard !steps.isEmpty else { return }
-        speakGuidance(RoutineSpeech.start)
+        if let opening = RoutineSpeech.opening(routine) { speakGuidance(opening) }
         enterStep(0)
     }
 
@@ -606,7 +606,7 @@ final class RoutineRunModel: Identifiable {
         if reachedEnd {
             bells.ring(.closing)
             guidanceQueue.removeAll()
-            speakGuidance(RoutineSpeech.finished)
+            speakGuidance(RoutineSpeech.closing(routine))
         } else {
             voice.stop()
             bells.ring(.soft)

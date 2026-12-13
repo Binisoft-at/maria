@@ -12,10 +12,14 @@ final class RoutineStore {
     static let shared = RoutineStore()
 
     nonisolated static let morningKey = "routine.morning"
+    /// Your prayer list (each prayer a routine with one prayer step).
+    nonisolated static let prayersKey = "routine.prayers"
     /// Sent to the watch in the application context.
     nonisolated static let contextKey = "routine"
+    nonisolated static let prayersContextKey = "prayers"
 
     private(set) var morning: Routine
+    private(set) var prayers: [Routine]
 
     @ObservationIgnored private var observer: NSObjectProtocol?
 
@@ -25,12 +29,17 @@ final class RoutineStore {
         } else {
             morning = Routine.morning
         }
+        prayers = UserDefaults.standard.data(forKey: Self.prayersKey).flatMap(Self.decodePrayers) ?? []
         #if !os(watchOS)
         guard Self.usesCloud else { return }
         // A newer copy from the other device wins.
         if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.morningKey), let routine = Routine.decode(data) {
             morning = routine
             UserDefaults.standard.set(data, forKey: Self.morningKey)
+        }
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.prayersKey), let list = Self.decodePrayers(data) {
+            prayers = list
+            UserDefaults.standard.set(data, forKey: Self.prayersKey)
         }
         observer = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                           object: NSUbiquitousKeyValueStore.default, queue: .main) { _ in
@@ -42,7 +51,21 @@ final class RoutineStore {
     /// Screenshot runs have no entitlements – stay local there.
     private static var usesCloud: Bool { !MariaStore.isScreenshotRun }
 
+    /// The morning routine or a prayer of your list.
+    func routine(_ id: String) -> Routine? {
+        id == Routine.morningID ? morning : prayers.first { $0.id == id }
+    }
+
+    /// Ready to run: prayer steps linked to your prayer list carry that prayer's text.
+    func resolved(_ routine: Routine) -> Routine {
+        routine.resolvingPrayers(prayers)
+    }
+
     func save(_ routine: Routine) {
+        guard routine.id == Routine.morningID else {
+            savePrayer(routine)
+            return
+        }
         guard routine != morning || UserDefaults.standard.data(forKey: Self.morningKey) == nil else { return }
         morning = routine
         guard let data = routine.encoded() else { return }
@@ -66,8 +89,120 @@ final class RoutineStore {
         save(fresh)
     }
 
+    // MARK: Prayer list
+
+    private func savePrayer(_ prayer: Routine) {
+        var prayer = prayer
+        // The prayer's name is its step's name.
+        if let step = prayer.prayerStep { prayer.title = step.title }
+        // A prayer deleted meanwhile (another device, the list) isn't brought back by a late save.
+        var list = prayers
+        guard let i = list.firstIndex(where: { $0.id == prayer.id }), list[i] != prayer else { return }
+        list[i] = prayer
+        savePrayers(list)
+    }
+
+    func savePrayers(_ list: [Routine]) {
+        prayers = list
+        guard let data = Self.encodePrayers(list) else { return }
+        UserDefaults.standard.set(data, forKey: Self.prayersKey)
+        #if !os(watchOS)
+        if Self.usesCloud {
+            NSUbiquitousKeyValueStore.default.set(data, forKey: Self.prayersKey)
+            NSUbiquitousKeyValueStore.default.synchronize()
+        }
+        #endif
+        NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
+        #if os(iOS)
+        WatchBridge.shared.syncRoutine()
+        #endif
+    }
+
+    /// Removes a prayer. A routine step that used it keeps a copy of its text.
+    func deletePrayer(_ id: String) {
+        guard let prayer = prayers.first(where: { $0.id == id }) else { return }
+        if morning.steps.contains(where: { $0.prayer.source == id }) {
+            var routine = morning
+            for i in routine.steps.indices where routine.steps[i].prayer.source == id {
+                routine.steps[i].prayer.parts = prayer.prayerStep?.prayer.parts ?? []
+                routine.steps[i].prayer.mode = prayer.prayerStep?.prayer.mode ?? .audio
+                routine.steps[i].prayer.source = ""
+            }
+            save(routine)
+        }
+        savePrayers(prayers.filter { $0.id != id })
+    }
+
+    /// A new, empty prayer at the end of the list.
+    @discardableResult
+    func addPrayer(title: String) -> Routine {
+        let prayer = Routine.prayer(title: title)
+        savePrayers(prayers + [prayer])
+        return prayer
+    }
+
+    /// Prayers read from a text: a prayer with the same name is updated (what you know by heart stays known),
+    /// the others are added. `linkMorning`: the morning routine's prayer step uses this one from now on.
+    @discardableResult
+    func importPrayers(_ imports: [PrayerImport], linkMorning: Int? = nil) -> [Routine] {
+        var list = prayers
+        var result: [Routine] = []
+        for (n, item) in imports.enumerated() {
+            let name = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let title = name.isEmpty ? tr("Prayer \(list.count + 1)", "Gebet \(list.count + 1)") : name
+            let fresh = item.parts.enumerated().map { i, part -> PrayerPart in
+                var copy = part
+                copy.id = "part-\(n + 1)-\(i + 1)-" + UUID().uuidString.prefix(8).lowercased()
+                return copy
+            }
+            if let i = list.firstIndex(where: { $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }),
+               let s = list[i].steps.firstIndex(where: { $0.kind == .prayer }) {
+                let learned = Set(list[i].steps[s].prayer.parts.filter { !$0.spoken }.map(\.text))
+                list[i].steps[s].prayer.parts = fresh.map { part in
+                    var copy = part
+                    if learned.contains(part.text) { copy.spoken = false }
+                    return copy
+                }
+                if !item.note.isEmpty { list[i].steps[s].note = item.note }
+                result.append(list[i])
+            } else {
+                let prayer = Routine.prayer(title: title, note: item.note, parts: fresh)
+                list.append(prayer)
+                result.append(prayer)
+            }
+        }
+        savePrayers(list)
+        if let linkMorning, result.indices.contains(linkMorning),
+           let s = morning.steps.firstIndex(where: { $0.kind == .prayer }) {
+            var routine = morning
+            routine.steps[s].prayer.source = result[linkMorning].id
+            routine.steps[s].prayer.parts = []
+            routine.steps[s].isEnabled = true
+            save(routine)
+        }
+        return result
+    }
+
+    nonisolated static func encodePrayers(_ list: [Routine]) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(list)
+    }
+
+    nonisolated static func decodePrayers(_ data: Data) -> [Routine]? {
+        try? JSONDecoder().decode([Routine].self, from: data)
+    }
+
+    // MARK: Watch
+
     /// The routine as JSON for the watch.
     var contextData: Data? { morning.encoded() }
+
+    /// The prayer list for the watch – compressed, the application context is small.
+    var prayersContextData: Data? {
+        guard !prayers.isEmpty, let data = Self.encodePrayers(prayers) else { return nil }
+        return try? (data as NSData).compressed(using: .lzfse) as Data
+    }
 
     /// The watch got a routine from the iPhone.
     func apply(_ data: Data) {
@@ -77,12 +212,38 @@ final class RoutineStore {
         NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
     }
 
+    /// The watch got the prayer list from the iPhone (nil: the list is empty there).
+    func applyPrayers(_ compressed: Data?) {
+        let list: [Routine]
+        if let compressed {
+            guard let data = try? (compressed as NSData).decompressed(using: .lzfse) as Data,
+                  let decoded = Self.decodePrayers(data) else { return }
+            list = decoded
+        } else {
+            list = []
+        }
+        guard list != prayers else { return }
+        prayers = list
+        if let data = Self.encodePrayers(list) { UserDefaults.standard.set(data, forKey: Self.prayersKey) }
+        NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
+    }
+
     #if !os(watchOS)
     private func reloadFromCloud() {
-        guard let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.morningKey),
-              let routine = Routine.decode(data), routine != morning else { return }
-        morning = routine
-        UserDefaults.standard.set(data, forKey: Self.morningKey)
+        var changed = false
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.morningKey),
+           let routine = Routine.decode(data), routine != morning {
+            morning = routine
+            UserDefaults.standard.set(data, forKey: Self.morningKey)
+            changed = true
+        }
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.prayersKey),
+           let list = Self.decodePrayers(data), list != prayers {
+            prayers = list
+            UserDefaults.standard.set(data, forKey: Self.prayersKey)
+            changed = true
+        }
+        guard changed else { return }
         NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
         #if os(iOS)
         WatchBridge.shared.syncRoutine()
@@ -179,7 +340,7 @@ extension LibraryService {
             startedAt: run.startedAt,
             durationSeconds: run.seconds,
             title: routine.displayTitle,
-            kind: .routine,
+            kind: routine.logKind,
             source: source,
             practiceExternalID: routine.logID,
             plannedSeconds: routine.estimatedSeconds,

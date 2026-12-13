@@ -71,6 +71,9 @@ struct RoutineView: View {
         if done == 0 && model.totalElapsed < 30 {
             return tr("Nothing is saved yet – no step done and under 30 seconds.", "Noch wird nichts gespeichert – kein Schritt erledigt und unter 30 Sekunden.")
         }
+        if model.routine.isPrayer {
+            return tr("Saved, the prayer counts for your streak.", "Gespeichert zählt das Gebet für deine Serie.")
+        }
         return tr("\(done) of \(model.steps.count) steps done. Saved, the morning counts for your streak.",
                   "\(done) von \(model.steps.count) Schritten erledigt. Gespeichert zählt der Morgen für deine Serie.")
     }

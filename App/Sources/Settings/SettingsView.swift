@@ -66,9 +66,14 @@ struct SettingsForm: View {
                 } label: {
                     Label { Text(verbatim: tr("Morning routine", "Morgenroutine")) } icon: { Image(systemName: "sunrise") }
                 }
+                NavigationLink {
+                    PrayerListView()
+                } label: {
+                    Label { Text(verbatim: tr("Prayers", "Gebete")) } icon: { Image(systemName: "hands.sparkles") }
+                }
             } footer: {
-                Text(verbatim: tr("Steps, music, voice and reminder – start it from Today, Siri or after your alarm.",
-                                  "Schritte, Musik, Stimme und Erinnerung – starten über Heute, Siri oder nach dem Wecker."))
+                Text(verbatim: tr("Steps, music, voice and reminder – start it from Today, Siri or after your alarm. Your prayers: import them as text, start each on its own.",
+                                  "Schritte, Musik, Stimme und Erinnerung – starten über Heute, Siri oder nach dem Wecker. Deine Gebete: als Text importieren, jedes einzeln starten."))
             }
             focusSection
             remindersSection

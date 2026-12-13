@@ -3,7 +3,8 @@ import AVFoundation
 import UniformTypeIdentifiers
 import MariaCore
 
-/// The routine being edited – every change is saved shortly after (UserDefaults + iCloud key-value store).
+/// The routine (or prayer of your list) being edited – every change is saved shortly after (UserDefaults + iCloud
+/// key-value store).
 @MainActor
 @Observable
 final class RoutineDraft {
@@ -11,11 +12,13 @@ final class RoutineDraft {
         didSet { if routine != oldValue { scheduleSave() } }
     }
 
+    @ObservationIgnored let routineID: String
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private(set) var hasPendingSave = false
 
-    init() {
-        routine = RoutineStore.shared.morning
+    init(id: String = Routine.morningID) {
+        routineID = id
+        routine = RoutineStore.shared.routine(id) ?? Routine.prayer(id: id, title: "")
     }
 
     private func scheduleSave() {
@@ -37,8 +40,8 @@ final class RoutineDraft {
 
     /// The store changed (other device, reset) – take it over unless an edit is still on its way.
     func adoptStore() {
-        guard !hasPendingSave, routine != RoutineStore.shared.morning else { return }
-        routine = RoutineStore.shared.morning
+        guard !hasPendingSave, let stored = RoutineStore.shared.routine(routineID), routine != stored else { return }
+        routine = stored
         saveTask?.cancel()
         hasPendingSave = false
     }
@@ -411,12 +414,14 @@ private struct RoutineStepForm: View {
             if step.kind == .timer || step.kind == .challenge || step.kind == .audio {
                 musicSection
             }
-            Section {
-                Toggle(isOn: $step.isEnabled) {
-                    Text(verbatim: tr("Part of the routine", "Teil der Routine"))
+            if !draft.routine.isPrayer {
+                Section {
+                    Toggle(isOn: $step.isEnabled) {
+                        Text(verbatim: tr("Part of the routine", "Teil der Routine"))
+                    }
+                } footer: {
+                    Text(verbatim: tr("Off: the step stays here but is left out for now.", "Aus: Der Schritt bleibt hier, wird aber vorerst ausgelassen."))
                 }
-            } footer: {
-                Text(verbatim: tr("Off: the step stays here but is left out for now.", "Aus: Der Schritt bleibt hier, wird aber vorerst ausgelassen."))
             }
         }
         .formStyle(.grouped)
@@ -437,7 +442,15 @@ private struct RoutineStepForm: View {
             FreeMusicPicker(onPick: { music in setMusic(music) }, volume: step.music.isOn ? step.music.volume : 0.5)
         }
         .sheet(isPresented: $showPaste) {
-            PrayerPasteSheet(hasParts: !step.prayer.parts.isEmpty) { parts, replace in
+            PrayerPasteSheet(hasParts: !step.prayer.parts.isEmpty, onImportList: { prayers in
+                // Several prayers: they go to your prayer list; the morning routine uses the first one.
+                let linkFirst = !draft.routine.isPrayer
+                let added = RoutineStore.shared.importPrayers(prayers, linkMorning: nil)
+                if linkFirst, let first = added.first {
+                    step.prayer.source = first.id
+                    step.prayer.parts = []
+                }
+            }) { parts, replace in
                 let fresh = parts.map { part -> PrayerPart in
                     var copy = part
                     copy.id = UUID().uuidString
@@ -649,8 +662,53 @@ private struct RoutineStepForm: View {
         }
     }
 
+    /// The prayer of your list this step uses.
+    private var linkedPrayer: Routine? {
+        guard step.prayer.isLinked else { return nil }
+        return RoutineStore.shared.prayers.first { $0.id == step.prayer.source }
+    }
+
     @ViewBuilder
     private var prayerSections: some View {
+        if !draft.routine.isPrayer {
+            Section {
+                Picker(selection: $step.prayer.source) {
+                    Text(verbatim: tr("Own text", "Eigener Text")).tag("")
+                    ForEach(RoutineStore.shared.prayers) { prayer in
+                        Text(verbatim: prayer.displayTitle).tag(prayer.id)
+                    }
+                } label: {
+                    Text(verbatim: tr("Text from", "Text aus"))
+                }
+                if let linked = linkedPrayer, let linkedStep = linked.prayerStep {
+                    NavigationLink {
+                        PrayerEditorView(id: linked.id)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(verbatim: tr("Edit “\(linked.displayTitle)”", "„\(linked.displayTitle)“ bearbeiten"))
+                            Text(verbatim: PrayerListView.summary(linkedStep))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text(verbatim: tr("Prayer", "Gebet"))
+            } footer: {
+                Text(verbatim: linkedPrayer == nil
+                     ? tr("Pick a prayer from your prayer list – what you learn by heart there counts here too.",
+                          "Wähl ein Gebet aus deiner Gebetsliste – was du dort auswendig lernst, gilt auch hier.")
+                     : tr("Text, mode and what you know by heart come from your prayer list.",
+                          "Text, Modus und was du auswendig kannst, kommen aus deiner Gebetsliste."))
+            }
+        }
+        if linkedPrayer == nil {
+            ownPrayerSections
+        }
+    }
+
+    @ViewBuilder
+    private var ownPrayerSections: some View {
         Section {
             Picker(selection: $step.prayer.mode) {
                 ForEach(PrayerMode.allCases) { mode in
@@ -710,6 +768,9 @@ private struct RoutineStepForm: View {
                         if !part.posture.isEmpty {
                             Label { Text(verbatim: part.posture) } icon: { Image(systemName: "figure.stand") }
                         }
+                        if part.repeats > 1 {
+                            Text(verbatim: "\(part.repeats)×").fontWeight(.semibold)
+                        }
                         Text(verbatim: TimeCode.clock(part.seconds)).monospacedDigit()
                     }
                     .font(.caption)
@@ -721,7 +782,13 @@ private struct RoutineStepForm: View {
             .buttonStyle(.borderless)
             Button {
                 guard let i = step.prayer.parts.firstIndex(where: { $0.id == part.id }) else { return }
-                step.prayer.parts[i].spoken.toggle()
+                // The same words come back in every cycle – learned once, learned everywhere.
+                let spoken = !step.prayer.parts[i].spoken
+                let words = part.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                for j in step.prayer.parts.indices
+                where j == i || (!words.isEmpty && step.prayer.parts[j].text.trimmingCharacters(in: .whitespacesAndNewlines) == words) {
+                    step.prayer.parts[j].spoken = spoken
+                }
                 Haptics.play(.selection)
             } label: {
                 Label { Text(verbatim: tr("By heart", "Auswendig")) } icon: {
@@ -983,6 +1050,13 @@ private struct PrayerPartEditor: View {
                 Toggle(isOn: Binding(get: { !part.spoken }, set: { part.spoken = !$0 })) {
                     Text(verbatim: tr("Learned by heart", "Auswendig gelernt"))
                 }
+                Stepper(value: Binding(get: { part.repeats }, set: { part.repeats = max(1, $0) }), in: 1...10) {
+                    HStack {
+                        Text(verbatim: tr("Said", "Gesprochen"))
+                        Spacer()
+                        Text(verbatim: part.repeats == 1 ? tr("once", "einmal") : "\(part.repeats)×").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
                 Stepper(value: $part.seconds, in: 5...900, step: 5) {
                     HStack {
                         Text(verbatim: tr("Time", "Dauer"))
@@ -991,7 +1065,7 @@ private struct PrayerPartEditor: View {
                     }
                 }
                 Button {
-                    part.seconds = (PrayerText.estimatedSeconds(part.text) / 5).rounded() * 5
+                    part.seconds = (PrayerText.estimatedSeconds(part.text, repeats: part.repeats) / 5).rounded() * 5
                 } label: {
                     Label { Text(verbatim: tr("Estimate from the text", "Aus dem Text schätzen")) } icon: { Image(systemName: "wand.and.stars") }
                 }
@@ -1016,32 +1090,39 @@ private struct PrayerPartEditor: View {
 
 private struct PrayerPasteSheet: View {
     let hasParts: Bool
+    /// Several prayers ("== Name ==") go to the prayer list instead.
+    var onImportList: (([PrayerImport]) -> Void)?
     let onAdd: ([PrayerPart], _ replace: Bool) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
 
     private var parts: [PrayerPart] { PrayerText.parts(from: text) }
+    private var prayers: [PrayerImport] { PrayerText.prayers(from: text) }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextEditor(text: $text)
-                        .frame(minHeight: 220)
-                        .font(.body)
-                    PasteButton(payloadType: String.self) { strings in
-                        let pasted = strings.joined(separator: "\n\n")
-                        Task { @MainActor in
-                            text = text.isEmpty ? pasted : text + "\n\n" + pasted
+                PrayerTextInput(text: $text)
+                if prayers.count > 1, let onImportList {
+                    Section {
+                        ForEach(Array(prayers.enumerated()), id: \.offset) { _, prayer in
+                            PrayerImportRow(prayer: prayer)
                         }
+                        Button {
+                            onImportList(prayers)
+                            dismiss()
+                        } label: {
+                            Label { Text(verbatim: tr("Add \(prayers.count) prayers to your list", "\(prayers.count) Gebete in deine Liste übernehmen")) } icon: {
+                                Image(systemName: "square.and.arrow.down")
+                            }
+                        }
+                    } header: {
+                        Text(verbatim: tr("\(prayers.count) prayers", "\(prayers.count) Gebete"))
+                    } footer: {
+                        Text(verbatim: tr("This step then uses the first one. Each prayer can also be started on its own.",
+                                          "Dieser Schritt nutzt dann das erste. Jedes Gebet kannst du auch einzeln starten."))
                     }
-                } header: {
-                    Text(verbatim: tr("Your prayer", "Dein Gebet"))
-                } footer: {
-                    Text(verbatim: tr("A blank line starts a new part. A line “# Title” names the part, a line “[Standing]” sets the position until the next one.",
-                                      "Eine Leerzeile beginnt einen neuen Teil. Eine Zeile „# Titel“ benennt den Teil, eine Zeile „[Stehen]“ setzt die Position bis zur nächsten."))
-                }
-                if !parts.isEmpty {
+                } else if !parts.isEmpty {
                     Section {
                         ForEach(parts) { part in
                             VStack(alignment: .leading, spacing: 2) {
@@ -1073,12 +1154,12 @@ private struct PrayerPasteSheet: View {
                         } label: {
                             Text(verbatim: tr("Add", "Übernehmen"))
                         }
-                        .disabled(parts.isEmpty)
+                        .disabled(parts.isEmpty || (prayers.count > 1 && onImportList != nil))
                     }
                 } else {
                     ToolbarItem(placement: .confirmationAction) {
                         Button { add(replace: true) } label: { Text(verbatim: tr("Add", "Übernehmen")) }
-                            .disabled(parts.isEmpty)
+                            .disabled(parts.isEmpty || (prayers.count > 1 && onImportList != nil))
                     }
                 }
             }

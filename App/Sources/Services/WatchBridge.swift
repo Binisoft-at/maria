@@ -21,6 +21,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private var setup: VoiceSetup?
     /// The morning routine as JSON and the audio files it uses.
     private var routine: Data?
+    private var prayers: Data?
     private var routineFiles: [String] = []
 
     private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
@@ -44,9 +45,11 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     @MainActor
     func syncRoutine() {
         let data = RoutineStore.shared.contextData
+        let prayers = RoutineStore.shared.prayersContextData
         let files = RoutineAudio.names(in: RoutineStore.shared.morning, includeMusic: false)
         queue.async {
             self.routine = data
+            self.prayers = prayers
             self.routineFiles = files
             self.flush()
         }
@@ -70,6 +73,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         var context: [String: Any] = [Self.breathingKey: BreathingStore.all(), Self.languageKey: AppLanguage.current.rawValue]
         if let setup, let data = try? JSONEncoder().encode(setup) { context[Self.contextKey] = data }
         if let routine { context[RoutineStore.contextKey] = routine }
+        if let prayers { context[RoutineStore.prayersContextKey] = prayers }
         do {
             try session.updateApplicationContext(context)
         } catch {

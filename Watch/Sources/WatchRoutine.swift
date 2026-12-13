@@ -280,7 +280,7 @@ final class WatchRoutineModel: Identifiable {
             finishRoutine(endedEarly: true)
             return
         }
-        enter(0, autoStart: true, saying: [RoutineSpeech.start])
+        enter(0, autoStart: true, saying: RoutineSpeech.opening(routine).map { [$0] } ?? [])
     }
 
     // MARK: Actions
@@ -792,7 +792,7 @@ final class WatchRoutineModel: Identifiable {
             WKInterfaceDevice.current().play(.success)
             // The last words play out, then the speaker is released.
             let sound = audio
-            say(lines + [RoutineSpeech.finished]) { sound.stop() }
+            say(lines + [RoutineSpeech.closing(routine)]) { sound.stop() }
         }
     }
 

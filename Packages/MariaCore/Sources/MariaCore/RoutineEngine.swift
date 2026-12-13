@@ -26,6 +26,13 @@ public enum RoutineSpeech {
     public static var goal: String { tr("Goal reached! Keep going if you can.", "Ziel erreicht! Weiter, wenn du kannst.") }
     public static var start: String { tr("Good morning. Let’s go.", "Guten Morgen. Los geht’s.") }
     public static var finished: String { tr("Routine complete. A strong start to the day!", "Routine geschafft. Starker Start in den Tag!") }
+    public static var prayerFinished: String { tr("Prayer complete.", "Gebet vollendet.") }
+
+    /// The first line: "Good morning" for the morning routine – a prayer starts with its own name.
+    public static func opening(_ routine: Routine) -> String? { routine.isPrayer ? nil : start }
+
+    /// The last line.
+    public static func closing(_ routine: Routine) -> String { routine.isPrayer ? prayerFinished : finished }
 
     /// Lines for the time past the target – one after another, every 30 seconds.
     public static var motivation: [String] {
@@ -401,7 +408,8 @@ public struct RoutineClock: Equatable, Sendable {
 public enum RoutinePhrases {
     public static func items(for routine: Routine) -> [SpeechItem] {
         // "Done!" also ends breathing and prayer – always in the iPhone's voice.
-        var texts: [String] = [RoutineSpeech.start, RoutineSpeech.finished, RoutineSpeech.done]
+        var texts: [String] = [RoutineSpeech.closing(routine), RoutineSpeech.done]
+        if let opening = RoutineSpeech.opening(routine) { texts.insert(opening, at: 0) }
         var extra: [SpeechItem] = []
         for step in routine.activeSteps {
             texts.append(step.displayTitle)

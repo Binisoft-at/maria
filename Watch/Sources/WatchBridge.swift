@@ -60,8 +60,13 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
         // The morning routine, edited on the iPhone.
         if let routine = context[RoutineStore.contextKey] as? Data {
+            // The prayer list comes with it (missing = empty on the iPhone).
+            let prayers = context[RoutineStore.prayersContextKey] as? Data
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { RoutineStore.shared.apply(routine) }
+                MainActor.assumeIsolated {
+                    RoutineStore.shared.apply(routine)
+                    RoutineStore.shared.applyPrayers(prayers)
+                }
             }
         }
         guard let data = context[Self.contextKey] as? Data,

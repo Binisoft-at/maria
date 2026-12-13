@@ -289,6 +289,15 @@ final class RoutineTests: XCTestCase {
 
         let data = try XCTUnwrap(resolved.encoded())
         XCTAssertEqual(Routine.decode(data)?.steps[index].prayer.source, "prayer-a")
+
+        // A prayer at noon doesn't say "Good morning".
+        let texts = RoutinePhrases.items(for: prayer).map(\.text)
+        XCTAssertFalse(texts.contains(RoutineSpeech.start))
+        XCTAssertTrue(texts.contains(RoutineSpeech.prayerFinished))
+        XCTAssertTrue(texts.contains("More words"))
+        XCTAssertFalse(texts.contains("Words"), "known by heart")
+        XCTAssertNil(RoutineSpeech.opening(prayer))
+        XCTAssertEqual(RoutineSpeech.opening(.morning), RoutineSpeech.start)
         let old = Data(#"{"mode":"audio","parts":[]}"#.utf8)
         XCTAssertEqual(try JSONDecoder().decode(PrayerOptions.self, from: old).source, "")
     }

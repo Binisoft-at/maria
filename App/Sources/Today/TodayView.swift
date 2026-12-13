@@ -18,6 +18,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 30) {
                 header(moment)
                 RoutineCard()
+                PrayersCard()
                 CheckInCard()
                 if !suggestions.isEmpty {
                     heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)

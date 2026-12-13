@@ -84,7 +84,7 @@ struct RoutineSummaryView: View {
             .onAppear {
                 withAnimation(.easeInOut(duration: 1.4).delay(0.2)) { ring = max(0.08, Double(run.doneCount) / Double(total)) }
             }
-            Text(verbatim: RoutineReport.headline(run))
+            Text(verbatim: RoutineReport.headline(run, isPrayer: model.routine.isPrayer))
                 .font(.display(42))
                 .multilineTextAlignment(.center)
             Text(verbatim: tr("\(run.doneCount) of \(run.steps.count) steps · \(TimeCode.short(run.seconds))",

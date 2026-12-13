@@ -44,6 +44,7 @@ enum SheetRoute: Identifiable {
     /// Opens straight on the result (screenshots, "check in again" with the same answers).
     case checkInPreset(CheckInAnswers)
     case routineEditor
+    case prayers
 
     var id: String {
         switch self {
@@ -62,6 +63,7 @@ enum SheetRoute: Identifiable {
         case .checkIn: return "checkin"
         case .checkInPreset: return "checkin-preset"
         case .routineEditor: return "routine-editor"
+        case .prayers: return "prayers"
         }
     }
 }
@@ -130,10 +132,17 @@ final class AppModel {
 
     // MARK: Morning routine
 
-    /// Starts the morning routine – or brings the running one back.
-    func startRoutine(context: ModelContext) {
+    /// Starts the morning routine or a prayer of your list – or brings the running one back.
+    func startRoutine(context: ModelContext, id: String = Routine.morningID) {
         if let routine, routine.phase == .running, routine.hasStarted {
+            if routine.routine.id != id {
+                show(tr("“\(routine.routine.displayTitle)” is still running.", "„\(routine.routine.displayTitle)“ läuft noch."))
+            }
             presentRoutine()
+            return
+        }
+        guard let chosen = RoutineStore.shared.routine(id) else {
+            show(tr("Couldn’t find this prayer.", "Dieses Gebet wurde nicht gefunden."))
             return
         }
         if let current = player {
@@ -142,7 +151,7 @@ final class AppModel {
             player = nil
         }
         routine?.tearDown()
-        let model = RoutineRunModel(routine: RoutineStore.shared.morning, voice: voice, context: context)
+        let model = RoutineRunModel(routine: RoutineStore.shared.resolved(chosen), voice: voice, context: context)
         routine = model
         Haptics.play(.medium)
         model.start()
@@ -182,7 +191,7 @@ final class AppModel {
     }
 
     // MARK: Deep links: maria://play/<id>, maria://breathe, maria://timer, maria://import, maria://focus,
-    // maria://routine, maria://routine/edit
+    // maria://routine, maria://routine/edit, maria://routine/<prayer id>, maria://prayers
 
     func handle(url: URL, context: ModelContext) {
         guard url.scheme == "maria" else { return }
@@ -200,9 +209,12 @@ final class AppModel {
         case "routine":
             if rest.first == "edit" {
                 sheet = .routineEditor
+            } else if let id = rest.first {
+                startRoutine(context: context, id: id)
             } else {
                 startRoutine(context: context)
             }
+        case "prayers": sheet = .prayers
         default: break
         }
     }

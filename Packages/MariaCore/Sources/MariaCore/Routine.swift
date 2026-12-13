@@ -541,7 +541,8 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     public var displayTitle: String {
         let own = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if !own.isEmpty { return own }
-        return id == Routine.morningID ? tr("Morning routine", "Morgenroutine") : tr("Routine", "Routine")
+        if id == Routine.morningID { return tr("Morning routine", "Morgenroutine") }
+        return isPrayer ? tr("Prayer", "Gebet") : tr("Routine", "Routine")
     }
 
     public var activeSteps: [RoutineStep] { steps.filter(\.isEnabled) }
