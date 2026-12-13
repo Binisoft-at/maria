@@ -159,10 +159,13 @@ final class AmbientEngine {
 
 /// iOS audio session handling (no-op on macOS).
 enum AudioSessionManager {
+    /// A routine step plays a playlist in the Music app: Maria's sounds must mix with it, not stop it.
+    nonisolated(unsafe) static var mixWithMusicApp = false
+
     static func activate() {
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
-        let mix = UserDefaults.standard.bool(forKey: Prefs.mixWithOthers)
+        let mix = UserDefaults.standard.bool(forKey: Prefs.mixWithOthers) || mixWithMusicApp
         do {
             try session.setCategory(.playback, mode: .default, options: mix ? [.mixWithOthers] : [])
             try session.setActive(true)

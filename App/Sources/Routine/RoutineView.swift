@@ -319,6 +319,7 @@ struct RoutineView: View {
 
     private func audioSummary(_ a: AffirmationOptions) -> String {
         var parts: [String] = []
+        if a.isEmpty { return tr("Your music – as long as you like", "Deine Musik – so lange du willst") }
         if !a.files.isEmpty {
             parts.append(a.files.count == 1 ? tr("1 recording", "1 Aufnahme") : tr("\(a.files.count) recordings", "\(a.files.count) Aufnahmen"))
         }
@@ -609,7 +610,9 @@ struct RoutineView: View {
             let rounds = max(1, a.repeats)
             let base = tr("Affirmation \(i + 1) of \(a.lines.count)", "Affirmation \(i + 1) von \(a.lines.count)")
             detail = rounds > 1 ? base + " · " + tr("round \(round + 1)/\(rounds)", "Durchgang \(round + 1)/\(rounds)") : base
-        case .idle, .finished:
+        case .idle:
+            detail = step.music.source == .library ? tr("Music app · until you tap done", "Musik-App · bis du auf Fertig tippst") : ""
+        case .finished:
             detail = ""
         }
         let isGap: Bool
@@ -637,7 +640,7 @@ struct RoutineView: View {
             if !detail.isEmpty {
                 Text(verbatim: detail).eyebrowStyle().opacity(0.7)
             }
-            if step.music.isOn {
+            if step.music.isOn, model.audioLine != step.music.displayTitle {
                 Label { Text(verbatim: step.music.displayTitle).lineLimit(1) } icon: { Image(systemName: "music.note") }
                     .font(.caption)
                     .opacity(0.65)

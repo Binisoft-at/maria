@@ -47,10 +47,17 @@ enum VoicePrefetch {
             // Offline, quota used up or key rejected: try again next time.
             if result.failed > 0 { break }
         }
-        // The morning routine's lines (time, breathing cues, prayer, affirmations) – here and, sent on, on the watch.
-        // Only what is missing: an edited prayer or affirmation regenerates just that line.
+        // The morning routine's lines (time, breathing cues, prayer, affirmations) and the prayers you used – here
+        // and, sent on, on the watch. Only what is missing: an edited prayer or affirmation regenerates just that line.
         if !Task.isCancelled, app.player == nil, app.routine == nil, let voiceID = voice.setup.voiceID(forPracticeVoice: "") {
-            let items = RoutinePhrases.items(for: RoutineStore.shared.morning)
+            let store = RoutineStore.shared
+            var items = RoutinePhrases.items(for: store.resolved(store.morning))
+            for prayer in store.prayers where seen.contains(prayer.logID) {
+                items += RoutinePhrases.items(for: prayer)
+            }
+            var unique = Set<String>()
+            // The same words come back in every cycle of a prayer – one clip is enough.
+            items = items.filter { unique.insert($0.style.rawValue + "|" + $0.text).inserted }
             if !voice.missingClips(items, voiceID: voiceID).isEmpty {
                 _ = await voice.prepare(items, voiceID: voiceID, parallel: 1) { _ in }
                 generated = true

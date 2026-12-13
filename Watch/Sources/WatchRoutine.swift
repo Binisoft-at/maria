@@ -133,6 +133,9 @@ final class WatchRoutineModel: Identifiable {
         switch step.kind {
         case .prayer where step.prayer.parts.isEmpty:
             return tr("Add it on the iPhone", "Auf dem iPhone hinzufügen")
+        case .audio where step.affirmations.isEmpty && step.music.source == .library:
+            return tr("Play “\(step.music.displayTitle)” in the Music app – then tap done.",
+                      "Spiel „\(step.music.displayTitle)“ in der Musik-App – danach Fertig.")
         case .audio where step.affirmations.isEmpty:
             return tr("Add it on the iPhone", "Auf dem iPhone hinzufügen")
         case .audio where audioItems.isEmpty:

@@ -389,6 +389,7 @@ private struct RoutineStepForm: View {
     @State private var importTarget = ImportTarget.recordings
     @State private var importError: String?
     @State private var showFreeMusic = false
+    @State private var showMusicApp = false
     @State private var showPaste = false
     @State private var openPart: String?
 
@@ -441,6 +442,11 @@ private struct RoutineStepForm: View {
         .sheet(isPresented: $showFreeMusic) {
             FreeMusicPicker(onPick: { music in setMusic(music) }, volume: step.music.isOn ? step.music.volume : 0.5)
         }
+        #if os(iOS)
+        .sheet(isPresented: $showMusicApp) {
+            MusicLibraryPicker { music in setMusic(music) }
+        }
+        #endif
         .sheet(isPresented: $showPaste) {
             PrayerPasteSheet(hasParts: !step.prayer.parts.isEmpty, onImportList: { prayers in
                 // Several prayers: they go to your prayer list; the morning routine uses the first one.
@@ -906,6 +912,11 @@ private struct RoutineStepForm: View {
                     Button { showFreeMusic = true } label: {
                         Label { Text(verbatim: tr("Find free music …", "Freie Musik suchen …")) } icon: { Image(systemName: "magnifyingglass") }
                     }
+                    #if os(iOS)
+                    Button { showMusicApp = true } label: {
+                        Label { Text(verbatim: tr("From the Music app …", "Aus der Musik-App …")) } icon: { Image(systemName: "music.note.list") }
+                    }
+                    #endif
                 }
             } label: {
                 HStack {
@@ -932,7 +943,7 @@ private struct RoutineStepForm: View {
                     .foregroundStyle(.orange)
                 }
             }
-            if step.music.isOn {
+            if step.music.isOn && step.music.hasOwnVolume {
                 VStack(alignment: .leading, spacing: 4) {
                     valueRow(tr("Volume", "Lautstärke"), "\(Int((step.music.volume * 100).rounded())) %")
                     Slider(value: $step.music.volume, in: 0.05...1)
@@ -941,8 +952,11 @@ private struct RoutineStepForm: View {
         } header: {
             Text(verbatim: tr("Music", "Musik"))
         } footer: {
-            Text(verbatim: tr("Plays during the step and gets quieter while Maria speaks. Own and free music stay on this device.",
-                              "Läuft während des Schritts und wird leiser, wenn Maria spricht. Eigene und freie Musik bleiben auf diesem Gerät."))
+            Text(verbatim: step.music.source == .library
+                 ? tr("Plays in the Music app on your iPhone at its volume and pauses when the step is done. Only music: the step lasts until you tap done.",
+                      "Läuft in der Musik-App auf dem iPhone in ihrer Lautstärke und pausiert, wenn der Schritt fertig ist. Nur Musik: Der Schritt dauert, bis du auf Fertig tippst.")
+                 : tr("Plays during the step and gets quieter while Maria speaks. Own and free music stay on this device.",
+                      "Läuft während des Schritts und wird leiser, wenn Maria spricht. Eigene und freie Musik bleiben auf diesem Gerät."))
         }
     }
 
@@ -956,6 +970,7 @@ private struct RoutineStepForm: View {
             // Free music carries "Title – Creator · CC BY 4.0": show the title, the full credit is below.
             let title = step.music.title.components(separatedBy: " – ").first ?? step.music.title
             return title.isEmpty ? tr("Own file", "Eigene Datei") : title
+        case .library: return step.music.displayTitle
         }
     }
 
@@ -964,6 +979,7 @@ private struct RoutineStepForm: View {
         case .none: return "speaker.slash"
         case .soundscape: return step.music.soundscape?.symbol ?? "waveform"
         case .file: return "music.note"
+        case .library: return "music.note.list"
         }
     }
 

@@ -767,6 +767,10 @@ final class RoutineRunModel: Identifiable {
         audioFiles = step.affirmations.files.filter { RoutineAudio.exists($0.id) }
         if !audioFiles.isEmpty {
             playFile(0)
+        } else if step.affirmations.lines.isEmpty && step.music.isOn {
+            // Only music (e.g. a playlist from the Music app): it plays until you tap done.
+            audioStage = .idle
+            audioLine = step.music.displayTitle
         } else {
             startLine(index: 0, round: 0)
         }
@@ -1077,6 +1081,12 @@ final class RoutineMusicPlayer {
             player.play()
             player.setVolume(level, fadeDuration: 1.5)
             file = player
+        case .library:
+            #if os(iOS)
+            if !MusicLibrary.play(music) { current = nil }
+            #else
+            current = nil
+            #endif
         case .none:
             current = nil
         }
@@ -1101,11 +1111,17 @@ final class RoutineMusicPlayer {
     func pause() {
         if current?.source == .soundscape { ambient.pause() }
         file?.pause()
+        #if os(iOS)
+        if current?.source == .library { MusicLibrary.pause() }
+        #endif
     }
 
     func resume() {
         if current?.source == .soundscape { ambient.resume() }
         file?.play()
+        #if os(iOS)
+        if current?.source == .library { MusicLibrary.resume() }
+        #endif
     }
 
     /// Fades out (or stops at once).
@@ -1114,6 +1130,12 @@ final class RoutineMusicPlayer {
         let stopping = generation
         let oldFile = file
         let hadAmbient = current?.source == .soundscape
+        #if os(iOS)
+        if current?.source == .library {
+            MusicLibrary.stop()
+            AudioSessionManager.activate()
+        }
+        #endif
         file = nil
         current = nil
         guard fade else {

@@ -30,6 +30,16 @@ struct WatchRootView: View {
                         .listRowBackground(RoutineHero.background)
                     }
                 }
+                // Your prayers (imported on the iPhone): one tap starts one.
+                if !prayers.isEmpty {
+                    Section {
+                        ForEach(prayers) { prayer in
+                            Button { startRoutine(prayer) } label: { prayerRow(prayer) }
+                        }
+                    } header: {
+                        Text(verbatim: tr("Prayers", "Gebete"))
+                    }
+                }
                 Section {
                     // Breathing first: the most used breathing of the last two weeks – tap, then Start.
                     NavigationLink {
@@ -153,6 +163,30 @@ struct WatchRootView: View {
 
     private var morning: Routine { RoutineStore.shared.morning }
 
+    private var prayers: [Routine] {
+        RoutineStore.shared.prayers.filter { !($0.prayerStep?.prayer.parts.isEmpty ?? true) }
+    }
+
+    private func prayerRow(_ prayer: Routine) -> some View {
+        let start = Calendar.current.startOfDay(for: Date())
+        let id = prayer.logID
+        let done = logs.contains { $0.practiceExternalID == id && $0.completed && $0.startedAt >= start }
+        return HStack(spacing: 8) {
+            Image(systemName: done ? "checkmark.circle.fill" : "hands.sparkles")
+                .foregroundStyle(done ? Color.green : Color.orange)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: prayer.displayTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(verbatim: TimeCode.minutes(prayer.estimatedSeconds))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: done ? tr("done today", "heute erledigt") : ""))
+    }
+
     /// Days with the routine done (any device – the journal syncs).
     private var routineDays: [Date] {
         let id = morning.logID
@@ -166,9 +200,10 @@ struct WatchRootView: View {
         return routineDays.contains { $0 >= start }
     }
 
-    private func startRoutine() {
+    /// The morning routine – or a prayer of your list.
+    private func startRoutine(_ chosen: Routine? = nil) {
         guard session == nil, routineRun == nil else { return }
-        let routine = RoutineStore.shared.morning
+        let routine = RoutineStore.shared.resolved(chosen ?? RoutineStore.shared.morning)
         guard !routine.activeSteps.isEmpty else { return }
         routineRun = WatchRoutineModel(routine: routine, context: context)
     }

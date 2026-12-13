@@ -1,6 +1,22 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSAppleMusicUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria startet während eines Routine-Schritts die Playlist oder den Titel aus deiner Musik-App, die du dafür gewählt hast, und pausiert sie, wenn der Schritt fertig ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria starts a playlist or song from your Music app during a routine step you chose it for, and pauses it when the step is done."
+          }
+        }
+      }
+    },
     "NSHealthShareUsageDescription" : {
       "localizations" : {
         "de" : {
