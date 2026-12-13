@@ -254,6 +254,12 @@ public struct PrayerPart: Codable, Hashable, Sendable, Identifiable {
         self.spoken = spoken
     }
 
+    /// You gave the part more time than reading it takes (e.g. "Preparation (30 s)"): after reading, Maria waits
+    /// until that time is up.
+    public var hasOwnTime: Bool {
+        seconds > PrayerText.estimatedSeconds(text, repeats: repeats) + 1
+    }
+
     /// What Maria reads: the text, as often as it is said.
     public var spokenText: String {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)

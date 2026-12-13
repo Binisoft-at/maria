@@ -732,7 +732,7 @@ final class RoutineRunModel: Identifiable {
         switch partStage {
         case .speaking:
             if !voice.isSpeaking && partElapsed > 0.6 {
-                partStage = .settling(until: partElapsed + 1.5)
+                partStage = .settling(until: part.hasOwnTime ? max(partElapsed + 1.5, part.seconds) : partElapsed + 1.5)
             }
         case .settling(let until):
             if partElapsed >= until { advancePart() }

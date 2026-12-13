@@ -616,9 +616,12 @@ final class WatchRoutineModel: Identifiable {
                 // Read aloud, then a breath before the next part.
                 deadline = nil
                 if i > 0 { WKInterfaceDevice.current().play(.click) }
+                let started = elapsed
                 audio.speak(RoutinePhrases.prayerItem(part)) { [weak self] in
                     guard let self, self.stepToken == token, self.partIndex == i else { return }
-                    self.deadline = self.stepClock.elapsed() + 1.5
+                    let now = self.stepClock.elapsed()
+                    // A part with its own, longer time (e.g. preparation) waits until that time is up.
+                    self.deadline = part.hasOwnTime ? max(now + 1.5, started + part.seconds) : now + 1.5
                 }
             } else {
                 // Learned by heart: only the bowl, then time to say it yourself.
