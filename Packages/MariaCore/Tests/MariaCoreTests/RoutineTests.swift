@@ -204,6 +204,116 @@ final class RoutineTests: XCTestCase {
         XCTAssertEqual(parts[1].seconds, PrayerText.estimatedSeconds("Another part with five words"))
     }
 
+    func testPrayerRepeatsAndDurations() {
+        let text = """
+        [Bowing]
+        # Bow (12 s)
+        3× Small before you
+
+        # Rise
+        3x: Thanks for the day
+        """
+        let parts = PrayerText.parts(from: text)
+        XCTAssertEqual(parts.count, 2)
+        XCTAssertEqual(parts[0].title, "Bow")
+        XCTAssertEqual(parts[0].seconds, 12, "a duration in the title wins")
+        XCTAssertEqual(parts[0].repeats, 3)
+        XCTAssertEqual(parts[0].text, "Small before you")
+        XCTAssertEqual(parts[0].spokenText, "Small before you\n\nSmall before you\n\nSmall before you")
+        XCTAssertEqual(parts[1].repeats, 3)
+        XCTAssertEqual(parts[1].text, "Thanks for the day")
+        XCTAssertEqual(parts[1].seconds, PrayerText.estimatedSeconds("Thanks for the day", repeats: 3))
+        XCTAssertGreaterThan(PrayerText.estimatedSeconds("one two three four", repeats: 3), PrayerText.estimatedSeconds("one two three four"))
+        XCTAssertEqual(PrayerText.parts(from: "2. Prostration\nWords").first?.repeats, 1, "a numbered title is no repeat")
+        XCTAssertEqual(PrayerText.parts(from: "10 breaths in silence").first?.text, "10 breaths in silence")
+        XCTAssertEqual(PrayerText.parts(from: "# Standing (still)\nWords").first?.title, "Standing (still)")
+
+        // Stored before repeats existed: still once.
+        let old = Data(#"{"id":"a","text":"Old words","posture":"Standing"}"#.utf8)
+        let decoded = try? JSONDecoder().decode(PrayerPart.self, from: old)
+        XCTAssertEqual(decoded?.repeats, 1)
+        XCTAssertEqual(decoded?.spokenText, "Old words")
+        XCTAssertEqual(RoutinePhrases.prayerItem(parts[0]).text, parts[0].spokenText)
+    }
+
+    func testSeveralPrayersInOneText() {
+        let text = """
+        == First prayer ==
+        > Dawn · 2 cycles
+
+        [Standing]
+        # Opening
+        Words of the opening
+
+        3× Short words
+
+        == Second prayer ==
+        Only one part
+        """
+        let prayers = PrayerText.prayers(from: text)
+        XCTAssertEqual(prayers.map(\.title), ["First prayer", "Second prayer"])
+        XCTAssertEqual(prayers[0].note, "Dawn · 2 cycles")
+        XCTAssertEqual(prayers[0].parts.count, 2)
+        XCTAssertEqual(prayers[0].parts[1].repeats, 3)
+        XCTAssertEqual(prayers[0].parts[1].posture, "Standing")
+        XCTAssertEqual(prayers[1].parts.map(\.text), ["Only one part"])
+        XCTAssertEqual(prayers[1].parts[0].posture, "", "each prayer starts without a position")
+
+        let single = PrayerText.prayers(from: "Just a text\n\nIn two parts")
+        XCTAssertEqual(single.count, 1)
+        XCTAssertEqual(single[0].title, "")
+        XCTAssertEqual(single[0].parts.count, 2)
+        XCTAssertTrue(PrayerText.prayers(from: "  \n").isEmpty)
+    }
+
+    func testPrayerListAndLinkedStep() throws {
+        let parts = [PrayerPart(id: "p1", text: "Words", spoken: false), PrayerPart(id: "p2", text: "More words")]
+        let prayer = Routine.prayer(id: "prayer-a", title: "Dawn prayer", note: "At dawn", parts: parts, mode: .text)
+        XCTAssertTrue(prayer.isPrayer)
+        XCTAssertEqual(prayer.logKind, .prayer)
+        XCTAssertEqual(prayer.logID, "routine.prayer-a")
+        XCTAssertEqual(prayer.displayTitle, "Dawn prayer")
+        XCTAssertEqual(prayer.prayerStep?.displayTitle, "Dawn prayer")
+        XCTAssertFalse(Routine.morning.isPrayer)
+        XCTAssertEqual(Routine.morning.logKind, .routine)
+
+        var morning = Routine.morning
+        let index = try XCTUnwrap(morning.steps.firstIndex { $0.kind == .prayer })
+        morning.steps[index].prayer.source = "prayer-a"
+        XCTAssertTrue(morning.steps[index].isEmpty, "unresolved, the link alone has no text")
+        let resolved = morning.resolvingPrayers([prayer])
+        XCTAssertEqual(resolved.steps[index].prayer.parts, parts)
+        XCTAssertEqual(resolved.steps[index].prayer.mode, .text)
+        XCTAssertFalse(resolved.steps[index].isEmpty)
+        XCTAssertEqual(morning.resolvingPrayers([]).steps[index].prayer.parts, [], "a missing prayer leaves the step as it is")
+
+        let data = try XCTUnwrap(resolved.encoded())
+        XCTAssertEqual(Routine.decode(data)?.steps[index].prayer.source, "prayer-a")
+        let old = Data(#"{"mode":"audio","parts":[]}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(PrayerOptions.self, from: old).source, "")
+    }
+
+    func testMusicFromTheMusicApp() throws {
+        let music = RoutineMusic.library(.playlist, id: 1234567890123, title: "Morning mix")
+        XCTAssertTrue(music.isOn)
+        XCTAssertEqual(music.libraryItem?.kind, .playlist)
+        XCTAssertEqual(music.libraryItem?.id, 1234567890123)
+        XCTAssertEqual(music.displayTitle, "Morning mix")
+        XCTAssertFalse(music.hasOwnVolume)
+        XCTAssertNil(RoutineMusic(source: .file, value: "a.mp3").libraryItem)
+        XCTAssertNil(RoutineMusic(source: .library, value: "album:1").libraryItem)
+
+        var step = Routine.newStep(.audio)
+        XCTAssertTrue(step.isEmpty)
+        step.music = music
+        XCTAssertFalse(step.isEmpty, "a playlist alone is enough – it plays until you tap done")
+
+        let data = try JSONEncoder().encode(step)
+        XCTAssertEqual(try JSONDecoder().decode(RoutineStep.self, from: data).music, music)
+        let unknown = Data(#"{"source":"spotify","value":"x"}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(RoutineMusic.self, from: unknown).source, RoutineMusic.Source.none)
+    }
+
     func testPhrasesForVoiceClips() {
         let texts = RoutinePhrases.items(for: .morning).map(\.text)
         XCTAssertEqual(texts.count, Set(texts).count, "each line once")

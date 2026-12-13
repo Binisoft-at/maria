@@ -97,10 +97,12 @@ public struct RoutineMusic: Codable, Hashable, Sendable {
         case none
         case soundscape
         case file
+        /// A playlist or song from the Music app (iPhone): `value` is "playlist:<id>" or "song:<id>", `title` its name.
+        case library
     }
 
     public var source: Source
-    /// The soundscape's raw value or the file name in the routine audio folder.
+    /// The soundscape's raw value, the file name in the routine audio folder or the Music app item ("playlist:<id>").
     public var value: String
     public var title: String
     /// 0 … 1.
@@ -123,8 +125,31 @@ public struct RoutineMusic: Codable, Hashable, Sendable {
         case .none: return tr("No music", "Keine Musik")
         case .soundscape: return soundscape?.title ?? title
         case .file: return title.isEmpty ? value : title
+        case .library: return title.isEmpty ? tr("Music app", "Musik-App") : title
         }
     }
+
+    /// What kind of Music app item.
+    public enum LibraryKind: String, Sendable {
+        case playlist
+        case song
+    }
+
+    /// A playlist or song from the Music app.
+    public static func library(_ kind: LibraryKind, id: UInt64, title: String) -> RoutineMusic {
+        RoutineMusic(source: .library, value: "\(kind.rawValue):\(id)", title: title, volume: 1)
+    }
+
+    /// The Music app item, when the source is `.library`.
+    public var libraryItem: (kind: LibraryKind, id: UInt64)? {
+        guard source == .library else { return nil }
+        let pieces = value.split(separator: ":", maxSplits: 1).map(String.init)
+        guard pieces.count == 2, let kind = LibraryKind(rawValue: pieces[0]), let id = UInt64(pieces[1]) else { return nil }
+        return (kind, id)
+    }
+
+    /// Music the app plays itself – its volume can be set. The Music app plays at the system volume.
+    public var hasOwnVolume: Bool { source == .soundscape || source == .file }
 
     enum CodingKeys: String, CodingKey { case source, value, title, volume }
 
@@ -216,17 +241,27 @@ public struct PrayerPart: Codable, Hashable, Sendable, Identifiable {
     public var seconds: Double
     /// false once you know it by heart: then only the sound marks it, in every mode.
     public var spoken: Bool
+    /// The words are said this often ("3×").
+    public var repeats: Int
 
-    public init(id: String = UUID().uuidString, title: String = "", text: String = "", posture: String = "", seconds: Double? = nil, spoken: Bool = true) {
+    public init(id: String = UUID().uuidString, title: String = "", text: String = "", posture: String = "", seconds: Double? = nil, spoken: Bool = true, repeats: Int = 1) {
         self.id = id
         self.title = title
         self.text = text
         self.posture = posture
-        self.seconds = seconds ?? PrayerText.estimatedSeconds(text)
+        self.repeats = max(1, repeats)
+        self.seconds = seconds ?? PrayerText.estimatedSeconds(text, repeats: repeats)
         self.spoken = spoken
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, text, posture, seconds, spoken }
+    /// What Maria reads: the text, as often as it is said.
+    public var spokenText: String {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard repeats > 1, !body.isEmpty else { return body }
+        return Array(repeating: body, count: repeats).joined(separator: "\n\n")
+    }
+
+    enum CodingKeys: String, CodingKey { case id, title, text, posture, seconds, spoken, repeats }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -235,7 +270,10 @@ public struct PrayerPart: Codable, Hashable, Sendable, Identifiable {
         let body: String = c.routineValue(.text, default: "")
         text = body
         posture = c.routineValue(.posture, default: "")
-        seconds = c.routineValue(.seconds, default: PrayerText.estimatedSeconds(body))
+        let stored: Int = c.routineValue(.repeats, default: 1)
+        let times = max(1, stored)
+        repeats = times
+        seconds = c.routineValue(.seconds, default: PrayerText.estimatedSeconds(body, repeats: times))
         spoken = c.routineValue(.spoken, default: true)
     }
 }
@@ -243,20 +281,27 @@ public struct PrayerPart: Codable, Hashable, Sendable, Identifiable {
 public struct PrayerOptions: Codable, Hashable, Sendable {
     public var mode: PrayerMode
     public var parts: [PrayerPart]
+    /// The id of a prayer from your prayer list this step uses (its text, mode and what you know by heart);
+    /// empty = the step's own parts.
+    public var source: String
 
-    public init(mode: PrayerMode = .audio, parts: [PrayerPart] = []) {
+    public init(mode: PrayerMode = .audio, parts: [PrayerPart] = [], source: String = "") {
         self.mode = mode
         self.parts = parts
+        self.source = source
     }
 
     public var totalSeconds: Double { parts.reduce(0) { $0 + $1.seconds } }
 
-    enum CodingKeys: String, CodingKey { case mode, parts }
+    public var isLinked: Bool { !source.isEmpty }
+
+    enum CodingKeys: String, CodingKey { case mode, parts, source }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         mode = c.routineValue(.mode, default: .audio)
         parts = c.routineValue(.parts, default: [])
+        source = c.routineValue(.source, default: "")
     }
 }
 
@@ -401,7 +446,7 @@ public struct RoutineStep: Codable, Hashable, Sendable, Identifiable {
     public var isEmpty: Bool {
         switch kind {
         case .prayer: return prayer.parts.isEmpty
-        case .audio: return affirmations.isEmpty
+        case .audio: return affirmations.isEmpty && !music.isOn
         default: return false
         }
     }
@@ -544,6 +589,38 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
         ])
     }
 
+    /// A prayer of your prayer list: a routine with one prayer step (its own streak, its own journal entries).
+    public static func prayer(id: String = "prayer-" + UUID().uuidString.lowercased(), title: String, note: String = "",
+                              parts: [PrayerPart] = [], mode: PrayerMode = .audio) -> Routine {
+        Routine(id: id, title: title, steps: [
+            RoutineStep(id: "prayer", kind: .prayer, effect: .prayer, title: title, symbol: "hands.sparkles", note: note,
+                        prayer: PrayerOptions(mode: mode, parts: parts)),
+        ])
+    }
+
+    /// A prayer of your prayer list (not the morning routine).
+    public var isPrayer: Bool {
+        id != Routine.morningID && !steps.isEmpty && steps.allSatisfy { $0.kind == .prayer }
+    }
+
+    /// The prayer step of a prayer.
+    public var prayerStep: RoutineStep? { steps.first { $0.kind == .prayer } }
+
+    /// How its sessions are filed in the journal: a prayer as prayer, everything else as routine.
+    public var logKind: PracticeKind { isPrayer ? .prayer : .routine }
+
+    /// Prayer steps linked to a prayer of your list take its text, mode and what you know by heart.
+    public func resolvingPrayers(_ prayers: [Routine]) -> Routine {
+        var copy = self
+        for i in copy.steps.indices where copy.steps[i].kind == .prayer && copy.steps[i].prayer.isLinked {
+            let source = copy.steps[i].prayer.source
+            guard let linked = prayers.first(where: { $0.id == source })?.prayerStep else { continue }
+            copy.steps[i].prayer.parts = linked.prayer.parts
+            copy.steps[i].prayer.mode = linked.prayer.mode
+        }
+        return copy
+    }
+
     /// A new step of a kind, with sensible settings.
     public static func newStep(_ kind: RoutineStepKind) -> RoutineStep {
         switch kind {
@@ -557,22 +634,51 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// A prayer read from text: its name, a line under it and its parts.
+public struct PrayerImport: Hashable, Sendable {
+    public var title: String
+    public var note: String
+    public var parts: [PrayerPart]
+
+    public init(title: String, note: String = "", parts: [PrayerPart]) {
+        self.title = title
+        self.note = note
+        self.parts = parts
+    }
+}
+
 /// Prayer texts pasted into the app become parts.
+///
+/// ```
+/// == Morning prayer ==          a new prayer (only needed for several prayers in one text)
+/// > Dawn · 2 cycles             the line under its name
+///
+/// [Standing]                    the position – it stays until the next one
+/// # Opening (20 s)              the part's name, optionally how long it takes
+/// God, this morning is yours.
+///
+/// [Bowing]
+/// # Bow
+/// 3× Before you my ego grows small.    said three times
+/// ```
+/// Blank lines separate parts.
 public enum PrayerText {
-    /// Blocks separated by blank lines become parts. A line "# Title" names the part, a line "[Standing]" sets the position
-    /// (it stays until the next one).
     public static func parts(from text: String) -> [PrayerPart] {
         var parts: [PrayerPart] = []
         var posture = ""
         var title = ""
+        var seconds: Double?
+        var repeats = 1
         var lines: [String] = []
 
         func flush() {
             let body = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
             if !body.isEmpty || !title.isEmpty {
-                parts.append(PrayerPart(id: "part-\(parts.count + 1)", title: title, text: body, posture: posture))
+                parts.append(PrayerPart(id: "part-\(parts.count + 1)", title: title, text: body, posture: posture, seconds: seconds, repeats: repeats))
             }
             title = ""
+            seconds = nil
+            repeats = 1
             lines = []
         }
 
@@ -585,7 +691,12 @@ public enum PrayerText {
                 posture = String(line.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
             } else if line.hasPrefix("#") {
                 flush()
-                title = line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)
+                let named = splitDuration(line.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces))
+                title = named.title
+                seconds = named.seconds
+            } else if lines.isEmpty, let counted = splitRepeats(line) {
+                repeats = counted.repeats
+                if !counted.text.isEmpty { lines.append(counted.text) }
             } else {
                 lines.append(line)
             }
@@ -594,11 +705,67 @@ public enum PrayerText {
         return parts
     }
 
+    /// Several prayers in one text, each starting with a line "== Name ==". A text without such a line is one prayer
+    /// without a name.
+    public static func prayers(from text: String) -> [PrayerImport] {
+        var result: [PrayerImport] = []
+        var title: String?
+        var note: [String] = []
+        var body: [String] = []
+
+        func flush() {
+            let parts = PrayerText.parts(from: body.joined(separator: "\n"))
+            if title != nil || !parts.isEmpty {
+                result.append(PrayerImport(title: title ?? "", note: note.joined(separator: " "), parts: parts))
+            }
+            note = []
+            body = []
+        }
+
+        for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("==") {
+                flush()
+                title = line.trimmingCharacters(in: CharacterSet(charactersIn: "= "))
+            } else if line.hasPrefix(">"), body.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+                note.append(line.dropFirst().trimmingCharacters(in: .whitespaces))
+            } else {
+                body.append(raw)
+            }
+        }
+        flush()
+        return result
+    }
+
+    /// "3× Words" / "3x Words" → 3 and the words.
+    static func splitRepeats(_ line: String) -> (repeats: Int, text: String)? {
+        let digits = line.prefix(while: \.isNumber)
+        guard !digits.isEmpty, digits.count <= 2, let count = Int(digits), count >= 1 else { return nil }
+        var rest = line.dropFirst(digits.count).drop(while: { $0 == " " })
+        guard let mark = rest.first, mark == "×" || mark == "x" || mark == "X" else { return nil }
+        rest = rest.dropFirst()
+        guard rest.isEmpty || rest.first == " " || rest.first == ":" else { return nil }
+        let text = rest.drop(while: { $0 == " " || $0 == ":" })
+        return (count, String(text))
+    }
+
+    /// "Opening (20 s)" → "Opening" and 20.
+    static func splitDuration(_ title: String) -> (title: String, seconds: Double?) {
+        guard title.hasSuffix(")"), let open = title.lastIndex(of: "(") else { return (title, nil) }
+        let inside = title[title.index(after: open)..<title.index(before: title.endIndex)]
+            .trimmingCharacters(in: .whitespaces).lowercased()
+        let number = inside.replacingOccurrences(of: "sek.", with: "").replacingOccurrences(of: "sek", with: "")
+            .replacingOccurrences(of: "s", with: "").trimmingCharacters(in: .whitespaces)
+        guard let value = Double(number.replacingOccurrences(of: ",", with: ".")), value > 0, value <= 3600 else { return (title, nil) }
+        return (title[..<open].trimmingCharacters(in: .whitespaces), value)
+    }
+
     /// Slow, clear recitation: about 2 words per second, plus a breath before the next part.
-    public static func estimatedSeconds(_ text: String) -> Double {
+    public static func estimatedSeconds(_ text: String, repeats: Int = 1) -> Double {
         let words = text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
         guard words > 0 else { return 10 }
-        return (Double(words) / 2 + 2).rounded()
+        let times = Double(max(1, repeats))
+        return (Double(words) / 2 * times + (times - 1) + 2).rounded()
     }
 }
 

@@ -433,6 +433,6 @@ public enum RoutinePhrases {
 
     /// A prayer part as Maria reads it.
     public static func prayerItem(_ part: PrayerPart) -> SpeechItem {
-        SpeechItem(id: "prayer-\(part.id)", text: part.text, style: .prayerful)
+        SpeechItem(id: "prayer-\(part.id)", text: part.spokenText, style: .prayerful)
     }
 }
