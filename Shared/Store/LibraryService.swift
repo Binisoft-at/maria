@@ -95,7 +95,10 @@ enum LibraryService {
         var summary = ImportSummary()
         var collectionsBefore = Set(((try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []).filter { !$0.isHidden }.map { $0.name.lowercased() })
 
-        for spec in bundle.practices {
+        // Imports may come with more words than fit their segments – stretch those so the voice never runs
+        // into the next part (the built-in library is already timed this way).
+        for incoming in bundle.practices {
+            let spec = incoming.fittedToSpeech()
             let target: Practice
             var isNew = false
             if let existing = practice(externalID: spec.id, in: context) {

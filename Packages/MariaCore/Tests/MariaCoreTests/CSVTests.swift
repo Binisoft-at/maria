@@ -110,10 +110,60 @@ final class SpeechScriptTests: XCTestCase {
         XCTAssertEqual(SpeechScript.plainText("Say [name] now"), "Say [name] now")
     }
 
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testEstimate() {
-        let text = "One two three four five six seven eight nine ten."
-        let estimate = SpeechScript.estimatedDuration(text, style: .neutral)
-        XCTAssertEqual(estimate, 10 * 60 / 150 + 0.35, accuracy: 0.01)
+        let text = "Let the breath come and go on its own, softly and slowly now."
+        let estimate = SpeechScript.estimatedDuration(text, style: .neutral, language: .en)
+        XCTAssertEqual(estimate, 13 * 60 / 150 + 0.35, accuracy: 0.01)
+        let german = SpeechScript.estimatedDuration(text, style: .neutral, language: .de)
+        XCTAssertGreaterThan(german, estimate)
+    }
+
+    func testCountMarkers() {
+        XCTAssertEqual(SpeechScript.pieces("[count 3]"), [.beats(["One", "Two", "Three"], interval: 1)])
+        XCTAssertEqual(SpeechScript.pieces("[countdown 3]"), [.beats(["Three", "Two", "One"], interval: 1)])
+        XCTAssertEqual(SpeechScript.pieces("[count 2 every 6s]"), [.beats(["One", "Two"], interval: 6)])
+        XCTAssertEqual(SpeechScript.pieces("[count 4 to 2]"), [.beats(["Four", "Three", "Two"], interval: 1)])
+        AppLanguage.chosen = .de
+        XCTAssertEqual(SpeechScript.pieces("[zählen 3 alle 2s]"), [.beats(["Eins", "Zwei", "Drei"], interval: 2)])
+        XCTAssertEqual(AppLanguage.de.numberWord(21), "einundzwanzig")
+        XCTAssertEqual(AppLanguage.de.numberWord(30), "dreißig")
+        XCTAssertEqual(AppLanguage.en.numberWord(42), "forty-two")
+    }
+
+    func testWrittenCountsFollowTheBeat() {
+        let pieces = SpeechScript.pieces("Count with me. One… two… three… four. Then rest.")
+        XCTAssertEqual(pieces, [.text("Count with me."), .beats(["One", "two", "three", "four"], interval: 1), .text("Then rest.")])
+        // Two numbers are just text.
+        XCTAssertEqual(SpeechScript.pieces("One… two… up to ten."), [.text("One… two… up to ten.")])
+        XCTAssertEqual(SpeechScript.pieces("Eins, zwei, drei."), [.beats(["Eins", "zwei", "drei"], interval: 1)])
+        XCTAssertEqual(SpeechScript.estimatedDuration("[count 10]", style: .calm, language: .en), 10, accuracy: 0.01)
+    }
+
+    func testSentencesAndSteps() {
+        XCTAssertEqual(SpeechScript.sentences("Breathe in. Hold it! Ja. Gut? Zum Beispiel z. B. so."),
+                       ["Breathe in.", "Hold it!", "Ja.", "Gut?", "Zum Beispiel z. B. so."])
+        XCTAssertEqual(SpeechScript.sentences("Talk to Dr. Lee. Then e.g. rest."), ["Talk to Dr. Lee.", "Then e.g. rest."])
+        let steps = SpeechScript.steps("Sit down. Close your eyes. [pause 2s] [count 2]", style: .meditative)
+        XCTAssertEqual(steps, [
+            SpeechStep(text: "Sit down.", gapAfter: VoiceStyle.meditative.sentenceGap),
+            SpeechStep(text: "Close your eyes."),
+            SpeechStep(text: nil, minimum: 2),
+            SpeechStep(text: "One", minimum: 1),
+            SpeechStep(text: "Two", minimum: 1),
+        ])
+        // Motivational speaks in one go.
+        XCTAssertEqual(SpeechScript.steps("Go. Now.", style: .motivational), [SpeechStep(text: "Go. Now.")])
+        XCTAssertEqual(SpeechScript.clipTexts("One. [count 1] One.", style: .calm), ["One.", "One"])
     }
 
     func testFingerprintStable() {

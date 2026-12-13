@@ -86,7 +86,7 @@ public enum AIPrompt {
 
         ## How to write good sessions
         1. Each practice gets one `practice` row first, followed by its `segment` rows in order. Segments use start/end times from 0:00 (m:ss) and must not overlap or leave gaps.
-        2. A segment's `text` is spoken once at the start of the segment, then it is quiet until the next segment. Keep it clearly shorter than the segment – calm speech is about 2 words per second, sleepy speech about 1.7. Use [pause 3s] for deliberate pauses inside the text.
+        2. A segment's `text` is spoken once at the start of the segment, sentence by sentence with a short pause after each sentence, then it is quiet until the next segment. Keep it clearly shorter than the segment – calm speech is about 2 words per second, sleepy speech about 1.7 (German a little slower). Use [pause 3s] for deliberate pauses inside the text. Counting must follow a beat: write [count 10] (one number per second), [count 10 every 6s] (one number per breath) or [countdown 5] instead of writing the numbers out. If a text is too long for its segment, Maria lengthens the segment on import.
         3. For long quiet phases add `cue` rows (absolute time from 0:00) for gentle reminders. Leave at least 20 seconds of silence between spoken parts in meditative sessions.
         4. Breathing: segment kind `breathe` plus a `breath` pattern (e.g. 4-7-8). Maria animates the rhythm and guides each breath, so the text only introduces it.
         5. Workouts, walks, stretching, journaling: segment kind `activity` with a short, motivating text.

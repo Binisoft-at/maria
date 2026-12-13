@@ -18,6 +18,19 @@ struct WatchRootView: View {
         NavigationStack {
             List {
                 Section {
+                    // Breathing first: the most used breathing of the last two weeks – tap, then Start.
+                    NavigationLink {
+                        WatchBreatheSetup(preset: favoriteBreathing) { startBreathing($0) }
+                    } label: {
+                        BreatheHero(preset: favoriteBreathing, streak: breathingStreak)
+                    }
+                    NavigationLink {
+                        WatchBreathePicker { startBreathing($0) }
+                    } label: {
+                        Label("Other breathing", systemImage: "wind")
+                    }
+                }
+                Section {
                     TodayRing(seconds: todaySeconds, goalMinutes: goal, streak: streak)
                         .listRowBackground(Color.clear)
                 }
@@ -26,11 +39,6 @@ struct WatchRootView: View {
                     startRow("Long Ultra-Rest", "16 min", "cup.and.saucer.fill", .stillwater) { WatchLibrary.builtIn("ultra-rest-long") }
                 }
                 Section("Now") {
-                    NavigationLink {
-                        WatchBreathePicker { start($0) }
-                    } label: {
-                        Label("Breathe", systemImage: "wind")
-                    }
                     NavigationLink {
                         WatchTimerPicker { start($0) }
                     } label: {
@@ -132,6 +140,30 @@ struct WatchRootView: View {
         Insights.currentStreak(days: Set(logs.map(\.startedAt)))
     }
 
+    /// Days in a row with at least one breathing session (iPhone or watch).
+    private var breathingStreak: Int {
+        let breathing = PracticeKind.breathing.rawValue
+        return Insights.currentStreak(days: Set(logs.filter { $0.kindRaw == breathing }.map(\.startedAt)))
+    }
+
+    /// The breathing used most in the last 14 days (iPhone and watch), Coherent until there is one.
+    private var favoriteBreathing: NamedBreathPattern {
+        let since = Date().addingTimeInterval(-15 * 86_400)
+        let uses = logs.prefix(while: { $0.startedAt >= since }).compactMap { log -> BreathingFavorite.Use? in
+            guard let pattern = BreathingFavorite.pattern(forPracticeID: log.practiceExternalID, library: WatchLibrary.builtIns) else {
+                return nil
+            }
+            return BreathingFavorite.Use(pattern: pattern, date: log.startedAt)
+        }
+        return BreathingFavorite.favorite(from: uses) ?? BreathPattern.presets[0]
+    }
+
+    /// Breathing from the watch: 3-second countdown, then straight into the first inhale.
+    private func startBreathing(_ spec: PracticeSpec) {
+        let everyCycle = WatchSound.bool(WatchBreatheSetup.everyCycleKey, default: true)
+        session = WatchSessionModel(spec: spec, practice: nil, context: context, countdown: 3, cueCycles: everyCycle ? Int.max : 2)
+    }
+
     private func startRow(_ title: String, _ subtitle: String, _ symbol: String, _ palette: Palette, spec: @escaping () -> PracticeSpec?) -> some View {
         Button {
             if let s = spec() {
@@ -201,20 +233,50 @@ struct WatchBreathePicker: View {
     }
 }
 
-/// Cycles with the crown, a short intro or none – then straight into breathing.
+/// The breathing card at the top of the watch.
+struct BreatheHero: View {
+    let preset: NamedBreathPattern
+    let streak: Int
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: preset.symbol)
+                .font(.title2)
+                .foregroundStyle(Palette.ocean.tint)
+                .frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Breathe").font(.headline)
+                Text(preset.name)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if streak > 0 {
+                    Label("\(streak)", systemImage: "flame.fill")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Cycles with the crown, then Start: no intro – a 3-second countdown and straight into the first inhale.
 struct WatchBreatheSetup: View {
+    static let everyCycleKey = "watch.breathe.everyCycle"
+
     let preset: NamedBreathPattern
     let onStart: (PracticeSpec) -> Void
     @State private var cycles = 4.0
-    @AppStorage("watch.breathe.intro") private var intro = true
+    @AppStorage(WatchBreatheSetup.everyCycleKey) private var everyCycle = true
 
     private var key: String { "watch.breathe.cycles.\(preset.id)" }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 Text("\(Int(cycles))")
-                    .font(.system(size: 46, weight: .light, design: .rounded))
+                    .font(.system(size: 40, weight: .light, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .focusable()
@@ -222,24 +284,19 @@ struct WatchBreatheSetup: View {
                 Text("cycles · \(TimeCode.short(Double(Int(cycles)) * preset.pattern.cycleDuration))")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                Button {
+                    UserDefaults.standard.set(Int(cycles), forKey: key)
+                    onStart(Self.spec(for: preset, cycles: Int(cycles)))
+                } label: {
+                    Label("Start", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
                 Text(preset.pattern.summary)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Toggle("Short intro", isOn: $intro)
+                Toggle("Voice every cycle", isOn: $everyCycle)
                     .font(.footnote)
-                Button {
-                    UserDefaults.standard.set(Int(cycles), forKey: key)
-                    var spec = PracticeSpec.breathing(preset.pattern, name: preset.name, cycles: Int(cycles), quick: true, soundscape: .silence, symbol: preset.symbol)
-                    if !intro {
-                        // Straight into the rhythm, no words at all.
-                        spec.segments = spec.segments.filter { $0.kind == .breathe }
-                        spec.segments[0].bell.atStart = true
-                    }
-                    onStart(spec)
-                } label: {
-                    Label("Start", systemImage: "play.fill")
-                }
-                .buttonStyle(.glassProminent)
             }
         }
         .navigationTitle(preset.name)
@@ -247,6 +304,17 @@ struct WatchBreatheSetup: View {
             let saved = UserDefaults.standard.integer(forKey: key)
             cycles = Double(saved > 0 ? saved : preset.pattern.suggestedCycles)
         }
+    }
+
+    /// Only the breathing itself – no intro, no closing words; a bowl marks the end.
+    static func spec(for preset: NamedBreathPattern, cycles: Int) -> PracticeSpec {
+        var spec = PracticeSpec.breathing(preset.pattern, name: preset.name, cycles: cycles, quick: true, soundscape: .silence, symbol: preset.symbol)
+        spec.segments = spec.segments.filter { $0.kind == .breathe }
+        if !spec.segments.isEmpty {
+            spec.segments[0].text = ""
+            spec.segments[0].bell = BellPlan(atStart: false, atEnd: true)
+        }
+        return spec
     }
 }
 

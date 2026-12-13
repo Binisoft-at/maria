@@ -124,6 +124,8 @@ struct RootView: View {
         #endif
         if app.voice.hasAPIKey {
             await app.voice.refreshAccount()
+            // The watch speaks its breathing cues in the same voice (e.g. Dallin) once these clips are there.
+            await app.voice.prepareWatchPhrases()
         }
     }
 

@@ -10,6 +10,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private static let contextKey = "voiceSetup"
     private static let breathingKey = "breathing"
     private static let breathingStoreKey = "watch.breathingOptions"
+    private static let languageKey = "language"
 
     static var clipDirectory: URL {
         let fm = FileManager.default
@@ -52,6 +53,10 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private func store(_ context: [String: Any]) {
         if let breathing = context[Self.breathingKey] as? [String: Data] {
             UserDefaults.standard.set(breathing, forKey: Self.breathingStoreKey)
+        }
+        // The watch speaks the iPhone's language.
+        if let raw = context[Self.languageKey] as? String, let language = AppLanguage(rawValue: raw) {
+            AppLanguage.chosen = language
         }
         guard let data = context[Self.contextKey] as? Data,
               (try? JSONDecoder().decode(VoiceSetup.self, from: data)) != nil else { return }

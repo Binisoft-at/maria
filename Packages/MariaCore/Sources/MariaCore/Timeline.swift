@@ -233,3 +233,34 @@ public enum PracticeValidator {
         return warnings
     }
 }
+
+extension PracticeSpec {
+    /// Stretches segments whose spoken text would not fit (rounded up to whole 5 s) and moves later cues along,
+    /// so the voice never runs into the next part. Imports go through this; the seed is built the same way.
+    public func fittedToSpeech(language: AppLanguage = .current) -> PracticeSpec {
+        var copy = self
+        var added: TimeInterval = 0
+        var ends: [(end: TimeInterval, added: TimeInterval)] = []
+        var position: TimeInterval = 0
+        for index in copy.segments.indices {
+            let segment = copy.segments[index]
+            let segmentStyle = segment.style ?? self.style
+            let spoken = SpeechScript.estimatedDuration(segment.text, style: segmentStyle, language: language)
+            let delay = segment.bell.atStart ? Timeline.bellToVoiceGap : 0
+            let original = segment.duration
+            if spoken > 0, spoken + delay > original {
+                copy.segments[index].duration = ((spoken + delay + 0.5) / 5).rounded(.up) * 5
+            }
+            added += copy.segments[index].duration - original
+            position += original
+            ends.append((position, added))
+        }
+        guard added > 0 else { return self }
+        copy.cues = cues.map { cue in
+            var moved = cue
+            moved.at += ends.last(where: { cue.at >= $0.end })?.added ?? 0
+            return moved
+        }
+        return copy
+    }
+}

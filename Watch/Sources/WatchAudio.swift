@@ -33,6 +33,9 @@ final class WatchAudio: NSObject {
     private let synthesizer = AVSpeechSynthesizer()
     private var players: [AVAudioPlayer] = []
     private var clipPlayer: AVAudioPlayer?
+    private let sequencer = SpeechSequencer()
+    private let lineDelegate = WatchLineDelegate()
+    private var lineDone: (() -> Void)?
     private var active = false
     private var stopped = false
     /// Sessions can overlap for a few seconds (closing bowl still ringing while the next one starts).
@@ -43,7 +46,16 @@ final class WatchAudio: NSObject {
     private var voiceID: String?
     private lazy var voice: AVSpeechSynthesisVoice? = SpeechVoices.best(preferring: setup?.appleVoiceID)
 
-    var isSpeaking: Bool { synthesizer.isSpeaking || (clipPlayer?.isPlaying ?? false) }
+    /// A line is playing, including its pauses and counted beats.
+    var isSpeaking: Bool { sequencer.isActive }
+
+    override init() {
+        super.init()
+        synthesizer.delegate = lineDelegate
+        lineDelegate.onFinish = { [weak self] in
+            Task { @MainActor in self?.lineFinished() }
+        }
+    }
 
     /// Picks the phone's ElevenLabs voice for this practice (same rules as the phone).
     func prepare(for spec: PracticeSpec) {
@@ -84,6 +96,8 @@ final class WatchAudio: NSObject {
 
     func stop() {
         stopped = true
+        sequencer.cancel()
+        lineDone = nil
         synthesizer.stopSpeaking(at: .immediate)
         clipPlayer?.stop()
         clipPlayer = nil
@@ -98,6 +112,7 @@ final class WatchAudio: NSObject {
     }
 
     func pause() {
+        sequencer.pause()
         if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
         if let clip = clipPlayer, clip.isPlaying { clip.pause() } else { clipPlayer = nil }
         players.removeAll { !$0.isPlaying }
@@ -108,18 +123,29 @@ final class WatchAudio: NSObject {
         if synthesizer.isPaused { synthesizer.continueSpeaking() }
         clipPlayer?.play()
         players.forEach { $0.play() }
+        sequencer.resume()
     }
 
     // MARK: Voice
 
-    /// Speaks a line – with the phone's clip if it is here, otherwise with the Apple voice.
+    /// Speaks a line sentence by sentence – with the phone's clips where they are here (same voice as on the
+    /// iPhone, e.g. Dallin), otherwise with the Apple voice. Counts follow their beat.
     /// A line that is still running stops first, like on the phone, so the voice stays on the timeline.
     func speak(_ item: SpeechItem, gain: Float = 1) {
         guard isEnabled, WatchSound.voice else { return }
         interruptSpeech(immediately: true)
-        if let voiceID, let setup, let url = WatchBridge.clipURL(named: setup.clipFileName(for: item, voiceID: voiceID)) {
+        let steps = SpeechScript.steps(item.text, style: item.style)
+        sequencer.run(steps, speak: { [weak self] text, done in
+            self?.speakLine(text, style: item.style, gain: gain, done: done)
+        }, onFinish: {})
+    }
+
+    private func speakLine(_ text: String, style: VoiceStyle, gain: Float, done: @escaping () -> Void) {
+        lineDone = done
+        if let voiceID, let setup, let url = WatchBridge.clipURL(named: setup.clipFileName(text: text, style: style, voiceID: voiceID)) {
             do {
                 let player = try AVAudioPlayer(contentsOf: url)
+                player.delegate = lineDelegate
                 player.volume = volume * gain
                 player.prepareToPlay()
                 player.play()
@@ -129,29 +155,26 @@ final class WatchAudio: NSObject {
                 print("[Maria] Watch clip failed: \(error)")
             }
         }
-        var utterances: [AVSpeechUtterance] = []
-        for piece in SpeechScript.pieces(item.text) {
-            switch piece {
-            case .text(let text):
-                let u = AVSpeechUtterance(string: text)
-                u.rate = AVSpeechUtteranceDefaultSpeechRate * (item.style.appleSpeechRate / 0.5)
-                // Pitch shifts make the compact watch voices sound artificial – keep the natural pitch.
-                u.pitchMultiplier = 1
-                u.volume = volume * gain
-                u.voice = voice
-                u.postUtteranceDelay = 0.25
-                utterances.append(u)
-            case .pause(let seconds):
-                if let last = utterances.last {
-                    last.postUtteranceDelay += seconds
-                }
-            }
-        }
-        utterances.forEach { synthesizer.speak($0) }
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (style.appleSpeechRate / 0.5)
+        // Pitch shifts make the compact watch voices sound artificial – keep the natural pitch.
+        utterance.pitchMultiplier = 1
+        utterance.volume = volume * gain
+        utterance.voice = voice
+        synthesizer.speak(utterance)
+    }
+
+    private func lineFinished() {
+        clipPlayer = nil
+        let done = lineDone
+        lineDone = nil
+        done?()
     }
 
     /// Stops a line that is still being spoken, e.g. when the next segment starts early.
     func interruptSpeech(immediately: Bool = false) {
+        sequencer.cancel()
+        lineDone = nil
         if synthesizer.isSpeaking || synthesizer.isPaused { synthesizer.stopSpeaking(at: immediately ? .immediate : .word) }
         clipPlayer?.stop()
         clipPlayer = nil
@@ -250,5 +273,18 @@ final class WatchAudio: NSObject {
         } catch {
             return nil
         }
+    }
+}
+
+/// Reports when a spoken line (Apple voice or clip) has finished.
+private final class WatchLineDelegate: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+    var onFinish: (() -> Void)?
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        onFinish?()
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        onFinish?()
     }
 }

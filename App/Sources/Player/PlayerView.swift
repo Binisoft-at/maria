@@ -77,8 +77,10 @@ struct PlayerView: View {
         }
         .confirmationDialog("End this session?", isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button("End and save to journal") { player.finish(completed: false) }
-            Button("Discard (don’t save)", role: .destructive) { app.closePlayer(discard: true) }
+            Button("End without saving", role: .destructive) { app.closePlayer(discard: true) }
             Button("Keep going", role: .cancel) {}
+        } message: {
+            Text(player.elapsed < 30 ? "Sessions shorter than 30 seconds aren’t saved." : "Saved sessions count for your streak and minutes.")
         }
         .background(keyboardShortcuts)
         #if os(iOS)
@@ -376,6 +378,17 @@ struct PlayerView: View {
                         .accessibilityLabel("Next part")
                     }
                 }
+                .opacity(chromeShown ? 1 : 0)
+                .allowsHitTesting(chromeShown)
+                // Ending early is always one tap away: then save to the journal or discard.
+                Button { showEndConfirm = true } label: {
+                    Label("End session", systemImage: "stop.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
                 .opacity(chromeShown ? 1 : 0)
                 .allowsHitTesting(chromeShown)
             }

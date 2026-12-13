@@ -199,12 +199,12 @@ public enum VoiceStyle: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .meditative: return "Meditative"
-        case .calm: return "Calm"
-        case .neutral: return "Neutral"
-        case .motivational: return "Motivational"
-        case .prayerful: return "Prayerful"
-        case .sleepy: return "Sleepy"
+        case .meditative: return tr("Meditative", "Meditativ")
+        case .calm: return tr("Calm", "Ruhig")
+        case .neutral: return tr("Neutral", "Neutral")
+        case .motivational: return tr("Motivational", "Motivierend")
+        case .prayerful: return tr("Prayerful", "Andächtig")
+        case .sleepy: return tr("Sleepy", "Schläfrig")
         }
     }
 
@@ -219,38 +219,50 @@ public enum VoiceStyle: String, Codable, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    /// Approximate speaking pace used for timing estimates.
+    /// Approximate speaking pace used for timing estimates (English; German is slower, see AppLanguage.paceFactor).
     public var wordsPerMinute: Double {
         switch self {
-        case .meditative: return 120
-        case .calm: return 135
+        case .meditative: return 116
+        case .calm: return 131
         case .neutral: return 150
         case .motivational: return 160
-        case .prayerful: return 115
-        case .sleepy: return 105
+        case .prayerful: return 111
+        case .sleepy: return 102
+        }
+    }
+
+    /// Silence between sentences – slow styles leave room to arrive.
+    public var sentenceGap: TimeInterval {
+        switch self {
+        case .meditative: return 0.7
+        case .calm: return 0.4
+        case .neutral: return 0.15
+        case .motivational: return 0
+        case .prayerful: return 0.8
+        case .sleepy: return 1.0
         }
     }
 
     public var elevenLabsSettings: ElevenLabsVoiceSettings {
         switch self {
-        case .meditative: return .init(stability: 0.75, similarityBoost: 0.8, style: 0.0, speed: 0.88)
-        case .calm: return .init(stability: 0.6, similarityBoost: 0.8, style: 0.1, speed: 0.93)
+        case .meditative: return .init(stability: 0.75, similarityBoost: 0.8, style: 0.0, speed: 0.85)
+        case .calm: return .init(stability: 0.6, similarityBoost: 0.8, style: 0.1, speed: 0.9)
         case .neutral: return .init(stability: 0.5, similarityBoost: 0.75, style: 0.0, speed: 1.0)
         case .motivational: return .init(stability: 0.35, similarityBoost: 0.8, style: 0.45, speed: 1.05)
-        case .prayerful: return .init(stability: 0.7, similarityBoost: 0.8, style: 0.15, speed: 0.88)
-        case .sleepy: return .init(stability: 0.85, similarityBoost: 0.8, style: 0.0, speed: 0.82)
+        case .prayerful: return .init(stability: 0.7, similarityBoost: 0.8, style: 0.15, speed: 0.85)
+        case .sleepy: return .init(stability: 0.85, similarityBoost: 0.8, style: 0.0, speed: 0.8)
         }
     }
 
     /// Relative to AVSpeechUtteranceDefaultSpeechRate (0.5).
     public var appleSpeechRate: Float {
         switch self {
-        case .meditative: return 0.42
-        case .calm: return 0.46
+        case .meditative: return 0.4
+        case .calm: return 0.45
         case .neutral: return 0.5
         case .motivational: return 0.53
-        case .prayerful: return 0.42
-        case .sleepy: return 0.38
+        case .prayerful: return 0.4
+        case .sleepy: return 0.36
         }
     }
 

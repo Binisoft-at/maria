@@ -2,6 +2,28 @@ import AVFoundation
 import Observation
 import MariaCore
 
+/// One clip = one sentence or one counted word of a speech item (see `SpeechScript.steps`).
+struct ClipRequest: Hashable, Sendable {
+    var text: String
+    var style: VoiceStyle
+    /// Neighbouring sentences – ElevenLabs keeps the intonation flowing across clips.
+    var previous: String?
+    var next: String?
+
+    static func == (a: ClipRequest, b: ClipRequest) -> Bool { a.text == b.text && a.style == b.style }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(text)
+        hasher.combine(style)
+    }
+}
+
+private struct ClipOutcome: Sendable {
+    var error: String?
+    /// Key rejected, quota used up or rate limited – stop asking.
+    var fatal = false
+}
+
 enum VoiceChoice: String, CaseIterable, Identifiable {
     case primary
     case alternate
@@ -33,8 +55,8 @@ final class VoiceService {
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
     @ObservationIgnored private let speechDelegate = SpeechDelegate()
     @ObservationIgnored private let playerDelegate = PlayerDelegate()
-    @ObservationIgnored private var finishHandler: (() -> Void)?
-    @ObservationIgnored private var pendingApplePieces: [SpeechPiece] = []
+    @ObservationIgnored private let sequencer = SpeechSequencer()
+    @ObservationIgnored private var lineDone: (() -> Void)?
     @ObservationIgnored private var previewPlayer: AVPlayer?
 
     init() {
@@ -48,10 +70,10 @@ final class VoiceService {
         hasAPIKey = !(Keychain.string(for: Self.keyAccount) ?? "").isEmpty
         synthesizer.delegate = speechDelegate
         speechDelegate.onFinish = { [weak self] in
-            Task { @MainActor in self?.appleUtteranceFinished() }
+            Task { @MainActor in self?.lineFinished() }
         }
         playerDelegate.onFinish = { [weak self] in
-            Task { @MainActor in self?.clipFinished() }
+            Task { @MainActor in self?.lineFinished() }
         }
     }
 
@@ -175,20 +197,38 @@ final class VoiceService {
         return dir
     }
 
-    func clipURL(for item: SpeechItem, voiceID: String) -> URL {
-        let key = Fingerprint.voiceClip(text: item.text, voiceID: voiceID, modelID: modelID, style: item.style)
+    static func clipRequests(_ items: [SpeechItem]) -> [ClipRequest] {
+        var seen = Set<ClipRequest>()
+        var out: [ClipRequest] = []
+        for item in items {
+            let texts = SpeechScript.steps(item.text, style: item.style).compactMap(\.text)
+            for (i, text) in texts.enumerated() {
+                let request = ClipRequest(
+                    text: text,
+                    style: item.style,
+                    previous: i > 0 ? texts[i - 1] : nil,
+                    next: i + 1 < texts.count ? texts[i + 1] : nil
+                )
+                if seen.insert(request).inserted { out.append(request) }
+            }
+        }
+        return out
+    }
+
+    func clipURL(text: String, style: VoiceStyle, voiceID: String) -> URL {
+        let key = Fingerprint.voiceClip(text: text, voiceID: voiceID, modelID: modelID, style: style)
         return Self.cacheDirectory.appendingPathComponent("\(key).mp3")
     }
 
-    func cachedClip(for item: SpeechItem, voiceID: String?) -> URL? {
+    func cachedClip(text: String, style: VoiceStyle, voiceID: String?) -> URL? {
         guard let voiceID else { return nil }
-        let url = clipURL(for: item, voiceID: voiceID)
+        let url = clipURL(text: text, style: style, voiceID: voiceID)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
-    func missingClips(_ items: [SpeechItem], voiceID: String?) -> [SpeechItem] {
+    func missingClips(_ items: [SpeechItem], voiceID: String?) -> [ClipRequest] {
         guard let voiceID else { return [] }
-        return items.filter { cachedClip(for: $0, voiceID: voiceID) == nil }
+        return Self.clipRequests(items).filter { cachedClip(text: $0.text, style: $0.style, voiceID: voiceID) == nil }
     }
 
     var cacheSizeText: String {
@@ -208,7 +248,7 @@ final class VoiceService {
         #endif
     }
 
-    /// Generates every missing clip. Returns the number of failures.
+    /// Generates every missing clip, two at a time. Returns the number of failures.
     func prepare(_ items: [SpeechItem], voiceID: String?, progress: @escaping (Double) -> Void) async -> (failed: Int, error: String?) {
         guard let voiceID, let key = apiKey else { return (0, nil) }
         let missing = missingClips(items, voiceID: voiceID)
@@ -218,39 +258,117 @@ final class VoiceService {
         }
         let client = ElevenLabsClient(apiKey: key)
         let model = modelID
+        let urls = missing.map { clipURL(text: $0.text, style: $0.style, voiceID: voiceID) }
+        var finished = 0
         var failed = 0
         var lastError: String?
-        for (index, item) in missing.enumerated() {
-            if Task.isCancelled { break }
-            let url = clipURL(for: item, voiceID: voiceID)
-            do {
-                let data = try await client.speech(text: item.text, voiceID: voiceID, modelID: model, style: item.style)
-                try data.write(to: url, options: .atomic)
-            } catch {
-                failed += 1
-                lastError = error.localizedDescription
-                if case ElevenLabsError.http(let code, _)? = error as? ElevenLabsError, code == 401 || code == 402 || code == 429 {
-                    failed += missing.count - index - 1
-                    break
+        var stopped = false
+        await withTaskGroup(of: ClipOutcome.self) { group in
+            var nextIndex = 0
+            while nextIndex < min(2, missing.count) {
+                let request = missing[nextIndex]
+                let url = urls[nextIndex]
+                nextIndex += 1
+                group.addTask {
+                    await VoiceService.generate(request, url: url, client: client, voiceID: voiceID, model: model)
                 }
             }
-            progress(Double(index + 1) / Double(missing.count))
+            while let outcome = await group.next() {
+                finished += 1
+                if let error = outcome.error {
+                    failed += 1
+                    lastError = error
+                    if outcome.fatal { stopped = true }
+                }
+                progress(Double(finished) / Double(missing.count))
+                if !stopped, !Task.isCancelled, nextIndex < missing.count {
+                    let request = missing[nextIndex]
+                    let url = urls[nextIndex]
+                    nextIndex += 1
+                    group.addTask {
+                        await VoiceService.generate(request, url: url, client: client, voiceID: voiceID, model: model)
+                    }
+                }
+            }
         }
+        if stopped { failed += missing.count - finished }
         self.lastError = lastError
         syncToWatch()
         return (failed, lastError)
     }
 
+    private nonisolated static func generate(_ request: ClipRequest, url: URL, client: ElevenLabsClient, voiceID: String, model: String) async -> ClipOutcome {
+        do {
+            let data = try await client.speech(
+                text: request.text, voiceID: voiceID, modelID: model, style: request.style,
+                previousText: request.previous, nextText: request.next
+            )
+            try data.write(to: url, options: .atomic)
+            return ClipOutcome()
+        } catch {
+            var fatal = false
+            if case ElevenLabsError.http(let code, _)? = error as? ElevenLabsError, code == 401 || code == 402 || code == 429 {
+                fatal = true
+            }
+            return ClipOutcome(error: error.localizedDescription, fatal: fatal)
+        }
+    }
+
+    /// The short lines Apple Watch speaks on its own (breathing cues) – generated here in the phone's
+    /// ElevenLabs voices so the watch speaks them with the same voice (e.g. Dallin) instead of an Apple voice.
+    func prepareWatchPhrases() async {
+        guard usesElevenLabs else { return }
+        var voiceIDs: [String] = []
+        for id in [primaryVoiceID, alternateVoiceID] where !id.isEmpty && !voiceIDs.contains(id) {
+            voiceIDs.append(id)
+        }
+        let items = WatchPhrases.items
+        for id in voiceIDs where !missingClips(items, voiceID: id).isEmpty {
+            _ = await prepare(items, voiceID: id) { _ in }
+        }
+    }
+
     // MARK: Playback
 
-    var isSpeaking: Bool { (player?.isPlaying ?? false) || synthesizer.isSpeaking }
+    /// The voice is busy with a line, including its pauses and counted beats.
+    var isSpeaking: Bool { sequencer.isActive }
 
-    /// Speaks an item with the given ElevenLabs voice if a clip exists, otherwise with the Apple voice.
+    /// Speaks an item sentence by sentence – ElevenLabs clips where they exist, otherwise the Apple voice –
+    /// with the style's pauses between sentences and counts on their beat.
     func speak(_ item: SpeechItem, voiceID: String?, volume: Float, onFinish: @escaping () -> Void) {
         stop()
-        finishHandler = onFinish
         AudioSessionManager.activate()
-        if let url = cachedClip(for: item, voiceID: voiceID) {
+        let steps = SpeechScript.steps(item.text, style: item.style)
+        sequencer.run(steps, speak: { [weak self] text, done in
+            self?.speakLine(text, style: item.style, voiceID: voiceID, volume: volume, done: done)
+        }, onFinish: onFinish)
+    }
+
+    func pause() {
+        sequencer.pause()
+        player?.pause()
+        if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
+    }
+
+    func resume() {
+        player?.play()
+        if synthesizer.isPaused { synthesizer.continueSpeaking() }
+        sequencer.resume()
+    }
+
+    func stop() {
+        sequencer.cancel()
+        lineDone = nil
+        player?.stop()
+        player = nil
+        if synthesizer.isSpeaking || synthesizer.isPaused {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+    }
+
+    private func speakLine(_ text: String, style: VoiceStyle, voiceID: String?, volume: Float, done: @escaping () -> Void) {
+        lineDone = done
+        if let url = cachedClip(text: text, style: style, voiceID: voiceID) {
             do {
                 let player = try AVAudioPlayer(contentsOf: url)
                 player.delegate = playerDelegate
@@ -263,84 +381,31 @@ final class VoiceService {
                 print("[Maria] Could not play clip: \(error)")
             }
         }
-        speakWithApple(item, volume: volume)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * (style.appleSpeechRate / 0.5)
+        utterance.pitchMultiplier = style.applePitch
+        utterance.volume = volume
+        utterance.voice = appleVoice
+        synthesizer.speak(utterance)
     }
 
-    func pause() {
-        player?.pause()
-        if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
-    }
-
-    func resume() {
-        player?.play()
-        if synthesizer.isPaused { synthesizer.continueSpeaking() }
-    }
-
-    func stop() {
-        finishHandler = nil
-        player?.stop()
+    private func lineFinished() {
         player = nil
-        pendingApplePieces = []
-        if synthesizer.isSpeaking || synthesizer.isPaused {
-            synthesizer.stopSpeaking(at: .immediate)
-        }
-    }
-
-    private func clipFinished() {
-        let handler = finishHandler
-        finishHandler = nil
-        player = nil
-        handler?()
-    }
-
-    private func speakWithApple(_ item: SpeechItem, volume: Float) {
-        let pieces = SpeechScript.pieces(item.text)
-        var utterances: [AVSpeechUtterance] = []
-        for piece in pieces {
-            switch piece {
-            case .text(let text):
-                let u = AVSpeechUtterance(string: text)
-                u.rate = AVSpeechUtteranceDefaultSpeechRate * (item.style.appleSpeechRate / 0.5)
-                u.pitchMultiplier = item.style.applePitch
-                u.volume = volume
-                u.voice = appleVoice
-                u.postUtteranceDelay = 0.25
-                utterances.append(u)
-            case .pause(let seconds):
-                if let last = utterances.last {
-                    last.postUtteranceDelay += seconds
-                } else {
-                    let u = AVSpeechUtterance(string: " ")
-                    u.postUtteranceDelay = seconds
-                    u.volume = 0
-                    utterances.append(u)
-                }
-            }
-        }
-        guard !utterances.isEmpty else {
-            clipFinished()
-            return
-        }
-        speechDelegate.remaining = utterances.count
-        for u in utterances { synthesizer.speak(u) }
-    }
-
-    private func appleUtteranceFinished() {
-        speechDelegate.remaining -= 1
-        if speechDelegate.remaining <= 0 { clipFinished() }
+        let done = lineDone
+        lineDone = nil
+        done?()
     }
 
     var appleVoice: AVSpeechSynthesisVoice? {
         SpeechVoices.best(preferring: appleVoiceID)
     }
 
-    /// Natural English voices, best quality first (no novelty or robotic voices).
+    /// Natural voices in the app's language, best quality first (no novelty or robotic voices).
     static var bestAppleVoices: [AVSpeechSynthesisVoice] { SpeechVoices.ranked }
 }
 
 private final class SpeechDelegate: NSObject, AVSpeechSynthesizerDelegate {
     var onFinish: (() -> Void)?
-    var remaining = 0
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         onFinish?()

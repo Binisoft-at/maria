@@ -170,13 +170,13 @@ extension PracticeSpec {
         let n = max(1, cycles)
         let guided = PracticeSpec(
             id: "breathe-\(pattern.notation)-\(n)\(quick ? "-quick" : "")",
-            title: "\(name) Breathing",
-            subtitle: "\(n) cycles · \(pattern.summary)",
+            title: tr("\(name) Breathing", name),
+            subtitle: tr("\(n) cycles · \(pattern.summary)", "\(n) Runden · \(pattern.summary)"),
             kind: .breathing,
             segments: [
-                Segment(id: UUID(uuidString: "6D617269-6172-7269-7665-000000000001")!, kind: .speak, title: "Arrive", duration: 10, text: "Sit tall and soft. Follow the circle."),
+                Segment(id: UUID(uuidString: "6D617269-6172-7269-7665-000000000001")!, kind: .speak, title: tr("Arrive", "Ankommen"), duration: 10, text: tr("Sit tall and soft. Follow the circle.", "Sitz aufrecht und weich. Folge dem Kreis.")),
                 Segment(id: UUID(uuidString: "6D617269-6272-6561-7468-000000000002")!, kind: .breathe, title: name, duration: (Double(n) * pattern.cycleDuration * 10).rounded() / 10, caption: pattern.summary, breath: pattern),
-                Segment(id: UUID(uuidString: "6D617269-7365-7474-6C65-000000000003")!, kind: .rest, title: "Settle", duration: 10, text: "Let the breath return to its own rhythm."),
+                Segment(id: UUID(uuidString: "6D617269-7365-7474-6C65-000000000003")!, kind: .rest, title: tr("Settle", "Nachspüren"), duration: 10, text: tr("Let the breath return to its own rhythm.", "Lass den Atem zu seinem eigenen Rhythmus zurückfinden.")),
             ],
             style: .calm,
             soundscape: soundscape,

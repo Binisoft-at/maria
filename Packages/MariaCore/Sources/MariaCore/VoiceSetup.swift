@@ -51,13 +51,26 @@ public struct VoiceSetup: Codable, Hashable, Sendable {
         }
     }
 
-    /// File name of a cached clip (the same on phone and watch).
-    public func clipFileName(for item: SpeechItem, voiceID: String) -> String {
-        Fingerprint.voiceClip(text: item.text, voiceID: voiceID, modelID: modelID, style: item.style) + ".mp3"
+    /// File name of a cached clip (the same on phone and watch). One clip holds one sentence or counted word.
+    public func clipFileName(text: String, style: VoiceStyle, voiceID: String) -> String {
+        Fingerprint.voiceClip(text: text, voiceID: voiceID, modelID: modelID, style: style) + ".mp3"
     }
 
     /// Spoken breathing cues use a calm voice – a neutral one in motivational practices (same rule as the phone).
     public static func breathCue(_ phase: BreathPhase, practiceStyle: VoiceStyle) -> SpeechItem {
         SpeechItem(id: "breath-\(phase.rawValue)", text: phase.spokenCue, style: practiceStyle == .motivational ? .neutral : .calm)
+    }
+}
+
+/// The lines Apple Watch speaks on its own. The phone generates them in its ElevenLabs voices and sends them over.
+public enum WatchPhrases {
+    public static var items: [SpeechItem] {
+        var items: [SpeechItem] = []
+        for style in [VoiceStyle.calm, .neutral] {
+            for phase in BreathPhase.allCases {
+                items.append(SpeechItem(id: "watch-\(phase.rawValue)-\(style.rawValue)", text: phase.spokenCue, style: style))
+            }
+        }
+        return items
     }
 }

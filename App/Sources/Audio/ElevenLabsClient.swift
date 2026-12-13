@@ -102,9 +102,11 @@ struct ElevenLabsClient {
         )
     }
 
-    func speech(text: String, voiceID: String, modelID: String, style: VoiceStyle) async throws -> Data {
+    /// `previousText`/`nextText` are the neighbouring sentences: the voice keeps its intonation across clips.
+    func speech(text: String, voiceID: String, modelID: String, style: VoiceStyle,
+                previousText: String? = nil, nextText: String? = nil) async throws -> Data {
         let settings = style.elevenLabsSettings
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "text": SpeechScript.elevenLabsText(text),
             "model_id": modelID,
             "voice_settings": [
@@ -115,6 +117,8 @@ struct ElevenLabsClient {
                 "speed": settings.speed,
             ],
         ]
+        if let previousText, !previousText.isEmpty { body["previous_text"] = SpeechScript.plainText(previousText) }
+        if let nextText, !nextText.isEmpty { body["next_text"] = SpeechScript.plainText(nextText) }
         let data = try JSONSerialization.data(withJSONObject: body)
         var components = URLComponents(url: base.appendingPathComponent("v1/text-to-speech/\(voiceID)"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "output_format", value: "mp3_44100_128")]

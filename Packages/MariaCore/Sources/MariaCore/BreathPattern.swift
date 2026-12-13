@@ -9,22 +9,22 @@ public enum BreathPhase: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .inhale: return "Breathe in"
-        case .topUp: return "Sip in"
-        case .holdIn: return "Hold"
-        case .exhale: return "Breathe out"
-        case .holdOut: return "Rest"
+        case .inhale: return tr("Inhale", "Einatmen")
+        case .topUp: return tr("Sip in", "Nachatmen")
+        case .holdIn: return tr("Hold", "Halten")
+        case .exhale: return tr("Exhale", "Ausatmen")
+        case .holdOut: return tr("Let go", "Loslassen")
         }
     }
 
     /// Very short spoken cue used for voice guidance of the first cycles.
     public var spokenCue: String {
         switch self {
-        case .inhale: return "Breathe in"
-        case .topUp: return "And a little more"
-        case .holdIn: return "Hold"
-        case .exhale: return "And out"
-        case .holdOut: return "Rest"
+        case .inhale: return tr("Inhale", "Einatmen")
+        case .topUp: return tr("A little more", "Noch etwas ein")
+        case .holdIn: return tr("Hold", "Halten")
+        case .exhale: return tr("Exhale", "Ausatmen")
+        case .holdOut: return tr("Let go", "Loslassen")
         }
     }
 }
@@ -83,10 +83,11 @@ public struct BreathPattern: Codable, Hashable, Sendable {
     public var summary: String {
         func n(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v) }
         var parts: [String] = []
-        parts.append(topUp > 0 ? "In \(n(inhale))+\(n(topUp))" : "In \(n(inhale))")
-        if holdIn > 0 { parts.append("Hold \(n(holdIn))") }
-        parts.append("Out \(n(exhale))")
-        if holdOut > 0 { parts.append("Hold \(n(holdOut))") }
+        let inWord = tr("In", "Ein"), holdWord = tr("Hold", "Halten"), outWord = tr("Out", "Aus")
+        parts.append(topUp > 0 ? "\(inWord) \(n(inhale))+\(n(topUp))" : "\(inWord) \(n(inhale))")
+        if holdIn > 0 { parts.append("\(holdWord) \(n(holdIn))") }
+        parts.append("\(outWord) \(n(exhale))")
+        if holdOut > 0 { parts.append("\(holdWord) \(n(holdOut))") }
         return parts.joined(separator: " · ")
     }
 
@@ -218,12 +219,56 @@ extension BreathPattern {
     public static let longExhale = BreathPattern(inhale: 4, exhale: 6)
     public static let energize = BreathPattern(inhale: 4, exhale: 2)
 
-    public static let presets: [NamedBreathPattern] = [
-        NamedBreathPattern(id: "coherent", name: "Coherent", purpose: "Balance · 5.5 breaths a minute", pattern: .coherent, symbol: "heart.circle"),
-        NamedBreathPattern(id: "box", name: "Box", purpose: "Steady focus under pressure", pattern: .box, symbol: "square"),
-        NamedBreathPattern(id: "sigh", name: "Physiological Sigh", purpose: "Fastest way to calm down", pattern: .sigh, symbol: "wind"),
-        NamedBreathPattern(id: "long-exhale", name: "Long Exhale", purpose: "Soothe the nervous system", pattern: .longExhale, symbol: "arrow.down.right.circle"),
-        NamedBreathPattern(id: "478", name: "4-7-8", purpose: "Wind down for sleep", pattern: .relax478, symbol: "moon.zzz"),
-        NamedBreathPattern(id: "energize", name: "Energize", purpose: "Wake up, gently", pattern: .energize, symbol: "bolt"),
-    ]
+    public static var presets: [NamedBreathPattern] { [
+        NamedBreathPattern(id: "coherent", name: tr("Coherent", "Kohärentes Atmen"), purpose: tr("Balance · 5.5 breaths a minute", "Balance · 5,5 Atemzüge pro Minute"), pattern: .coherent, symbol: "heart.circle"),
+        NamedBreathPattern(id: "box", name: tr("Box", "Box-Atmung"), purpose: tr("Steady focus under pressure", "Ruhiger Fokus unter Druck"), pattern: .box, symbol: "square"),
+        NamedBreathPattern(id: "sigh", name: tr("Physiological Sigh", "Physiologischer Seufzer"), purpose: tr("Fastest way to calm down", "Am schnellsten ruhig werden"), pattern: .sigh, symbol: "wind"),
+        NamedBreathPattern(id: "long-exhale", name: tr("Long Exhale", "Lange Ausatmung"), purpose: tr("Soothe the nervous system", "Beruhigt das Nervensystem"), pattern: .longExhale, symbol: "arrow.down.right.circle"),
+        NamedBreathPattern(id: "478", name: tr("4-7-8", "4-7-8-Atmung"), purpose: tr("Wind down for sleep", "Runterkommen zum Schlafen"), pattern: .relax478, symbol: "moon.zzz"),
+        NamedBreathPattern(id: "energize", name: tr("Energize", "Energie-Atmung"), purpose: tr("Wake up, gently", "Sanft wach werden"), pattern: .energize, symbol: "bolt"),
+    ] }
+
+    /// The preset with the same rhythm, if any.
+    public var preset: NamedBreathPattern? {
+        BreathPattern.presets.first { $0.pattern.notation == notation }
+    }
+}
+
+/// The breathing someone uses most: the preset with the most sessions in the last 14 days
+/// (ties: the one used most recently). Sessions from iPhone and watch count alike.
+public enum BreathingFavorite {
+    public struct Use: Sendable {
+        public var pattern: BreathPattern
+        public var date: Date
+
+        public init(pattern: BreathPattern, date: Date) {
+            self.pattern = pattern
+            self.date = date
+        }
+    }
+
+    public static func favorite(from uses: [Use], now: Date = Date(), days: Int = 14) -> NamedBreathPattern? {
+        let since = now.addingTimeInterval(-Double(days) * 86_400)
+        var counts: [String: (count: Int, last: Date)] = [:]
+        for use in uses where use.date >= since && use.date <= now.addingTimeInterval(60) {
+            guard let preset = use.pattern.preset else { continue }
+            let entry = counts[preset.id] ?? (0, .distantPast)
+            counts[preset.id] = (entry.count + 1, max(entry.last, use.date))
+        }
+        guard let best = counts.max(by: { a, b in
+            a.value.count != b.value.count ? a.value.count < b.value.count : a.value.last < b.value.last
+        }) else { return nil }
+        return BreathPattern.presets.first { $0.id == best.key }
+    }
+
+    /// The rhythm of a breathing session, from the id it was logged with: "breathe-4-0-6-0-5-quick" (quick breathing)
+    /// or a library practice's id (its first breathing segment).
+    public static func pattern(forPracticeID id: String, library: [PracticeSpec]) -> BreathPattern? {
+        if id.hasPrefix("breathe-") {
+            let rest = String(id.dropFirst("breathe-".count))
+            return BreathPattern.presets.map(\.pattern).first { rest.hasPrefix($0.notation + "-") }
+        }
+        guard let spec = library.first(where: { $0.id == id }) else { return nil }
+        return spec.segments.first(where: { $0.kind == .breathe })?.breath
+    }
 }

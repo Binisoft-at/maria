@@ -254,4 +254,29 @@ final class AudioAndInsightTests: XCTestCase {
         XCTAssertEqual(cycle.breakPracticeID(afterBlock: 2), "ultra-rest-long")
         XCTAssertEqual(cycle.breakPracticeID(afterBlock: 3), "ultra-rest-short")
     }
+
+    func testImportStretchesSegmentsThatCannotHoldTheirSpeech() {
+        let long = Array(repeating: "Let the body grow heavy and warm.", count: 6).joined(separator: " ")
+        let spec = PracticeSpec(
+            id: "fit",
+            title: "Fit",
+            segments: [
+                Segment(kind: .speak, title: "Talk", duration: 10, text: long, style: .calm),
+                Segment(kind: .rest, title: "Rest", duration: 60),
+            ],
+            cues: [Cue(at: 5, text: "Early"), Cue(at: 30, text: "Later")],
+            style: .calm
+        )
+        let fitted = spec.fittedToSpeech(language: .en)
+        let spoken = SpeechScript.estimatedDuration(long, style: .calm, language: .en)
+        XCTAssertGreaterThanOrEqual(fitted.segments[0].duration, spoken)
+        XCTAssertEqual(fitted.segments[0].duration.truncatingRemainder(dividingBy: 5), 0)
+        XCTAssertEqual(fitted.segments[1].duration, 60)
+        let added = fitted.segments[0].duration - 10
+        XCTAssertEqual(fitted.cues[0].at, 5)
+        XCTAssertEqual(fitted.cues[1].at, 30 + added)
+        // Nothing to do when everything fits.
+        let short = PracticeSpec(id: "ok", title: "Ok", segments: [Segment(kind: .speak, title: "Hi", duration: 30, text: "Hello.")])
+        XCTAssertEqual(short.fittedToSpeech(language: .en), short)
+    }
 }

@@ -65,8 +65,12 @@ One file can contain practices with their timeline, spoken cues, field notes, si
 
 ## Spoken text markup
 
-- `[pause 2s]` (or `[pause]` = 1.5 s, `[breath]` = 3 s) – deliberate pauses. ElevenLabs receives `<break time="2.0s" />`.
+- `[pause 2s]` (or `[pause]` = 1.5 s, `[breath]` = 3 s) – deliberate pauses, kept exactly.
 - `…` – natural short pause.
+- `[count 10]` – counts 1 to 10, one number per second, in the app's language. `[count 10 every 6s]` – one number every 6 s (e.g. per breath). `[countdown 5]` or `[count 5 to 1]` – counts down. German works too: `[zählen 10 alle 6s]`.
+- Three or more numbers written in a row ("One… two… three…", "1, 2, 3") are also spoken on a one-second beat.
+- The voice speaks sentence by sentence and leaves a short pause after each sentence – longer in slow styles (sleepy 1 s, prayerful 0.8 s, meditative 0.7 s, calm 0.4 s).
+- Timing: Maria estimates the spoken length (words, pauses, counts, the pauses between sentences; German about 12 % slower). If the text of a segment doesn't fit, the import lengthens that segment (to the next 5 s) and moves later cues along, so the voice never runs into the next part.
 - Keep text shorter than its segment: ~2 words/second for calm speech, ~1.7 for sleepy. Maria warns on import when text is too long or two lines would overlap.
 
 ## Breathing patterns

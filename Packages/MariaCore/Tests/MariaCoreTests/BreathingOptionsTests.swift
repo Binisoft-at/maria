@@ -155,12 +155,34 @@ final class BreathingOptionsTests: XCTestCase {
         off.usesElevenLabs = false
         XCTAssertNil(off.voiceID(forPracticeVoice: "abc123"))
 
-        let item = SpeechItem(id: "x", text: "Breathe in", style: .calm)
-        XCTAssertEqual(setup.clipFileName(for: item, voiceID: "dallin"), Fingerprint.voiceClip(text: "Breathe in", voiceID: "dallin", modelID: "m", style: .calm) + ".mp3")
+        XCTAssertEqual(setup.clipFileName(text: "Breathe in", style: .calm, voiceID: "dallin"), Fingerprint.voiceClip(text: "Breathe in", voiceID: "dallin", modelID: "m", style: .calm) + ".mp3")
+        XCTAssertEqual(WatchPhrases.items.count, BreathPhase.allCases.count * 2)
         XCTAssertEqual(VoiceSetup.breathCue(.inhale, practiceStyle: .motivational).style, .neutral)
         XCTAssertEqual(VoiceSetup.breathCue(.exhale, practiceStyle: .sleepy).style, .calm)
 
         let decoded = try? JSONDecoder().decode(VoiceSetup.self, from: JSONEncoder().encode(setup))
         XCTAssertEqual(decoded, setup)
+    }
+
+    func testFavoriteBreathingIsMostUsedInTwoWeeks() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let day: TimeInterval = 86_400
+        let uses = [
+            BreathingFavorite.Use(pattern: .box, date: now.addingTimeInterval(-3600)),
+            BreathingFavorite.Use(pattern: .coherent, date: now.addingTimeInterval(-7200)),
+            BreathingFavorite.Use(pattern: .coherent, date: now.addingTimeInterval(-3 * day)),
+            BreathingFavorite.Use(pattern: .box, date: now.addingTimeInterval(-20 * day)),
+            BreathingFavorite.Use(pattern: .box, date: now.addingTimeInterval(-21 * day)),
+        ]
+        XCTAssertEqual(BreathingFavorite.favorite(from: uses, now: now)?.id, "coherent")
+        XCTAssertNil(BreathingFavorite.favorite(from: [], now: now))
+        // A tie goes to the most recent one.
+        let tie = [
+            BreathingFavorite.Use(pattern: .coherent, date: now.addingTimeInterval(-2 * day)),
+            BreathingFavorite.Use(pattern: .relax478, date: now.addingTimeInterval(-1 * day)),
+        ]
+        XCTAssertEqual(BreathingFavorite.favorite(from: tie, now: now)?.id, "478")
+        XCTAssertEqual(BreathingFavorite.pattern(forPracticeID: "breathe-4-4-4-4-6-quick", library: [])?.notation, BreathPattern.box.notation)
+        XCTAssertEqual(BreathingFavorite.pattern(forPracticeID: "breathe-4-0-6-0-5", library: [])?.notation, BreathPattern.longExhale.notation)
     }
 }

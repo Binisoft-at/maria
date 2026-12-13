@@ -12,6 +12,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private static let sentKey = "watch.sentClips"
     private static let contextKey = "voiceSetup"
     private static let breathingKey = "breathing"
+    private static let languageKey = "language"
     /// Enough for every practice in a normal library; newest clips go first.
     private static let maxQueued = 400
 
@@ -49,7 +50,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             UserDefaults.standard.removeObject(forKey: Self.sentKey)
             return
         }
-        var context: [String: Any] = [Self.breathingKey: BreathingStore.all()]
+        var context: [String: Any] = [Self.breathingKey: BreathingStore.all(), Self.languageKey: AppLanguage.current.rawValue]
         if let setup, let data = try? JSONEncoder().encode(setup) { context[Self.contextKey] = data }
         do {
             try session.updateApplicationContext(context)

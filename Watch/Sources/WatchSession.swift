@@ -19,6 +19,10 @@ final class WatchSessionModel: Identifiable {
     private(set) var isPaused = false
     private(set) var isFinished = false
     private(set) var startedAt = Date()
+    /// 3 … 2 … 1 before the first breath; nil once the session runs.
+    private(set) var countdown: Int?
+    /// Spoken breath cues for this many cycles (Int.max = every cycle).
+    let cueCycles: Int
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private var timer: Timer?
@@ -30,11 +34,15 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private var started = false
 
-    init(spec: PracticeSpec, practice: Practice?, context: ModelContext) {
+    @ObservationIgnored private let countdownSeconds: Int
+
+    init(spec: PracticeSpec, practice: Practice?, context: ModelContext, countdown: Int = 0, cueCycles: Int = 2) {
         self.spec = spec
         self.timeline = Timeline(spec: spec)
         self.practice = practice
         self.context = context
+        self.countdownSeconds = countdown
+        self.cueCycles = cueCycles
     }
 
     var remaining: TimeInterval { max(0, timeline.duration - elapsed) }
@@ -45,12 +53,32 @@ final class WatchSessionModel: Identifiable {
         // onAppear can fire again (e.g. after the wrist is raised) – start only once.
         guard !started else { return }
         started = true
-        startedAt = Date()
-        clockStart = Date()
-        accumulated = 0
         runtime.start()
         audio.prepare(for: spec)
         audio.start()
+        guard countdownSeconds > 0 else {
+            run()
+            return
+        }
+        // Just a short countdown, then straight into the first inhale.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            for n in stride(from: self.countdownSeconds, through: 1, by: -1) {
+                guard !self.isFinished else { return }
+                self.countdown = n
+                WKInterfaceDevice.current().play(.click)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+            guard !self.isFinished else { return }
+            self.countdown = nil
+            self.run()
+        }
+    }
+
+    private func run() {
+        startedAt = Date()
+        clockStart = Date()
+        accumulated = 0
         WKInterfaceDevice.current().play(.start)
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -60,6 +88,7 @@ final class WatchSessionModel: Identifiable {
     }
 
     func togglePause() {
+        guard countdown == nil else { return }
         if isPaused {
             clockStart = Date()
             isPaused = false
@@ -108,10 +137,10 @@ final class WatchSessionModel: Identifiable {
                 case .holdIn, .holdOut: audio.chime(.hold)
                 case .topUp: break
                 }
-                // Spoken cues for the first two cycles of a breathing segment, unless a line is still playing
-                // or the segment's own text is about to start.
+                // Spoken cues (Inhale · Hold · Exhale · Let go) for the chosen number of cycles, unless a line
+                // is still playing or the segment's own text is about to start.
                 let segmentSpeaks = current.elapsed < 1 && !(segment?.text.isEmpty ?? true)
-                if state.cycle < 2, !audio.isSpeaking, !segmentSpeaks {
+                if state.cycle < cueCycles, !audio.isSpeaking, !segmentSpeaks {
                     audio.speak(VoiceSetup.breathCue(state.phase, practiceStyle: spec.style), gain: 0.85)
                 }
             }
@@ -201,6 +230,18 @@ struct WatchSessionView: View {
                     Button("Done", action: onClose).buttonStyle(.glassProminent)
                 }
                 .foregroundStyle(.white)
+            } else if let count = model.countdown {
+                VStack(spacing: 4) {
+                    Text("\(count)")
+                        .font(.system(size: 64, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.easeOut(duration: 0.25), value: count)
+                    Text(BreathPhase.inhale.title)
+                        .font(.caption)
+                        .opacity(0.8)
+                }
+                .foregroundStyle(.white)
             } else {
                 VStack(spacing: 6) {
                     if let breath = model.breath {
@@ -210,7 +251,13 @@ struct WatchSessionView: View {
                             .frame(width: 96, height: 96)
                             .scaleEffect(breath.orbScale)
                             .animation(.easeInOut(duration: 0.15), value: breath.orbScale)
-                            .overlay(Text(breath.phase.title).font(.caption2.weight(.semibold)))
+                            .overlay(
+                                Text(breath.phase.title)
+                                    .font(.system(.headline, design: .rounded))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.6)
+                                    .padding(.horizontal, 6)
+                            )
                     } else {
                         Text(model.segment?.title ?? "")
                             .font(.headline)
