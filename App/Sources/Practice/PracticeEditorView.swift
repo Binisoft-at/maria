@@ -34,32 +34,32 @@ struct PracticeEditorView: View {
         let id = "custom-\(UUID().uuidString.prefix(8).lowercased())"
         switch kind {
         case .breakProtocol:
-            return PracticeSpec(id: id, title: "New Break", subtitle: "", kind: .breakProtocol, segments: [
-                Segment(kind: .speak, title: "Arrive", duration: 30, text: "Stop. Phone face down. [pause 2s] Let the shoulders drop.", bell: BellPlan(atStart: true)),
-                Segment(kind: .rest, title: "Rest", duration: 180, text: "Nothing to do. Let thoughts come and go."),
-                Segment(kind: .activity, title: "Move", duration: 300, text: "Time to move. Go straight into it.", bell: BellPlan(atStart: true)),
+            return PracticeSpec(id: id, title: String(localized: "New Break"), subtitle: "", kind: .breakProtocol, segments: [
+                Segment(kind: .speak, title: String(localized: "Arrive"), duration: 30, text: String(localized: "Stop. Phone face down. [pause 2s] Let the shoulders drop."), bell: BellPlan(atStart: true)),
+                Segment(kind: .rest, title: String(localized: "Rest"), duration: 180, text: String(localized: "Nothing to do. Let thoughts come and go.")),
+                Segment(kind: .activity, title: String(localized: "Move"), duration: 300, text: String(localized: "Time to move. Go straight into it."), bell: BellPlan(atStart: true)),
             ])
         case .breathing:
-            return PracticeSpec(id: id, title: "New Breathing", kind: .breathing, segments: [
-                Segment(kind: .speak, title: "Arrive", duration: 15, text: "Sit tall and soft. Follow the circle."),
-                Segment(kind: .breathe, title: "Breathe", duration: 240, breath: .coherent),
-                Segment(kind: .rest, title: "Settle", duration: 15, text: "Let the breath return to its own rhythm."),
+            return PracticeSpec(id: id, title: String(localized: "New Breathing"), kind: .breathing, segments: [
+                Segment(kind: .speak, title: String(localized: "Arrive"), duration: 15, text: String(localized: "Sit tall and soft. Follow the circle.")),
+                Segment(kind: .breathe, title: String(localized: "Breathe"), duration: 240, breath: .coherent),
+                Segment(kind: .rest, title: String(localized: "Settle"), duration: 15, text: String(localized: "Let the breath return to its own rhythm.")),
             ])
         case .prayer:
-            return PracticeSpec(id: id, title: "New Prayer", kind: .prayer, segments: [
-                Segment(kind: .speak, title: "Be still", duration: 30, text: "Let's be still for a moment."),
-                Segment(kind: .prayer, title: "Prayer", duration: 90, text: ""),
-                Segment(kind: .rest, title: "Silence", duration: 60),
+            return PracticeSpec(id: id, title: String(localized: "New Prayer"), kind: .prayer, segments: [
+                Segment(kind: .speak, title: String(localized: "Be still"), duration: 30, text: String(localized: "Let's be still for a moment.")),
+                Segment(kind: .prayer, title: String(localized: "Prayer"), duration: 90, text: ""),
+                Segment(kind: .rest, title: String(localized: "Silence"), duration: 60),
             ])
         case .timer:
-            return PracticeSpec(id: id, title: "Silent Timer", kind: .timer, segments: [
-                Segment(kind: .timer, title: "Sit", duration: 600, bell: BellPlan(atStart: true)),
+            return PracticeSpec(id: id, title: String(localized: "Silent Timer"), kind: .timer, segments: [
+                Segment(kind: .timer, title: String(localized: "Sit"), duration: 600, bell: BellPlan(atStart: true)),
             ])
         default:
-            return PracticeSpec(id: id, title: "New Session", kind: kind, segments: [
-                Segment(kind: .speak, title: "Arrive", duration: 60, text: "Find a comfortable position and close your eyes."),
-                Segment(kind: .rest, title: "Rest", duration: 240),
-                Segment(kind: .speak, title: "Return", duration: 60, text: "Slowly come back. Open your eyes when you're ready."),
+            return PracticeSpec(id: id, title: String(localized: "New Session"), kind: kind, segments: [
+                Segment(kind: .speak, title: String(localized: "Arrive"), duration: 60, text: String(localized: "Find a comfortable position and close your eyes.")),
+                Segment(kind: .rest, title: String(localized: "Rest"), duration: 240),
+                Segment(kind: .speak, title: String(localized: "Return"), duration: 60, text: String(localized: "Slowly come back. Open your eyes when you're ready.")),
             ])
         }
     }
@@ -284,7 +284,7 @@ struct PracticeEditorView: View {
         let hidden = (target.collections ?? []).filter(\.isHidden)
         target.collections = collections.filter { !$0.isHidden && selectedCollections.contains($0.name) } + hidden
         try? context.save()
-        app.show(practice == nil ? "Created “\(final.title)”" : "Saved")
+        app.show(practice == nil ? String(localized: "Created “\(final.title)”") : String(localized: "Saved"))
         dismiss()
         if thenPlay {
             // The player is a full-screen cover; it can only appear once this sheet is gone.
@@ -391,7 +391,7 @@ struct SegmentEditorView: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(segment.title.isEmpty ? "Segment" : segment.title)
+            .navigationTitle(segment.title.isEmpty ? String(localized: "Segment") : segment.title)
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -441,7 +441,7 @@ struct CollectionEditorView: View {
                             context.insert(PracticeCollection(name: trimmed, symbol: symbol, palette: palette, sortIndex: collections.count))
                         }
                         try? context.save()
-                        app.show("Collection “\(name)” created")
+                        app.show(String(localized: "Collection “\(name)” created"))
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

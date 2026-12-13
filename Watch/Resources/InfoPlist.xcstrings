@@ -1,0 +1,38 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSHealthShareUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria liest deine Achtsamkeitsminuten, damit dein Tagebuch und Apple Health dasselbe erzählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria reads your mindful minutes so your journal and Apple Health tell the same story."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria speichert abgeschlossene Sitzungen als Achtsamkeitsminuten in Apple Health."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria saves finished sessions as mindful minutes in Apple Health."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

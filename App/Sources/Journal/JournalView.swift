@@ -147,7 +147,7 @@ struct JournalView: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
-    private func tile(_ value: String, _ label: String, _ symbol: String, _ tint: Color) -> some View {
+    private func tile(_ value: String, _ label: LocalizedStringKey, _ symbol: String, _ tint: Color) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
                 Image(systemName: symbol).font(.caption).foregroundStyle(tint)
@@ -397,7 +397,7 @@ struct LogEditorView: View {
         }
         try? context.save()
         SharedSummary.update(context: context)
-        app.show(log == nil ? "Logged \(Int(minutes)) min" : "Saved")
+        app.show(log == nil ? String(localized: "Logged \(Int(minutes)) min") : String(localized: "Saved"))
         dismiss()
     }
 }

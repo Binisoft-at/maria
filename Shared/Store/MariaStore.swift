@@ -18,7 +18,7 @@ enum MariaStore {
         case localOnly(String)
     }
 
-    private(set) static var syncState: SyncState = .localOnly("Not started")
+    private(set) static var syncState: SyncState = .localOnly(String(localized: "Not started"))
 
     @MainActor
     static let shared: ModelContainer = makeContainer()
@@ -58,7 +58,7 @@ enum MariaStore {
             return try ModelContainer(for: schema, configurations: [local])
         } catch {
             print("[Maria] Local store failed: \(error). Using memory only.")
-            syncState = .localOnly("Memory only: \(error.localizedDescription)")
+            syncState = .localOnly(String(localized: "Memory only: \(error.localizedDescription)"))
             let memory = ModelConfiguration("Maria-Memory", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
             // swiftlint:disable:next force_try
             return try! ModelContainer(for: schema, configurations: [memory])
@@ -67,8 +67,8 @@ enum MariaStore {
 
     static var syncDescription: String {
         switch syncState {
-        case .iCloud(let id): return "Syncing with iCloud (\(id))"
-        case .localOnly(let reason): return "On this device only – \(reason)"
+        case .iCloud(let id): return String(localized: "Syncing with iCloud (\(id))")
+        case .localOnly(let reason): return String(localized: "On this device only – \(reason)")
         }
     }
 

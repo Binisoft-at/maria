@@ -157,7 +157,7 @@ final class PlayerModel: Identifiable {
             self?.prepareProgress = value
         }
         if result.failed > 0 {
-            prepareNote = "\(result.failed) line\(result.failed == 1 ? "" : "s") will use the Apple voice. \(result.error ?? "")"
+            prepareNote = (result.failed == 1 ? String(localized: "1 line will use the Apple voice.") : String(localized: "\(result.failed) lines will use the Apple voice.")) + " \(result.error ?? "")"
         }
     }
 

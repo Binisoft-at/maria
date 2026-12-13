@@ -42,9 +42,9 @@ final class Reminder {
 
     var weekdayText: String {
         let days = weekdays
-        if days.isEmpty { return "Every day" }
-        if days == [2, 3, 4, 5, 6] { return "Weekdays" }
-        if days == [1, 7] { return "Weekends" }
+        if days.isEmpty { return String(localized: "Every day") }
+        if days == [2, 3, 4, 5, 6] { return String(localized: "Weekdays") }
+        if days == [1, 7] { return String(localized: "Weekends") }
         let symbols = Calendar.current.shortWeekdaySymbols
         return days.compactMap { $0 >= 1 && $0 <= 7 ? symbols[$0 - 1] : nil }.joined(separator: " ")
     }

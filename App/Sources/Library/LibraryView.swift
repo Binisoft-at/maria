@@ -69,7 +69,7 @@ struct LibraryView: View {
             }
         }
         .searchable(text: $search, prompt: "Practices, tags, collections")
-        .navigationTitle(app.libraryCollectionFilter ?? "Library")
+        .navigationTitle(app.libraryCollectionFilter ?? String(localized: "Library"))
         .navigationDestination(for: Practice.self) { practice in
             PracticeDetailView(practice: practice)
                 .zoomDestination(id: practice.persistentModelID, in: zoom)
@@ -96,13 +96,13 @@ struct LibraryView: View {
                             app.libraryCollectionFilter = nil
                         }
                     }
-                    FilterChip(title: "Favorites", symbol: "heart", isOn: favoritesOnly, tint: .pink) { favoritesOnly.toggle() }
+                    FilterChip(title: String(localized: "Favorites"), symbol: "heart", isOn: favoritesOnly, tint: .pink) { favoritesOnly.toggle() }
                     Menu {
                         Picker("Length", selection: $bucket) {
                             ForEach(DurationBucket.allCases) { Text($0.title).tag($0) }
                         }
                     } label: {
-                        Label(bucket == .any ? "Length" : bucket.title, systemImage: "clock")
+                        Label(bucket == .any ? String(localized: "Length") : bucket.title, systemImage: "clock")
                             .font(.subheadline)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -115,7 +115,7 @@ struct LibraryView: View {
                             Button("All tags") { tag = nil }
                             ForEach(allTags, id: \.self) { t in Button("#\(t)") { tag = t } }
                         } label: {
-                            Label(tag.map { "#\($0)" } ?? "Tags", systemImage: "number")
+                            Label(tag.map { "#\($0)" } ?? String(localized: "Tags"), systemImage: "number")
                                 .font(.subheadline)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
@@ -147,7 +147,7 @@ struct LibraryView: View {
             LazyVStack(alignment: .leading, spacing: 34) {
                 if featured.count == 2 {
                     VStack(alignment: .leading, spacing: 14) {
-                        ShelfHeader(title: "Ultra-Rest", subtitle: "Your break protocol between work blocks")
+                        ShelfHeader(title: "Ultra-Rest", subtitle: String(localized: "Your break protocol between work blocks"))
                         HStack(spacing: 14) {
                             ForEach(featured) { practice in
                                 NavigationLink(value: practice) {
@@ -167,7 +167,7 @@ struct LibraryView: View {
                     let items = LibraryOrganizer.sort(practices.filter { $0.kind == kind && !featured.contains($0) }, by: .smart)
                     if !items.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            ShelfHeader(title: kind.pluralTitle, subtitle: shelfSubtitle(items), actionTitle: "See all") {
+                            ShelfHeader(title: kind.pluralTitle, subtitle: shelfSubtitle(items), actionTitle: String(localized: "See all")) {
                                 withAnimation(.snappy) { kinds = [kind] }
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -231,7 +231,7 @@ struct LibraryView: View {
 
     private var collectionShelf: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ShelfHeader(title: "Collections", actionTitle: "New") { app.sheet = .newCollection }
+            ShelfHeader(title: String(localized: "Collections"), actionTitle: String(localized: "New")) { app.sheet = .newCollection }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(visibleCollections) { collection in
@@ -302,8 +302,8 @@ struct LibraryView: View {
     private func shelfSubtitle(_ items: [Practice]) -> String {
         let minutes = items.map { max(1, Int(($0.durationSeconds / 60).rounded())) }
         let lo = minutes.min() ?? 1, hi = minutes.max() ?? 1
-        let count = items.count == 1 ? "1 practice" : "\(items.count) practices"
-        return lo == hi ? "\(count) · \(lo) min" : "\(count) · \(lo)–\(hi) min"
+        let count = items.count == 1 ? String(localized: "1 practice") : String(localized: "\(items.count) practices")
+        return lo == hi ? String(localized: "\(count) · \(lo) min") : String(localized: "\(count) · \(lo)–\(hi) min")
     }
 
     @ToolbarContentBuilder
@@ -358,7 +358,7 @@ struct LibraryView: View {
             Button { selectedPractices.forEach { $0.isPinned = true }; finishBulk() } label: { Label("Pin", systemImage: "pin") }
             Menu("Priority") {
                 ForEach([3, 2, 1, 0], id: \.self) { p in
-                    Button(["None", "Low", "Medium", "High"][p]) { selectedPractices.forEach { $0.priority = p }; finishBulk() }
+                    Button([String(localized: "None"), String(localized: "Low"), String(localized: "Medium"), String(localized: "High")][p]) { selectedPractices.forEach { $0.priority = p }; finishBulk() }
                 }
             }
             Menu("Add to collection") {
@@ -385,7 +385,7 @@ struct LibraryView: View {
 
     private func finishBulk() {
         try? context.save()
-        app.show("Updated \(selection.count) practices")
+        app.show(String(localized: "Updated \(selection.count) practices"))
         selection.removeAll()
         isSelecting = false
     }
@@ -404,7 +404,7 @@ struct SearchView: View {
         List {
             if query.isEmpty {
                 Section("Try") {
-                    ForEach(["sleep", "break", "breath", "anger", "morning", "prayer"], id: \.self) { s in
+                    ForEach([String(localized: "sleep"), String(localized: "break"), String(localized: "breath"), String(localized: "anger"), String(localized: "morning"), String(localized: "prayer")], id: \.self) { s in
                         Button { query = s } label: { Label(s.capitalized, systemImage: "magnifyingglass") }
                     }
                 }

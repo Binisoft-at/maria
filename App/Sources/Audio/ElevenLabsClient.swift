@@ -27,14 +27,14 @@ enum ElevenLabsError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingKey: return "Add your ElevenLabs API key in Settings → Voice."
+        case .missingKey: return String(localized: "Add your ElevenLabs API key in Settings → Voice.")
         case .http(let code, let message):
             switch code {
-            case 401: return "ElevenLabs rejected the API key (401). Check it in Settings → Voice."
-            case 402, 429: return "ElevenLabs quota reached (\(code)). \(message)"
-            default: return "ElevenLabs error \(code): \(message)"
+            case 401: return String(localized: "ElevenLabs rejected the API key (401). Check it in Settings → Voice.")
+            case 402, 429: return String(localized: "ElevenLabs quota reached (\(code)). \(message)")
+            default: return String(localized: "ElevenLabs error \(code): \(message)")
             }
-        case .emptyAudio: return "ElevenLabs returned no audio."
+        case .emptyAudio: return String(localized: "ElevenLabs returned no audio.")
         }
     }
 }

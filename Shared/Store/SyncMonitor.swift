@@ -80,11 +80,11 @@ final class SyncMonitor {
             let status = try await CKContainer(identifier: AppConfig.appCloudKitContainer).accountStatus()
             switch status {
             case .available: account = .available
-            case .noAccount: account = .unavailable("Not signed into iCloud")
-            case .restricted: account = .unavailable("iCloud is restricted on this device")
-            case .temporarilyUnavailable: account = .unavailable("iCloud is temporarily unavailable")
-            case .couldNotDetermine: account = .unavailable("Could not determine the iCloud account")
-            @unknown default: account = .unavailable("Unknown iCloud status")
+            case .noAccount: account = .unavailable(String(localized: "Not signed into iCloud"))
+            case .restricted: account = .unavailable(String(localized: "iCloud is restricted on this device"))
+            case .temporarilyUnavailable: account = .unavailable(String(localized: "iCloud is temporarily unavailable"))
+            case .couldNotDetermine: account = .unavailable(String(localized: "Could not determine the iCloud account"))
+            @unknown default: account = .unavailable(String(localized: "Unknown iCloud status"))
             }
         } catch {
             account = .unavailable(SyncMonitor.describe(error))
@@ -93,7 +93,7 @@ final class SyncMonitor {
 
     /// One line per event for the Settings screen.
     func line(_ event: Event?) -> String {
-        guard let event else { return "Not yet" }
+        guard let event else { return String(localized: "Not yet") }
         let time = event.date.formatted(date: .omitted, time: .shortened)
         return event.succeeded ? "✓ \(time)" : "✗ \(time)"
     }
@@ -119,20 +119,20 @@ final class SyncMonitor {
 
     nonisolated private static func name(of code: CKError.Code) -> String {
         switch code {
-        case .partialFailure: return "Some records failed"
-        case .serverRecordChanged: return "changed on another device at the same time (retried automatically)"
-        case .unknownItem: return "record no longer exists (deleted elsewhere)"
-        case .zoneNotFound, .userDeletedZone: return "iCloud data zone missing – it is recreated automatically"
-        case .networkUnavailable, .networkFailure: return "No internet connection"
-        case .notAuthenticated: return "Not signed into iCloud"
-        case .quotaExceeded: return "iCloud storage is full"
-        case .requestRateLimited, .zoneBusy, .serviceUnavailable: return "iCloud is busy – will retry"
-        case .serverRejectedRequest, .invalidArguments: return "iCloud rejected a record – the CloudKit schema may need deploying"
-        case .badContainer, .missingEntitlement, .permissionFailure: return "App is not allowed to use this iCloud container"
-        case .accountTemporarilyUnavailable: return "iCloud account temporarily unavailable"
-        case .limitExceeded: return "Too many changes at once – retried in smaller batches"
-        case .changeTokenExpired: return "Sync position expired – resyncing"
-        default: return "iCloud error"
+        case .partialFailure: return String(localized: "Some records failed")
+        case .serverRecordChanged: return String(localized: "changed on another device at the same time (retried automatically)")
+        case .unknownItem: return String(localized: "record no longer exists (deleted elsewhere)")
+        case .zoneNotFound, .userDeletedZone: return String(localized: "iCloud data zone missing – it is recreated automatically")
+        case .networkUnavailable, .networkFailure: return String(localized: "No internet connection")
+        case .notAuthenticated: return String(localized: "Not signed into iCloud")
+        case .quotaExceeded: return String(localized: "iCloud storage is full")
+        case .requestRateLimited, .zoneBusy, .serviceUnavailable: return String(localized: "iCloud is busy – will retry")
+        case .serverRejectedRequest, .invalidArguments: return String(localized: "iCloud rejected a record – the CloudKit schema may need deploying")
+        case .badContainer, .missingEntitlement, .permissionFailure: return String(localized: "App is not allowed to use this iCloud container")
+        case .accountTemporarilyUnavailable: return String(localized: "iCloud account temporarily unavailable")
+        case .limitExceeded: return String(localized: "Too many changes at once – retried in smaller batches")
+        case .changeTokenExpired: return String(localized: "Sync position expired – resyncing")
+        default: return String(localized: "iCloud error")
         }
     }
 }

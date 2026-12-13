@@ -149,13 +149,13 @@ struct PracticeDetailView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 infoPill(TimeCode.short(spec.duration), "clock")
-                infoPill("\(spec.segments.count) parts", "point.3.connected.trianglepath.dotted")
+                infoPill(String(localized: "\(spec.segments.count) parts"), "point.3.connected.trianglepath.dotted")
                 infoPill((style ?? spec.style).title, (style ?? spec.style).symbol)
                 if spec.soundscape != .silence {
                     infoPill(spec.soundscape.title, spec.soundscape.symbol)
                 }
                 if practice.priority > 0 {
-                    infoPill(["", "Low", "Medium", "High"][practice.priority] + " priority", "exclamationmark.circle")
+                    infoPill(["", String(localized: "Low priority"), String(localized: "Medium priority"), String(localized: "High priority")][practice.priority], "exclamationmark.circle")
                 }
             }
         }
@@ -177,7 +177,7 @@ struct PracticeDetailView: View {
     private func breathingSection(_ base: PracticeSpec) -> some View {
         let indices = base.breathingSegmentIndices
         return VStack(alignment: .leading, spacing: 14) {
-            ShelfHeader(title: "Your breathing", subtitle: "Remembered for this practice on this device")
+            ShelfHeader(title: String(localized: "Your breathing"), subtitle: String(localized: "Remembered for this practice on this device"))
             VStack(alignment: .leading, spacing: 16) {
                 if base.isBreathingFocused {
                     Picker("Version", selection: $breathing.mode.animation(.snappy)) {
@@ -227,14 +227,14 @@ struct PracticeDetailView: View {
         return Stepper(value: binding, in: 1...200) {
             VStack(alignment: .leading, spacing: 3) {
                 if showsTitle {
-                    Text(segment.title.isEmpty ? "Breathing" : segment.title)
+                    Text(segment.title.isEmpty ? String(localized: "Breathing") : segment.title)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 Text("\(current) cycles")
                     .font(.headline.monospacedDigit())
                     .contentTransition(.numericText())
-                Text("\(pattern.summary) · \(TimeCode.short(Double(current) * pattern.cycleDuration))\(current == written ? " · as written" : "")")
+                Text("\(pattern.summary) · \(TimeCode.short(Double(current) * pattern.cycleDuration))\(current == written ? " · " + String(localized: "as written") : "")")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -247,7 +247,7 @@ struct PracticeDetailView: View {
     private func journey(_ spec: PracticeSpec) -> some View {
         let starts = spec.segmentStarts
         return VStack(alignment: .leading, spacing: 16) {
-            ShelfHeader(title: "The journey", subtitle: "Tap a part to read what is spoken")
+            ShelfHeader(title: String(localized: "The journey"), subtitle: String(localized: "Tap a part to read what is spoken"))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(spec.segments.enumerated()), id: \.element.id) { index, segment in
                     let isLast = index == spec.segments.count - 1
@@ -342,7 +342,7 @@ struct PracticeDetailView: View {
 
     private func notesSection(_ spec: PracticeSpec) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            ShelfHeader(title: "Field notes", subtitle: "To read, not to hear")
+            ShelfHeader(title: String(localized: "Field notes"), subtitle: String(localized: "To read, not to hear"))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(spec.notes) { note in
@@ -373,10 +373,10 @@ struct PracticeDetailView: View {
     private func voiceSection(_ spec: PracticeSpec) -> some View {
         let speechCount = Timeline(spec: spec).speechItems.count
         return VStack(alignment: .leading, spacing: 14) {
-            ShelfHeader(title: "Voice")
+            ShelfHeader(title: String(localized: "Voice"))
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(app.voice.usesElevenLabs ? app.voice.displayName(for: .primary) : "Apple voice")
+                    Text(app.voice.usesElevenLabs ? app.voice.displayName(for: .primary) : String(localized: "Apple voice"))
                         .font(.headline)
                     Spacer()
                     Picker("Style", selection: $style) {
@@ -432,14 +432,14 @@ struct PracticeDetailView: View {
             prepareProgress = value
         }
         preparing = false
-        prepareMessage = result.failed == 0 ? "Ready – works offline now." : "\(result.failed) lines failed: \(result.error ?? "")"
+        prepareMessage = result.failed == 0 ? String(localized: "Ready – works offline now.") : String(localized: "\(result.failed) lines failed: \(result.error ?? "")")
     }
 
     // MARK: Organize & stats
 
     private var organizeSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ShelfHeader(title: "Organize")
+            ShelfHeader(title: String(localized: "Organize"))
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Priority").font(.subheadline.weight(.medium))
@@ -495,7 +495,7 @@ struct PracticeDetailView: View {
         }
     }
 
-    private func statTile(_ value: String, _ label: String) -> some View {
+    private func statTile(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(spacing: 4) {
             Text(value).font(.timer(20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.caption).foregroundStyle(.secondary)

@@ -25,8 +25,8 @@ struct TodayView: View {
                 rhythmStrip
                 FocusCycleCard()
                 upNext
-                shelf("Favorites", subtitle: "The ones you come back to", items: practices.filter(\.isFavorite))
-                shelf("Recently played", subtitle: nil, items: recent)
+                shelf(String(localized: "Favorites"), subtitle: String(localized: "The ones you come back to"), items: practices.filter(\.isFavorite))
+                shelf(String(localized: "Recently played"), subtitle: nil, items: recent)
                 if practices.isEmpty {
                     EmptyHint(symbol: "sparkles", title: "Your library is empty", message: "Restore the built-in practices or import your own from an AI.", actionTitle: "Restore built-ins") {
                         LibraryService.seedIfNeeded(context, force: true)
@@ -38,7 +38,7 @@ struct TodayView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
-        .scrollRevealedTitle("Today")
+        .scrollRevealedTitle(String(localized: "Today"))
         .background(alignment: .top) { AmbientAura(palette: moment.palette) }
         .navigationDestination(for: Practice.self) { practice in
             PracticeDetailView(practice: practice)
@@ -219,9 +219,9 @@ struct TodayView: View {
                 }
                 .frame(maxWidth: .infinity)
                 Divider().frame(height: 36)
-                rhythmStat("\(streak)", streak == 1 ? "day streak" : "days streak", symbol: "flame.fill", tint: .orange)
+                rhythmStat("\(streak)", streak == 1 ? String(localized: "day streak") : String(localized: "days streak"), symbol: "flame.fill", tint: .orange)
                 Divider().frame(height: 36)
-                rhythmStat("\(Int(weekSeconds / 60))", "min this week", symbol: "calendar", tint: .teal)
+                rhythmStat("\(Int(weekSeconds / 60))", String(localized: "min this week"), symbol: "calendar", tint: .teal)
             }
             .padding(.vertical, 16)
             .padding(.horizontal, 8)
@@ -262,7 +262,7 @@ struct TodayView: View {
         let items = planned + pinned
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                ShelfHeader(title: "Up next", subtitle: "Planned and pinned")
+                ShelfHeader(title: String(localized: "Up next"), subtitle: String(localized: "Planned and pinned"))
                 VStack(spacing: 0) {
                     ForEach(items) { practice in
                         NavigationLink(value: practice) {
@@ -313,12 +313,12 @@ enum QuickSpecs {
     static var oneMinuteBreath: PracticeSpec {
         PracticeSpec(
             id: "quick-breath-1",
-            title: "One Minute of Breath",
-            subtitle: "1 min · in 5.5 · out 5.5",
+            title: String(localized: "One Minute of Breath"),
+            subtitle: String(localized: "1 min · in 5.5 · out 5.5"),
             kind: .breathing,
             segments: [
-                Segment(kind: .breathe, title: "Breathe", duration: 55, text: "Just follow the circle.", caption: "In 5.5 · out 5.5", breath: .coherent),
-                Segment(kind: .rest, title: "Settle", duration: 5),
+                Segment(kind: .breathe, title: String(localized: "Breathe"), duration: 55, text: String(localized: "Just follow the circle."), caption: String(localized: "In 5.5 · out 5.5"), breath: .coherent),
+                Segment(kind: .rest, title: String(localized: "Settle"), duration: 5),
             ],
             style: .calm,
             soundscape: .ocean,
@@ -330,10 +330,10 @@ enum QuickSpecs {
     static func silentTimer(minutes: Int) -> PracticeSpec {
         PracticeSpec(
             id: "timer-\(minutes)",
-            title: "Silent Timer",
-            subtitle: "\(minutes) min",
+            title: String(localized: "Silent Timer"),
+            subtitle: String(localized: "\(minutes) min"),
             kind: .timer,
-            segments: [Segment(kind: .timer, title: "Silent sitting", duration: TimeInterval(minutes * 60), caption: "Just sit. Return when you notice you’ve left.", bell: BellPlan(atStart: true))],
+            segments: [Segment(kind: .timer, title: String(localized: "Silent sitting"), duration: TimeInterval(minutes * 60), caption: String(localized: "Just sit. Return when you notice you’ve left."), bell: BellPlan(atStart: true))],
             style: .meditative,
             soundscape: .silence,
             palette: .sand,

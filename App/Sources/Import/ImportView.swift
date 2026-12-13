@@ -180,7 +180,7 @@ struct ImportView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(result.issues) { issue in
                             Label {
-                                Text(issue.line > 0 ? "Line \(issue.line): \(issue.message)" : issue.message).font(.caption)
+                                Text(issue.line > 0 ? String(localized: "Line \(issue.line): \(issue.message)") : issue.message).font(.caption)
                             } icon: {
                                 Image(systemName: issue.severity == .error ? "xmark.octagon.fill" : "info.circle")
                                     .foregroundStyle(issue.severity == .error ? Color.red : Color.orange)
@@ -207,7 +207,7 @@ struct ImportView: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
-    private func stepTitle(_ number: Int, _ title: String, _ subtitle: String) -> some View {
+    private func stepTitle(_ number: Int, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.headline)
@@ -220,7 +220,7 @@ struct ImportView: View {
         }
     }
 
-    private func countTile(_ value: Int, _ label: String, _ symbol: String) -> some View {
+    private func countTile(_ value: Int, _ label: LocalizedStringKey, _ symbol: String) -> some View {
         VStack(spacing: 2) {
             Image(systemName: symbol).font(.caption)
             Text("\(value)").font(.headline.monospacedDigit())
@@ -243,7 +243,7 @@ struct ImportView: View {
     private func performImport() {
         guard let bundle = result?.bundle, !bundle.isEmpty else { return }
         let summary = LibraryService.apply(bundle, source: .imported, in: context)
-        app.show("Imported: \(summary.text)")
+        app.show(String(localized: "Imported: \(summary.text)"))
         if prepareVoices && app.voice.usesElevenLabs {
             let voice = app.voice
             let specs = bundle.practices
@@ -255,7 +255,7 @@ struct ImportView: View {
                     let outcome = await voice.prepare(Timeline(spec: spec).speechItems, voiceID: voiceID) { _ in }
                     failed += outcome.failed
                 }
-                app.show(failed == 0 ? "Voices ready for \(specs.count) practice\(specs.count == 1 ? "" : "s")" : "\(failed) voice lines failed – Apple voice will fill in")
+                app.show(failed == 0 ? (specs.count == 1 ? String(localized: "Voices ready for 1 practice") : String(localized: "Voices ready for \(specs.count) practices")) : String(localized: "\(failed) voice lines failed – Apple voice will fill in"))
             }
         }
         dismiss()

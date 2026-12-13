@@ -62,7 +62,7 @@ struct BreatheSetupView: View {
                             Text("Guided").tag(false)
                         }
                         .pickerStyle(.segmented)
-                        Text(quick ? BreathingOptions.Mode.quick.detail : "Arrive, breathe, settle – with a short opening and closing.")
+                        Text(quick ? BreathingOptions.Mode.quick.detail : String(localized: "Arrive, breathe, settle – with a short opening and closing."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Stepper(value: $cycles, in: 1...200) {
@@ -118,7 +118,7 @@ struct BreatheSetupView: View {
     }
 
     private var presetName: String {
-        BreathPattern.presets.first { $0.pattern == pattern }?.name ?? "Your own rhythm"
+        BreathPattern.presets.first { $0.pattern == pattern }?.name ?? String(localized: "Your own rhythm")
     }
 
     /// The pattern as a living picture: ocean art, the breathing orb and the rhythm in words.
@@ -148,7 +148,7 @@ struct BreatheSetupView: View {
 
     private var spec: PracticeSpec {
         let p = pattern
-        let name = BreathPattern.presets.first { $0.pattern == p }?.name ?? "Custom \(p.notation)"
+        let name = BreathPattern.presets.first { $0.pattern == p }?.name ?? String(localized: "Custom \(p.notation)")
         return PracticeSpec.breathing(p, name: name, cycles: max(1, cycles), quick: quick, soundscape: Soundscape(rawValue: soundscapeRaw) ?? .ocean)
     }
 
@@ -162,7 +162,7 @@ struct BreatheSetupView: View {
 
     private func saveToLibrary() {
         LibraryService.apply(ImportBundle(practices: [spec]), source: .custom, in: context)
-        app.show("Saved to your library")
+        app.show(String(localized: "Saved to your library"))
     }
 }
 
@@ -252,13 +252,13 @@ struct TimerSetupView: View {
     private var spec: PracticeSpec {
         var segments: [Segment] = []
         if warmup > 0 {
-            segments.append(Segment(kind: .speak, title: "Settle in", duration: TimeInterval(warmup), text: intention))
+            segments.append(Segment(kind: .speak, title: String(localized: "Settle in"), duration: TimeInterval(warmup), text: intention))
         }
-        segments.append(Segment(kind: .timer, title: "Silent sitting", duration: minutes * 60, caption: "Just sit. Return when you notice you've left.", bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil)))
+        segments.append(Segment(kind: .timer, title: String(localized: "Silent sitting"), duration: minutes * 60, caption: String(localized: "Just sit. Return when you notice you've left."), bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil)))
         return PracticeSpec(
             id: "timer-\(Int(minutes))",
-            title: "Silent Timer",
-            subtitle: "\(Int(minutes)) min" + (interval > 0 ? " · bell every \(interval) min" : ""),
+            title: String(localized: "Silent Timer"),
+            subtitle: String(localized: "\(Int(minutes)) min") + (interval > 0 ? " · " + String(localized: "bell every \(interval) min") : ""),
             kind: .timer,
             segments: segments,
             style: .meditative,

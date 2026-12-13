@@ -1,0 +1,6996 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ (default)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (Standard)"
+          }
+        }
+      }
+    },
+    "%@ at %@ · %@ · %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ um %@ · %@ · %lld Min."
+          }
+        }
+      }
+    },
+    "%@ is ready when you are." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wartet auf dich."
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@"
+          }
+        }
+      }
+    },
+    "%@ of %@ characters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ Zeichen"
+          }
+        }
+      }
+    },
+    "%@ · %@ breaths/min · %lld cycles" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@ Atemzüge/Min. · Runden: %lld"
+          }
+        }
+      }
+    },
+    "%@ · %@ left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · noch %@"
+          }
+        }
+      }
+    },
+    "%@ · %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %lld Min."
+          }
+        }
+      }
+    },
+    "%@ · %lld parts · %lld cues · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Abschnitte: %lld · Hinweise: %lld · %@"
+          }
+        }
+      }
+    },
+    "%@ · %lld–%lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %lld–%lld Min."
+          }
+        }
+      }
+    },
+    "%lld anchors" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Anker"
+          }
+        }
+      }
+    },
+    "%lld clips" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufnahme"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Aufnahmen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld collections" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sammlung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sammlungen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld cycles" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Runde"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Runden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld day streak" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tag in Folge"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tage in Folge"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld errors · %lld notes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler: %lld · Hinweise: %lld"
+          }
+        }
+      }
+    },
+    "%lld gentle reminders along the way" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sanfter Hinweis unterwegs"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sanfte Hinweise unterwegs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld journal entries" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tagebucheintrag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tagebucheinträge"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld lines failed: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlgeschlagene Zeilen: %lld – %@"
+          }
+        }
+      }
+    },
+    "%lld lines will use the Apple voice." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Zeile nutzt die Apple-Stimme."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Zeilen nutzen die Apple-Stimme."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Min."
+          }
+        }
+      }
+    },
+    "%lld min work, then Ultra-Rest. %lld done today." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Min. arbeiten, dann Ultra-Rest. Heute geschafft: %lld."
+          }
+        }
+      }
+    },
+    "%lld min · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Min. · %@"
+          }
+        }
+      }
+    },
+    "%lld minutes in the last seven days" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Minute in den letzten sieben Tagen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Minuten in den letzten sieben Tagen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld new" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld neu"
+          }
+        }
+      }
+    },
+    "%lld of %lld minutes today, %lld day streak, %lld minutes this week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute %lld von %lld Minuten, Tage in Folge: %lld, diese Woche %lld Minuten"
+          }
+        }
+      }
+    },
+    "%lld parts" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Abschnitt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Abschnitte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld practices" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Übung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Übungen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld reminders" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Erinnerung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Erinnerungen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        }
+      }
+    },
+    "%lld selected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ausgewählt"
+          }
+        }
+      }
+    },
+    "%lld spoken lines, generated with ElevenLabs." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gesprochene Zeile, erzeugt mit ElevenLabs."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gesprochene Zeilen, erzeugt mit ElevenLabs."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld spoken lines. Add an ElevenLabs key in Settings for Dallin and other voices." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gesprochene Zeile. Hinterlege in den Einstellungen einen ElevenLabs-Schlüssel für Dallin und andere Stimmen."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld gesprochene Zeilen. Hinterlege in den Einstellungen einen ElevenLabs-Schlüssel für Dallin und andere Stimmen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld updated" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld aktualisiert"
+          }
+        }
+      }
+    },
+    "%lld voice lines failed – Apple voice will fill in" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sprachzeile fehlgeschlagen – die Apple-Stimme springt ein"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sprachzeilen fehlgeschlagen – die Apple-Stimme springt ein"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "**Player:** tap the orb or halo to pause · swipe left/right to skip parts · swipe down to minimise · double-tap for eyes-closed mode · hold the controls to end · tap the timeline to jump.\n\n**Library:** swipe right to favorite or pin · swipe left to play or delete · long-press for the full menu (priority, plan, collections, share as CSV).\n\n**Mac:** space = play/pause · ←/→ = previous/next part · esc = minimise · ⌘N new · ⌘I import · ⌘1/⌘2 short/long break · ⌘B breathe. The menu bar icon runs the focus cycle while you work.\n\n**Siri & Shortcuts:** “Start a short break in Maria”, “Breathe with Maria”, “Start a focus block in Maria”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Wiedergabe:** Tippe auf die Kugel oder den Lichtkranz zum Pausieren · wische nach links/rechts, um Abschnitte zu überspringen · wische nach unten zum Minimieren · tippe doppelt für den Augen-zu-Modus · halte die Steuerung gedrückt zum Beenden · tippe auf die Zeitleiste, um zu springen.\n\n**Bibliothek:** Wische nach rechts zum Favorisieren oder Anheften · nach links zum Abspielen oder Löschen · drücke lange für das ganze Menü (Priorität, Plan, Sammlungen, als CSV teilen).\n\n**Mac:** Leertaste = Abspielen/Pause · ←/→ = vorheriger/nächster Abschnitt · esc = minimieren · ⌘N neu · ⌘I importieren · ⌘1/⌘2 kurze/lange Pause · ⌘B atmen. Das Symbol in der Menüleiste steuert den Fokuszyklus, während du arbeitest.\n\n**Siri & Kurzbefehle:** „Start a short break in Maria“, „Breathe with Maria“, „Start a focus block in Maria“."
+          }
+        }
+      }
+    },
+    "**Today** suggests what fits the moment (mornings → arrival, work hours → breaks, nights → sleep) and holds your quick actions, the focus cycle and your progress.\n\n**Library** has everything: meditations, breathwork, breaks, prayers, anchors, timers. Filter with the glass chips, sort and group with the ⧩ menu, switch between cards and a list, and select several at once to favorite, prioritise, plan or export them.\n\n**Anchors** answer “how are you right now?”. **Journal** shows streaks, minutes, moods and everything you did – also in other apps." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Heute** schlägt vor, was gerade passt (morgens → Ankommen, während der Arbeit → Pausen, abends → Schlaf), und bündelt deine Schnellaktionen, den Fokuszyklus und deinen Fortschritt.\n\n**Bibliothek** enthält alles: Meditationen, Atemübungen, Pausen, Gebete, Anker, Timer. Filtere mit den Glas-Schaltflächen, sortiere und gruppiere über das ⧩-Menü, wechsle zwischen Karten und Liste und wähle mehrere gleichzeitig aus, um sie zu favorisieren, zu priorisieren, zu planen oder zu exportieren.\n\n**Anker** beantworten „Wie geht’s dir gerade?“. **Tagebuch** zeigt Serien, Minuten, Stimmungen und alles, was du gemacht hast – auch in anderen Apps."
+          }
+        }
+      }
+    },
+    "**What:** a 50-minute work timer that hands over to the right Ultra-Rest break – short after each block, long after every second block – with a notification when it’s time.\n\n**Why:** your protocol is built around work blocks (“after 50 min”, “after 100 min”). Without a timer the break is the first thing that gets skipped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** ein 50-Minuten-Arbeitstimer, der an die passende Ultra-Rest-Pause übergibt – kurz nach jedem Block, lang nach jedem zweiten – mit einer Mitteilung, wenn es so weit ist.\n\n**Warum:** Dein Protokoll ist um Arbeitsblöcke gebaut („nach 50 Min.“, „nach 100 Min.“). Ohne Timer ist die Pause das Erste, was ausfällt."
+          }
+        }
+      }
+    },
+    "**What:** after 25 s the screen fades to black with only a tiny breathing dot; double-tap toggles it.\n\n**Why:** Ultra-Rest says “eyes off the screen”. A bright UI during rest works against that." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Nach 25 s wird der Bildschirm schwarz, nur ein winziger atmender Punkt bleibt; doppeltippen schaltet um.\n\n**Warum:** Ultra-Rest sagt „Augen weg vom Bildschirm“. Eine helle Oberfläche während der Ruhe arbeitet dagegen."
+          }
+        }
+      }
+    },
+    "**What:** finished sessions (and manual logs) are saved as mindful minutes.\n\n**Why:** Health becomes the shared place for all your apps (Insight Timer, Calm and Maria write there), and your watch rings see it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Abgeschlossene Sitzungen (und manuelle Einträge) werden als Achtsamkeitsminuten gespeichert.\n\n**Warum:** Health wird zum gemeinsamen Ort für all deine Apps (Insight Timer, Calm und Maria schreiben dorthin), und auch die Ringe deiner Watch sehen es."
+          }
+        }
+      }
+    },
+    "**What:** for the first breaths of a breathing segment the voice says “breathe in … hold … and out”, then lets you continue with the orb, soft chimes and haptics.\n\n**Why:** you learn the rhythm with guidance, then the voice gets out of the way – like a good teacher." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Bei den ersten Atemzügen eines Atemabschnitts sagt die Stimme „einatmen … halten … und aus“, danach machst du mit der Kugel, sanften Klängen und Haptik allein weiter.\n\n**Warum:** Du lernst den Rhythmus mit Anleitung, dann tritt die Stimme zurück – wie eine gute Lehrerin."
+          }
+        }
+      }
+    },
+    "**What:** give practices a priority, plan them for a time (“tomorrow 07:00”) or pin them to Today. Overdue plans glow orange in “Up next”.\n\n**Why:** the brief asked for task-app-level organisation – priority and deadline translate to “what matters most” and “when I want to do it”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Gib Übungen eine Priorität, plane sie für eine Uhrzeit („morgen 07:00“) oder hefte sie an Heute. Überfällige Pläne leuchten orange unter „Als Nächstes“.\n\n**Warum:** Der Auftrag wünschte Ordnung wie in einer Aufgaben-App – Priorität und Termin werden zu „was am wichtigsten ist“ und „wann ich es machen will“."
+          }
+        }
+      }
+    },
+    "**What:** log sessions from Insight Timer, Calm, The Breathing App or freestyle sits in seconds (also on the watch), or let an AI convert an export into log rows.\n\n**Why:** you use several apps. Streaks and insights only mean something if everything is in one place." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Trag Sitzungen aus Insight Timer, Calm, The Breathing App oder freies Sitzen in Sekunden ein (auch auf der Watch), oder lass eine KI einen Export in Tagebuchzeilen umwandeln.\n\n**Warum:** Du nutzt mehrere Apps. Serien und Auswertungen sagen nur etwas aus, wenn alles an einem Ort ist."
+          }
+        }
+      }
+    },
+    "**What:** on the Mac a menu bar icon shows the work block countdown and starts breaks; on every device the lock screen, Control Center and AirPods can pause and skip.\n\n**Why:** breaks happen at the desk – they should be one click away, not a window away." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Auf dem Mac zeigt ein Symbol in der Menüleiste den Countdown des Arbeitsblocks und startet Pausen; auf jedem Gerät können Sperrbildschirm, Kontrollzentrum und AirPods pausieren und überspringen.\n\n**Warum:** Pausen passieren am Schreibtisch – sie sollten nur einen Klick entfernt sein, nicht ein ganzes Fenster."
+          }
+        }
+      }
+    },
+    "**What:** one tap before and after a session (heavy → bright). The Journal shows your average “mood lift”.\n\n**Why:** it shows which practices actually help you in which situations – useful data for choosing anchors and for asking an AI to improve them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** ein Tipp vor und nach einer Sitzung (schwer → hell). Das Tagebuch zeigt dein durchschnittliches „Stimmungsplus“.\n\n**Warum:** So siehst du, welche Übungen dir in welchen Situationen wirklich helfen – nützlich, um Anker auszuwählen und eine KI zu bitten, sie zu verbessern."
+          }
+        }
+      }
+    },
+    "**What:** rain, ocean, wind, summer night, warm drone, singing bowls, brown and pink noise – synthesized live on the device, plus real-sounding bowl strikes.\n\n**Why:** endless and seamless (no loop you start to recognise), no licences, no downloads, tiny app size. Your protocol says “no music with lyrics” – these never have any." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "**Was:** Regen, Meer, Wind, Sommernacht, warmer Klangteppich, Klangschalen, braunes und rosa Rauschen – live auf dem Gerät erzeugt, dazu echt klingende Klangschalenschläge.\n\n**Warum:** Endlos und nahtlos (keine Schleife, die du irgendwann wiedererkennst), keine Lizenzen, keine Downloads, winzige App-Größe. Dein Protokoll sagt „keine Musik mit Text“ – diese Klänge haben nie welchen."
+          }
+        }
+      }
+    },
+    "1 M" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Mon."
+          }
+        }
+      }
+    },
+    "1 line will use the Apple voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Zeile nutzt die Apple-Stimme."
+          }
+        }
+      }
+    },
+    "1 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Min."
+          }
+        }
+      }
+    },
+    "1 min · in 5.5 · out 5.5" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Min. · ein 5,5 · aus 5,5"
+          }
+        }
+      }
+    },
+    "1 practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Übung"
+          }
+        }
+      }
+    },
+    "1. Create an API key at elevenlabs.io → Settings → API Keys.\n2. In Maria: Settings → Voice → paste the key.\n3. Maria loads your voices and picks **Dallin** as main voice if he is in your library, plus a female voice as second voice. Change both any time.\n\nEach line is generated once and cached, so the next time it’s instant and offline. Tap **Download voice for offline use** on a practice to prepare it in advance.\n\nIn the player (⚙ slider icon) you can switch voice and **style** live: meditative, calm, neutral, motivational, prayerful, sleepy. Without a key, Maria uses the best Apple voice on your device.\n\nWrite pauses into any text with **[pause 2s]**." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Erstelle auf elevenlabs.io einen API-Schlüssel (Settings → API Keys).\n2. In Maria: Einstellungen → Stimme → Schlüssel einfügen.\n3. Maria lädt deine Stimmen und wählt **Dallin** als Hauptstimme, wenn er in deiner Bibliothek ist, dazu eine weibliche Stimme als zweite Stimme. Beides kannst du jederzeit ändern.\n\nJede Zeile wird einmal erzeugt und gespeichert – beim nächsten Mal ist sie sofort da, auch offline. Tippe bei einer Übung auf **Offline verfügbar machen**, um sie vorab vorzubereiten.\n\nIn der Wiedergabe (⚙ Regler-Symbol) wechselst du Stimme und **Stil** live: meditativ, ruhig, neutral, motivierend, andächtig, schläfrig. Ohne Schlüssel nutzt Maria die beste Apple-Stimme auf deinem Gerät.\n\nPausen schreibst du in jeden Text mit **[pause 2s]**."
+          }
+        }
+      }
+    },
+    "1. Tap **Ask an AI**, choose a preset (e.g. “Turn a document into a session”) and describe what you want.\n2. **Copy prompt** and paste it into ChatGPT, Claude or Gemini – attach your PDF or notes there.\n3. Copy the CSV it answers with, come back and tap **Paste**.\n4. Check the preview (errors and timing notes are shown) and **Import**. Maria builds the practices, timelines, cues, notes, anchors, reminders and journal entries – and can generate the voice right away.\n\nRe-importing the same practice_id updates it instead of duplicating it. The format is documented in the repo under docs/CSV_FORMAT.md." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Tippe auf **KI fragen**, wähle eine Vorlage (z. B. „Dokument in eine Sitzung verwandeln“) und beschreibe, was du möchtest.\n2. **Prompt kopieren** und in ChatGPT, Claude oder Gemini einfügen – häng dort dein PDF oder deine Notizen an.\n3. Kopiere die CSV aus der Antwort, komm zurück und tippe auf **Einfügen**.\n4. Prüfe die Vorschau (Fehler und Hinweise zum Timing werden angezeigt) und tippe auf **Importieren**. Maria baut die Übungen, Abläufe, Hinweise, Notizen, Anker, Erinnerungen und Tagebucheinträge – und kann die Stimme gleich erzeugen.\n\nWenn du dieselbe practice_id noch einmal importierst, wird die Übung aktualisiert statt verdoppelt. Das Format ist im Repo unter docs/CSV_FORMAT.md beschrieben."
+          }
+        }
+      }
+    },
+    "10 s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "10 s"
+          }
+        }
+      }
+    },
+    "100 minutes of work done." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 Minuten Arbeit geschafft."
+          }
+        }
+      }
+    },
+    "100 minutes of work done. 16 min Ultra-Rest + workout." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 Minuten Arbeit geschafft. 16 Min. Ultra-Rest + Bewegung."
+          }
+        }
+      }
+    },
+    "15 s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15 s"
+          }
+        }
+      }
+    },
+    "15–30 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "15–30 Min."
+          }
+        }
+      }
+    },
+    "2 W" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 Wo."
+          }
+        }
+      }
+    },
+    "3 M" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 Mon."
+          }
+        }
+      }
+    },
+    "3 s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3 s"
+          }
+        }
+      }
+    },
+    "30 s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 s"
+          }
+        }
+      }
+    },
+    "30+ min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30+ Min."
+          }
+        }
+      }
+    },
+    "5 s" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 s"
+          }
+        }
+      }
+    },
+    "50 minutes of work done." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 Minuten Arbeit geschafft."
+          }
+        }
+      }
+    },
+    "50 minutes of work done. 8 min Ultra-Rest + workout." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 Minuten Arbeit geschafft. 8 Min. Ultra-Rest + Bewegung."
+          }
+        }
+      }
+    },
+    "5–15 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5–15 Min."
+          }
+        }
+      }
+    },
+    "A few minutes for yourself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein paar Minuten für dich."
+          }
+        }
+      }
+    },
+    "A few quick questions – Maria picks the practice and how long." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein paar kurze Fragen – Maria wählt die Übung und wie lange."
+          }
+        }
+      }
+    },
+    "A note for your journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Notiz für dein Tagebuch"
+          }
+        }
+      }
+    },
+    "A real session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine richtige Sitzung"
+          }
+        }
+      }
+    },
+    "A short reset" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz durchatmen"
+          }
+        }
+      }
+    },
+    "API key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Schlüssel"
+          }
+        }
+      }
+    },
+    "About" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Info"
+          }
+        }
+      }
+    },
+    "Add an ElevenLabs key and Dallin guides you – calm, meditative or motivating. Without a key, Apple’s voice steps in." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinterlege einen ElevenLabs-Schlüssel und Dallin begleitet dich – ruhig, meditativ oder motivierend. Ohne Schlüssel springt die Apple-Stimme ein."
+          }
+        }
+      }
+    },
+    "Add reminder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnerung hinzufügen"
+          }
+        }
+      }
+    },
+    "Add segment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to collection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Sammlung hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Favoriten hinzufügen"
+          }
+        }
+      }
+    },
+    "Add your ElevenLabs API key in Settings → Voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinterlege deinen ElevenLabs-API-Schlüssel unter Einstellungen → Stimme."
+          }
+        }
+      }
+    },
+    "Again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal"
+          }
+        }
+      }
+    },
+    "All sources" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Quellen"
+          }
+        }
+      }
+    },
+    "All tags" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Tags"
+          }
+        }
+      }
+    },
+    "Ambience" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangkulisse"
+          }
+        }
+      }
+    },
+    "An anchor links a recurring situation (“Before a hard conversation”, “Anger spike”) to practices that help. Pick the tone – calm or motivational – and the same practice is spoken that way.\n\nLet an AI write them: Anchors → **Create with AI** lists your situations and asks for a calm and a motivational version of each." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Anker verbindet eine wiederkehrende Situation („Vor einem schwierigen Gespräch“, „Wut kocht hoch“) mit Übungen, die helfen. Wähle den Ton – ruhig oder motivierend – und dieselbe Übung wird so gesprochen.\n\nLass sie von einer KI schreiben: Anker → **Mit KI erstellen** listet deine Situationen auf und bittet um eine ruhige und eine motivierende Version für jede."
+          }
+        }
+      }
+    },
+    "Anchor for a situation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anker für eine Situation"
+          }
+        }
+      }
+    },
+    "Anchors" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anker"
+          }
+        }
+      }
+    },
+    "Anchors for situations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anker für Situationen"
+          }
+        }
+      }
+    },
+    "And your body?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Und dein Körper?"
+          }
+        }
+      }
+    },
+    "Any length" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Länge"
+          }
+        }
+      }
+    },
+    "Any practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebige Übung"
+          }
+        }
+      }
+    },
+    "Anything, from any AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles, aus jeder KI"
+          }
+        }
+      }
+    },
+    "App is not allowed to use this iCloud container" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App darf diesen iCloud-Container nicht nutzen"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erscheinungsbild"
+          }
+        }
+      }
+    },
+    "Apple" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple"
+          }
+        }
+      }
+    },
+    "Apple (offline, free)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple (offline, kostenlos)"
+          }
+        }
+      }
+    },
+    "Apple Health" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Health"
+          }
+        }
+      }
+    },
+    "Apple Health mindful minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtsamkeitsminuten in Apple Health"
+          }
+        }
+      }
+    },
+    "Apple voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Stimme"
+          }
+        }
+      }
+    },
+    "Apple voice (offline)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Stimme (offline)"
+          }
+        }
+      }
+    },
+    "Arrive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ankommen"
+          }
+        }
+      }
+    },
+    "Arrive, breathe, settle – with a short opening and closing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ankommen, atmen, nachspüren – mit kurzer Einleitung und kurzem Ausklang."
+          }
+        }
+      }
+    },
+    "As written" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie geschrieben"
+          }
+        }
+      }
+    },
+    "Ask an AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI fragen…"
+          }
+        }
+      }
+    },
+    "Ask your AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frag deine KI"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        }
+      }
+    },
+    "Back to the written version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zur geschriebenen Fassung"
+          }
+        }
+      }
+    },
+    "Background" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangkulisse"
+          }
+        }
+      }
+    },
+    "Be still" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still werden"
+          }
+        }
+      }
+    },
+    "Begin" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnen"
+          }
+        }
+      }
+    },
+    "Begin %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beginnen"
+          }
+        }
+      }
+    },
+    "Begin · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnen · %@"
+          }
+        }
+      }
+    },
+    "Begin · %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginnen · %lld Min."
+          }
+        }
+      }
+    },
+    "Bell at the end" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangschale am Ende"
+          }
+        }
+      }
+    },
+    "Bell at the start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangschale am Anfang"
+          }
+        }
+      }
+    },
+    "Bells" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangschalen"
+          }
+        }
+      }
+    },
+    "Best available" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste verfügbare"
+          }
+        }
+      }
+    },
+    "Better breaks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bessere Pausen"
+          }
+        }
+      }
+    },
+    "Break length" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenlänge"
+          }
+        }
+      }
+    },
+    "Break now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt Pause"
+          }
+        }
+      }
+    },
+    "Break protocol" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenprotokoll"
+          }
+        }
+      }
+    },
+    "Break protocols" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenprotokolle"
+          }
+        }
+      }
+    },
+    "Breaks that restore." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausen, die erholen."
+          }
+        }
+      }
+    },
+    "Breathe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmen"
+          }
+        }
+      }
+    },
+    "Breathe · 1 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmen · 1 Min."
+          }
+        }
+      }
+    },
+    "Breathe…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmen…"
+          }
+        }
+      }
+    },
+    "Breathing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmung"
+          }
+        }
+      }
+    },
+    "Breathing %@ · in total %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmung %@ · insgesamt %@"
+          }
+        }
+      }
+    },
+    "Breathing pattern" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atemmuster"
+          }
+        }
+      }
+    },
+    "Breathing practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atemübung"
+          }
+        }
+      }
+    },
+    "Breathwork" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atemarbeit"
+          }
+        }
+      }
+    },
+    "Bring the answer back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bring die Antwort zurück"
+          }
+        }
+      }
+    },
+    "Browse" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stöbern"
+          }
+        }
+      }
+    },
+    "Built-in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebaut"
+          }
+        }
+      }
+    },
+    "Built-ins restored" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebaute Übungen wiederhergestellt"
+          }
+        }
+      }
+    },
+    "Calm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhig"
+          }
+        }
+      }
+    },
+    "Calm mornings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhige Morgen"
+          }
+        }
+      }
+    },
+    "Calm, content, at ease" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhig, zufrieden, entspannt"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        }
+      }
+    },
+    "Captions of what is spoken" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel für das Gesprochene"
+          }
+        }
+      }
+    },
+    "Cards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karten"
+          }
+        }
+      }
+    },
+    "Changes reach your other devices within about a minute while Maria is open there. ✓ = worked, ✗ = the latest attempt failed (reason in orange; most problems fix themselves on the next attempt)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen erreichen deine anderen Geräte innerhalb von etwa einer Minute, solange Maria dort geöffnet ist. ✓ = hat geklappt, ✗ = der letzte Versuch ist fehlgeschlagen (Grund in Orange; die meisten Probleme lösen sich beim nächsten Versuch von selbst)."
+          }
+        }
+      }
+    },
+    "ChatGPT, Claude, Gemini … any of them works." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT, Claude, Gemini … jede funktioniert."
+          }
+        }
+      }
+    },
+    "Check" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfung"
+          }
+        }
+      }
+    },
+    "Check & import" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen & importieren"
+          }
+        }
+      }
+    },
+    "Check In…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in…"
+          }
+        }
+      }
+    },
+    "Check in again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal einchecken"
+          }
+        }
+      }
+    },
+    "Check in…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in…"
+          }
+        }
+      }
+    },
+    "Check-in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geprüft…"
+          }
+        }
+      }
+    },
+    "Choose file…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei auswählen…"
+          }
+        }
+      }
+    },
+    "Choose what matters. Today will suggest the right practice for the moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl, was dir wichtig ist. „Heute“ schlägt dir die passende Übung für den Moment vor."
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswählen…"
+          }
+        }
+      }
+    },
+    "Clear" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leeren"
+          }
+        }
+      }
+    },
+    "Clear filters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter zurücksetzen"
+          }
+        }
+      }
+    },
+    "Clear plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan entfernen"
+          }
+        }
+      }
+    },
+    "Clear voice cache" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachspeicher leeren"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        }
+      }
+    },
+    "Collection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammlung"
+          }
+        }
+      }
+    },
+    "Collection “%@” created" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammlung „%@“ erstellt"
+          }
+        }
+      }
+    },
+    "Collections" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammlungen"
+          }
+        }
+      }
+    },
+    "Connected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbunden"
+          }
+        }
+      }
+    },
+    "Consistency" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regelmäßigkeit"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        }
+      }
+    },
+    "Copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiert"
+          }
+        }
+      }
+    },
+    "Copy prompt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt kopieren"
+          }
+        }
+      }
+    },
+    "Copy the prompt into your AI, paste its answer back – sessions, timing and voice are ready." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiere den Prompt in deine KI und füge ihre Antwort wieder ein – Sitzungen, Timing und Stimme sind fertig."
+          }
+        }
+      }
+    },
+    "Could not determine the iCloud account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Account konnte nicht ermittelt werden"
+          }
+        }
+      }
+    },
+    "Couldn’t find “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ nicht gefunden."
+          }
+        }
+      }
+    },
+    "Countdown before start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Countdown vor dem Start"
+          }
+        }
+      }
+    },
+    "Create" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen"
+          }
+        }
+      }
+    },
+    "Create anything with an AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles mit einer KI erstellen"
+          }
+        }
+      }
+    },
+    "Create with AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit KI erstellen"
+          }
+        }
+      }
+    },
+    "Create → **Break protocol** starts with a template (arrive · rest · move). Add segments (guided, breathe, rest, activity, prayer, silent), set each length, write what the voice says, add bells.\n\n**Fit to X min** scales the whole protocol to a new length while keeping the proportions – a 16-min protocol becomes a 10-min one in one tap." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen → **Pausenprotokoll** beginnt mit einer Vorlage (ankommen · ruhen · bewegen). Füge Abschnitte hinzu (geführt, atmen, ruhen, Aktivität, Gebet, Stille), leg jede Länge fest, schreib, was die Stimme sagt, und füge Klangschalen hinzu.\n\n**Auf X Min. anpassen** bringt das ganze Protokoll auf eine neue Länge und behält die Verhältnisse bei – aus 16 Minuten werden mit einem Tipp 10."
+          }
+        }
+      }
+    },
+    "Created by you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von dir erstellt"
+          }
+        }
+      }
+    },
+    "Created “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ erstellt"
+          }
+        }
+      }
+    },
+    "Credits left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbleibendes Guthaben"
+          }
+        }
+      }
+    },
+    "Cues" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweise"
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene"
+          }
+        }
+      }
+    },
+    "Custom %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigener Rhythmus %@"
+          }
+        }
+      }
+    },
+    "Custom ID %@…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene ID %@…"
+          }
+        }
+      }
+    },
+    "Custom pattern, e.g. 4-2-6-0" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigenes Muster, z. B. 4-2-6-0"
+          }
+        }
+      }
+    },
+    "Daily goal: %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesziel: %lld Min."
+          }
+        }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dunkel"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten"
+          }
+        }
+      }
+    },
+    "Day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag"
+          }
+        }
+      }
+    },
+    "Days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tage"
+          }
+        }
+      }
+    },
+    "Deep practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiefe Übung"
+          }
+        }
+      }
+    },
+    "Default" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard"
+          }
+        }
+      }
+    },
+    "Default (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard (%@)"
+          }
+        }
+      }
+    },
+    "Default tone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardton"
+          }
+        }
+      }
+    },
+    "Default voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standardstimme"
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen"
+          }
+        }
+      }
+    },
+    "Delete collection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammlung löschen"
+          }
+        }
+      }
+    },
+    "Delete entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag löschen"
+          }
+        }
+      }
+    },
+    "Delete segment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt löschen"
+          }
+        }
+      }
+    },
+    "Deleted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gelöscht"
+          }
+        }
+      }
+    },
+    "Describe it. Maria builds it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreib es. Maria baut es."
+          }
+        }
+      }
+    },
+    "Description" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beschreibung"
+          }
+        }
+      }
+    },
+    "Dim the screen after 25 s (eyes-closed mode)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirm nach 25 s abdunkeln (Augen-zu-Modus)"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        }
+      }
+    },
+    "Download for offline use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline verfügbar machen"
+          }
+        }
+      }
+    },
+    "Duplicate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplizieren"
+          }
+        }
+      }
+    },
+    "Duplicated “%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ dupliziert"
+          }
+        }
+      }
+    },
+    "Duration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauer"
+          }
+        }
+      }
+    },
+    "Each square is a day; deeper colour = closer to your %lld-minute goal." : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Jedes Feld ist ein Tag; je kräftiger die Farbe, desto näher an deinem Ziel von %lld Minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Jedes Feld ist ein Tag; je kräftiger die Farbe, desto näher an deinem Ziel von %lld Minuten."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Edit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit Anchor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anker bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit entry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit this anchor to link practices, or generate them with an AI." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeite diesen Anker, um Übungen zu verknüpfen, oder lass sie von einer KI erstellen."
+          }
+        }
+      }
+    },
+    "ElevenLabs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ElevenLabs"
+          }
+        }
+      }
+    },
+    "ElevenLabs API key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ElevenLabs-API-Schlüssel"
+          }
+        }
+      }
+    },
+    "ElevenLabs error %lld: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ElevenLabs-Fehler %lld: %@"
+          }
+        }
+      }
+    },
+    "ElevenLabs quota reached (%lld). %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ElevenLabs-Kontingent erreicht (%lld). %@"
+          }
+        }
+      }
+    },
+    "ElevenLabs rejected the API key (401). Check it in Settings → Voice." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ElevenLabs hat den API-Schlüssel abgelehnt (401). Prüfe ihn unter Einstellungen → Stimme."
+          }
+        }
+      }
+    },
+    "ElevenLabs returned no audio." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ElevenLabs hat kein Audio geliefert."
+          }
+        }
+      }
+    },
+    "End and save to journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden und ins Tagebuch eintragen"
+          }
+        }
+      }
+    },
+    "End session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung beenden"
+          }
+        }
+      }
+    },
+    "End this session?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Sitzung beenden?"
+          }
+        }
+      }
+    },
+    "End without saving" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden ohne Speichern"
+          }
+        }
+      }
+    },
+    "Energy %lld of 5, pleasantness %lld of 5" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie %lld von 5, Wohlgefühl %lld von 5"
+          }
+        }
+      }
+    },
+    "English" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Englisch"
+          }
+        }
+      }
+    },
+    "Every %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Min."
+          }
+        }
+      }
+    },
+    "Every day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeden Tag"
+          }
+        }
+      }
+    },
+    "Everything syncs privately through your iCloud. Exports use the same CSV format the AI writes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles wird privat über deine iCloud synchronisiert. Exporte nutzen dasselbe CSV-Format, das die KI schreibt."
+          }
+        }
+      }
+    },
+    "Example file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispieldatei"
+          }
+        }
+      }
+    },
+    "Excited, motivated, upbeat" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufgeregt, motiviert, beschwingt"
+          }
+        }
+      }
+    },
+    "Export CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV exportieren"
+          }
+        }
+      }
+    },
+    "Export everything (incl. journal)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles exportieren (inkl. Tagebuch)"
+          }
+        }
+      }
+    },
+    "Export journal CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagebuch als CSV exportieren"
+          }
+        }
+      }
+    },
+    "Export library as CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothek als CSV exportieren"
+          }
+        }
+      }
+    },
+    "Extra spoken lines at an exact time, e.g. “Watch the river – don’t swim in it.” at 1:45." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusätzliche gesprochene Zeilen zu einer genauen Zeit, z. B. „Beobachte den Fluss – schwimm nicht darin.“ bei 1:45."
+          }
+        }
+      }
+    },
+    "Extras – and why they’re here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extras – und warum es sie gibt"
+          }
+        }
+      }
+    },
+    "Eyes-closed mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Augen-zu-Modus"
+          }
+        }
+      }
+    },
+    "Favorite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorisieren"
+          }
+        }
+      }
+    },
+    "Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoriten"
+          }
+        }
+      }
+    },
+    "Features added on top of your brief, each with the reason." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktionen, die über deinen Auftrag hinaus dazugekommen sind – jeweils mit Begründung."
+          }
+        }
+      }
+    },
+    "Field notes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen"
+          }
+        }
+      }
+    },
+    "Find a comfortable position and close your eyes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Such dir eine bequeme Haltung und schließ die Augen."
+          }
+        }
+      }
+    },
+    "Finished sessions land here automatically. Log sessions from Insight Timer, Calm or freestyle sits too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgeschlossene Sitzungen landen automatisch hier. Trag auch Sitzungen aus Insight Timer, Calm oder freies Sitzen ein."
+          }
+        }
+      }
+    },
+    "Fit to %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %lld Min. anpassen"
+          }
+        }
+      }
+    },
+    "Flash v2.5 – cheapest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash v2.5 – am günstigsten"
+          }
+        }
+      }
+    },
+    "Focus" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus"
+          }
+        }
+      }
+    },
+    "Focus Block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusblock"
+          }
+        }
+      }
+    },
+    "Focus cycle" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokuszyklus"
+          }
+        }
+      }
+    },
+    "From the Ultra-Rest protocol: short break after 50 min of work, long break after 100 min." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Ultra-Rest-Protokoll: kurze Pause nach 50 Min. Arbeit, lange Pause nach 100 Min."
+          }
+        }
+      }
+    },
+    "From your check-in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem Check-in"
+          }
+        }
+      }
+    },
+    "Generate the voice right away (ElevenLabs)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme sofort erzeugen (ElevenLabs)"
+          }
+        }
+      }
+    },
+    "Generated soundscapes & bells" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erzeugte Klangkulissen & Klangschalen"
+          }
+        }
+      }
+    },
+    "Generating voice…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme wird erzeugt…"
+          }
+        }
+      }
+    },
+    "Generating…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird erzeugt…"
+          }
+        }
+      }
+    },
+    "German" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deutsch"
+          }
+        }
+      }
+    },
+    "Gestures & shortcuts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesten & Kurzbefehle"
+          }
+        }
+      }
+    },
+    "Get a key at elevenlabs.io" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel auf elevenlabs.io holen"
+          }
+        }
+      }
+    },
+    "Getting started" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erste Schritte"
+          }
+        }
+      }
+    },
+    "Goal & look" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel & Aussehen"
+          }
+        }
+      }
+    },
+    "Group" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppieren"
+          }
+        }
+      }
+    },
+    "Guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anleitung"
+          }
+        }
+      }
+    },
+    "Guide & tutorial" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anleitung & Einführung"
+          }
+        }
+      }
+    },
+    "Guided" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geführt"
+          }
+        }
+      }
+    },
+    "Guided session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geführte Sitzung"
+          }
+        }
+      }
+    },
+    "Haptics" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haptik"
+          }
+        }
+      }
+    },
+    "Hi, I'm your Maria voice. [pause 1s] Let the shoulders drop… and breathe out slowly." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hallo, ich bin deine Maria-Stimme. [pause 1s] Lass die Schultern sinken … und atme langsam aus."
+          }
+        }
+      }
+    },
+    "Hidden built-ins come back. Practices you edited stay as they are." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeblendete eingebaute Übungen kommen zurück. Übungen, die du bearbeitet hast, bleiben, wie sie sind."
+          }
+        }
+      }
+    },
+    "Hidden – restore in Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeblendet – in den Einstellungen wiederherstellbar"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausblenden"
+          }
+        }
+      }
+    },
+    "High" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoch"
+          }
+        }
+      }
+    },
+    "High priority" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hohe Priorität"
+          }
+        }
+      }
+    },
+    "How are you\nright now?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie geht’s dir\ngerade?"
+          }
+        }
+      }
+    },
+    "How are you arriving?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie kommst du an?"
+          }
+        }
+      }
+    },
+    "How are you, really?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie geht’s dir wirklich?"
+          }
+        }
+      }
+    },
+    "How do you feel now?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie fühlst du dich jetzt?"
+          }
+        }
+      }
+    },
+    "How much time do you have?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel Zeit hast du?"
+          }
+        }
+      }
+    },
+    "I feel…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich fühle mich…"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        }
+      }
+    },
+    "Import CSV…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV importieren…"
+          }
+        }
+      }
+    },
+    "Import from AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus KI importieren"
+          }
+        }
+      }
+    },
+    "Import from AI / CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus KI / CSV importieren"
+          }
+        }
+      }
+    },
+    "Import from AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus KI importieren…"
+          }
+        }
+      }
+    },
+    "Import into Maria" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Maria importieren"
+          }
+        }
+      }
+    },
+    "Imported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiert"
+          }
+        }
+      }
+    },
+    "Imported: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importiert: %@"
+          }
+        }
+      }
+    },
+    "In 5.5 · out 5.5" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein 5,5 · aus 5,5"
+          }
+        }
+      }
+    },
+    "In a week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In einer Woche"
+          }
+        }
+      }
+    },
+    "Initialize iCloud schema (development)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Schema initialisieren (Entwicklung)"
+          }
+        }
+      }
+    },
+    "Insert [pause 2s]" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "[pause 2s] einfügen"
+          }
+        }
+      }
+    },
+    "Intention, spoken at the start (optional)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absicht, zu Beginn gesprochen (optional)"
+          }
+        }
+      }
+    },
+    "Interval bell" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervall-Klangschale"
+          }
+        }
+      }
+    },
+    "Journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagebuch"
+          }
+        }
+      }
+    },
+    "Just a breath" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur ein Atemzug"
+          }
+        }
+      }
+    },
+    "Just follow the circle." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folge einfach dem Kreis."
+          }
+        }
+      }
+    },
+    "Just sit. Return when you notice you've left." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitz einfach. Kehr zurück, wenn du merkst, dass du abgeschweift bist."
+          }
+        }
+      }
+    },
+    "Just sit. Return when you notice you’ve left." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitz einfach. Kehr zurück, wenn du merkst, dass du abgeschweift bist."
+          }
+        }
+      }
+    },
+    "Keep going" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitermachen"
+          }
+        }
+      }
+    },
+    "Kind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache"
+          }
+        }
+      }
+    },
+    "Language · Sprache" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache · Language"
+          }
+        }
+      }
+    },
+    "Last download" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt geladen"
+          }
+        }
+      }
+    },
+    "Last upload" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt hochgeladen"
+          }
+        }
+      }
+    },
+    "Later today (18:00)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später heute (18:00)"
+          }
+        }
+      }
+    },
+    "Length" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Länge"
+          }
+        }
+      }
+    },
+    "Less energy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger Energie"
+          }
+        }
+      }
+    },
+    "Less stress" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger Stress"
+          }
+        }
+      }
+    },
+    "Let an AI write anchors for your situations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass eine KI Anker für deine Situationen schreiben"
+          }
+        }
+      }
+    },
+    "Let the breath return to its own rhythm." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass den Atem zu seinem eigenen Rhythmus zurückfinden."
+          }
+        }
+      }
+    },
+    "Let's be still for a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lass uns einen Moment still werden."
+          }
+        }
+      }
+    },
+    "Library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothek"
+          }
+        }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hell"
+          }
+        }
+      }
+    },
+    "Lighter than when you arrived." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leichter als bei deiner Ankunft."
+          }
+        }
+      }
+    },
+    "Line %lld: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld: %@"
+          }
+        }
+      }
+    },
+    "List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste"
+          }
+        }
+      }
+    },
+    "List what tends to throw you off. Maria builds a prompt; your AI answers with a CSV containing a calm and a motivational version for each situation." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreib auf, was dich oft aus der Bahn wirft. Maria baut einen Prompt; deine KI antwortet mit einer CSV, die für jede Situation eine ruhige und eine motivierende Version enthält."
+          }
+        }
+      }
+    },
+    "Log a Session…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung eintragen…"
+          }
+        }
+      }
+    },
+    "Log a session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung eintragen"
+          }
+        }
+      }
+    },
+    "Logged %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Min. eingetragen"
+          }
+        }
+      }
+    },
+    "Long (16 min)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lang (16 Min.)"
+          }
+        }
+      }
+    },
+    "Long Ultra-Rest Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Ultra-Rest-Pause"
+          }
+        }
+      }
+    },
+    "Long break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Pause"
+          }
+        }
+      }
+    },
+    "Long break every %lld. block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Pause nach jedem %lld. Block"
+          }
+        }
+      }
+    },
+    "Look" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aussehen"
+          }
+        }
+      }
+    },
+    "Looks good." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieht gut aus."
+          }
+        }
+      }
+    },
+    "Low" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrig"
+          }
+        }
+      }
+    },
+    "Low priority" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrige Priorität"
+          }
+        }
+      }
+    },
+    "Mac menu bar & Now Playing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac-Menüleiste & „Jetzt läuft“"
+          }
+        }
+      }
+    },
+    "Main voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauptstimme"
+          }
+        }
+      }
+    },
+    "Make it yours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganz nach dir"
+          }
+        }
+      }
+    },
+    "Maria" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria"
+          }
+        }
+      }
+    },
+    "Maria Guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria-Anleitung"
+          }
+        }
+      }
+    },
+    "Maria example CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria-Beispiel-CSV"
+          }
+        }
+      }
+    },
+    "Maria journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria-Tagebuch"
+          }
+        }
+      }
+    },
+    "Maria library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria-Bibliothek"
+          }
+        }
+      }
+    },
+    "Maria picks a practice that fits – and how long it takes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria wählt eine passende Übung – und wie lange sie dauert."
+          }
+        }
+      }
+    },
+    "Maria practices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria-Übungen"
+          }
+        }
+      }
+    },
+    "Maria suggests practices for everyday ups and downs. It is not a diagnosis – if you feel unwell for longer, please talk to someone you trust or a professional." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria schlägt Übungen für die Höhen und Tiefen des Alltags vor. Das ist keine Diagnose – wenn es dir länger nicht gut geht, sprich bitte mit jemandem, dem du vertraust, oder mit einer Fachperson."
+          }
+        }
+      }
+    },
+    "Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria schreibt Achtsamkeitsminuten in Apple Health. Gesundheitsdaten speichert Maria nie in iCloud."
+          }
+        }
+      }
+    },
+    "Maria – everything" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria – alles"
+          }
+        }
+      }
+    },
+    "Meditation, breathing, breaks and prayer – in one calm place, on your iPhone, Mac and Apple Watch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meditation, Atmung, Pausen und Gebet – an einem ruhigen Ort, auf deinem iPhone, Mac und deiner Apple Watch."
+          }
+        }
+      }
+    },
+    "Meditative" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meditativ"
+          }
+        }
+      }
+    },
+    "Medium" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel"
+          }
+        }
+      }
+    },
+    "Medium priority" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittlere Priorität"
+          }
+        }
+      }
+    },
+    "Memory only: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur im Arbeitsspeicher: %@"
+          }
+        }
+      }
+    },
+    "Minimize" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimieren"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuten"
+          }
+        }
+      }
+    },
+    "Minutes per day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuten pro Tag"
+          }
+        }
+      }
+    },
+    "Mix with music from other apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Musik aus anderen Apps mischen"
+          }
+        }
+      }
+    },
+    "Model" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell"
+          }
+        }
+      }
+    },
+    "Mood" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmung"
+          }
+        }
+      }
+    },
+    "Mood after" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmung danach"
+          }
+        }
+      }
+    },
+    "Mood before" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmung davor"
+          }
+        }
+      }
+    },
+    "Mood check-in before & after" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmungs-Check-in davor & danach"
+          }
+        }
+      }
+    },
+    "Mood check-ins" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmungs-Check-ins"
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr"
+          }
+        }
+      }
+    },
+    "More energy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Energie"
+          }
+        }
+      }
+    },
+    "More…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr…"
+          }
+        }
+      }
+    },
+    "Most played" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am häufigsten gespielt"
+          }
+        }
+      }
+    },
+    "Motivational" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivierend"
+          }
+        }
+      }
+    },
+    "Move" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegen"
+          }
+        }
+      }
+    },
+    "Multilingual v2 – richest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multilingual v2 – am vollsten"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "New" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu"
+          }
+        }
+      }
+    },
+    "New %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: %@"
+          }
+        }
+      }
+    },
+    "New Anchor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Anker"
+          }
+        }
+      }
+    },
+    "New Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Pause"
+          }
+        }
+      }
+    },
+    "New Break Protocol" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Pausenprotokoll"
+          }
+        }
+      }
+    },
+    "New Breathing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Atemübung"
+          }
+        }
+      }
+    },
+    "New Collection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Sammlung"
+          }
+        }
+      }
+    },
+    "New Guided Session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue geführte Sitzung"
+          }
+        }
+      }
+    },
+    "New Prayer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Gebet"
+          }
+        }
+      }
+    },
+    "New Session" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Sitzung"
+          }
+        }
+      }
+    },
+    "New anchor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Anker"
+          }
+        }
+      }
+    },
+    "New collection…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Sammlung…"
+          }
+        }
+      }
+    },
+    "Newest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neueste"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        }
+      }
+    },
+    "Next part" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Abschnitt"
+          }
+        }
+      }
+    },
+    "No collection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Sammlung"
+          }
+        }
+      }
+    },
+    "No grouping" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Gruppierung"
+          }
+        }
+      }
+    },
+    "No internet connection" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Internetverbindung"
+          }
+        }
+      }
+    },
+    "No practices linked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Übungen verknüpft"
+          }
+        }
+      }
+    },
+    "No priority" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Priorität"
+          }
+        }
+      }
+    },
+    "No sessions yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Sitzungen"
+          }
+        }
+      }
+    },
+    "No spoken breath cues" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine gesprochenen Atemhinweise"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        }
+      }
+    },
+    "Not signed into iCloud" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bei iCloud angemeldet"
+          }
+        }
+      }
+    },
+    "Not started" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gestartet"
+          }
+        }
+      }
+    },
+    "Not yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht"
+          }
+        }
+      }
+    },
+    "Note" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz"
+          }
+        }
+      }
+    },
+    "Nothing changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts geändert"
+          }
+        }
+      }
+    },
+    "Nothing fitting in your library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts Passendes in deiner Bibliothek"
+          }
+        }
+      }
+    },
+    "Nothing to do. Let thoughts come and go." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zu tun. Lass Gedanken kommen und gehen."
+          }
+        }
+      }
+    },
+    "Okay, neutral, in between" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okay, neutral, irgendwo dazwischen"
+          }
+        }
+      }
+    },
+    "On this device only – %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem Gerät – %@"
+          }
+        }
+      }
+    },
+    "On-screen caption (not spoken)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmtext (nicht gesprochen)"
+          }
+        }
+      }
+    },
+    "One Minute of Breath" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Minute Atem"
+          }
+        }
+      }
+    },
+    "One journal for every app" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tagebuch für alle Apps"
+          }
+        }
+      }
+    },
+    "One thing for the next few minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Sache für die nächsten Minuten."
+          }
+        }
+      }
+    },
+    "Only the first time – then it works offline." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur beim ersten Mal – danach funktioniert es offline."
+          }
+        }
+      }
+    },
+    "Open Maria" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maria öffnen"
+          }
+        }
+      }
+    },
+    "Opens Maria’s breathing session picker." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Marias Auswahl für Atemsitzungen."
+          }
+        }
+      }
+    },
+    "Or paste a voice ID" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder eine Stimmen-ID einfügen"
+          }
+        }
+      }
+    },
+    "Or try" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder probier mal"
+          }
+        }
+      }
+    },
+    "Organize" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordnen"
+          }
+        }
+      }
+    },
+    "Part %lld of %lld  ·  %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt %lld von %lld  ·  %@"
+          }
+        }
+      }
+    },
+    "Paste the CSV or choose the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge die CSV ein oder wähle die Datei aus."
+          }
+        }
+      }
+    },
+    "Pattern in-hold-out-hold, e.g. 4-7-8" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muster ein-halten-aus-halten, z. B. 4-7-8"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausieren"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert"
+          }
+        }
+      }
+    },
+    "Pick everything that fits." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl alles, was passt."
+          }
+        }
+      }
+    },
+    "Pick what’s going on. Maria plays what helps – calm or motivating, in the voice you like." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl, was gerade los ist. Maria spielt, was hilft – ruhig oder motivierend, in der Stimme, die du magst."
+          }
+        }
+      }
+    },
+    "Pin" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anheften"
+          }
+        }
+      }
+    },
+    "Pin to Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Heute anheften"
+          }
+        }
+      }
+    },
+    "Pinned to Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Heute angeheftet"
+          }
+        }
+      }
+    },
+    "Plan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planen"
+          }
+        }
+      }
+    },
+    "Planned" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplant"
+          }
+        }
+      }
+    },
+    "Planned and pinned" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplant und angeheftet"
+          }
+        }
+      }
+    },
+    "Planned date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplantes Datum"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abspielen"
+          }
+        }
+      }
+    },
+    "Play again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal abspielen"
+          }
+        }
+      }
+    },
+    "Play calm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhig abspielen"
+          }
+        }
+      }
+    },
+    "Play motivational" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivierend abspielen"
+          }
+        }
+      }
+    },
+    "Pleasant" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angenehm"
+          }
+        }
+      }
+    },
+    "Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung"
+          }
+        }
+      }
+    },
+    "Practice default (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard der Übung (%@)"
+          }
+        }
+      }
+    },
+    "Practice deleted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung gelöscht"
+          }
+        }
+      }
+    },
+    "Practices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungen"
+          }
+        }
+      }
+    },
+    "Practices that help" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungen, die helfen"
+          }
+        }
+      }
+    },
+    "Practices, tags, collections" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungen, Tags, Sammlungen"
+          }
+        }
+      }
+    },
+    "Practices, voice and the watch switch right away; the rest of the app after the next start. Practices you edited stay as they are." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungen, Stimme und Watch wechseln sofort, der Rest der App nach dem nächsten Start. Übungen, die du bearbeitet hast, bleiben, wie sie sind."
+          }
+        }
+      }
+    },
+    "Prayer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebet"
+          }
+        }
+      }
+    },
+    "Preparing %@’s voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wird vorbereitet"
+          }
+        }
+      }
+    },
+    "Previous part" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Abschnitt"
+          }
+        }
+      }
+    },
+    "Priority" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität"
+          }
+        }
+      }
+    },
+    "Priority %lld of 3" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität %lld von 3"
+          }
+        }
+      }
+    },
+    "Priority, plans & pins" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität, Pläne & Anheften"
+          }
+        }
+      }
+    },
+    "Quick" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnell"
+          }
+        }
+      }
+    },
+    "Range" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum"
+          }
+        }
+      }
+    },
+    "Ready – works offline now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit – funktioniert jetzt offline."
+          }
+        }
+      }
+    },
+    "Recently played" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gespielt"
+          }
+        }
+      }
+    },
+    "Remembered for this practice on this device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Übung auf diesem Gerät gemerkt"
+          }
+        }
+      }
+    },
+    "Reminder to speak" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu sprechender Hinweis"
+          }
+        }
+      }
+    },
+    "Reminders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnerungen"
+          }
+        }
+      }
+    },
+    "Reminders sync to all your devices; each device schedules its own notifications." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnerungen werden auf alle deine Geräte synchronisiert; jedes Gerät plant seine eigenen Mitteilungen."
+          }
+        }
+      }
+    },
+    "Remove API key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API-Schlüssel entfernen"
+          }
+        }
+      }
+    },
+    "Remove from Favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Favoriten entfernen"
+          }
+        }
+      }
+    },
+    "Remove from favorites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Favoriten entfernen"
+          }
+        }
+      }
+    },
+    "Rest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhen"
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore all built-in practices?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle eingebauten Übungen wiederherstellen?"
+          }
+        }
+      }
+    },
+    "Restore built-in practices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebaute Übungen wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore built-ins" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebaute wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore the built-in practices in Settings, then check in again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stell die eingebauten Übungen in den Einstellungen wieder her und checke dann noch einmal ein."
+          }
+        }
+      }
+    },
+    "Restore the built-in practices or import your own from an AI." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stell die eingebauten Übungen wieder her oder importiere eigene aus einer KI."
+          }
+        }
+      }
+    },
+    "Return" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückkommen"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern"
+          }
+        }
+      }
+    },
+    "Save & play" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern & abspielen"
+          }
+        }
+      }
+    },
+    "Save key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel speichern"
+          }
+        }
+      }
+    },
+    "Save sessions as mindful minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzungen als Achtsamkeitsminuten speichern"
+          }
+        }
+      }
+    },
+    "Save to library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Bibliothek speichern"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert"
+          }
+        }
+      }
+    },
+    "Saved sessions count for your streak and minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Sitzungen zählen für deine Serie und deine Minuten."
+          }
+        }
+      }
+    },
+    "Saved to your library" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deiner Bibliothek gespeichert"
+          }
+        }
+      }
+    },
+    "Scale all segments to %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Abschnitte auf %lld Min. anpassen"
+          }
+        }
+      }
+    },
+    "Scan from jaw to belly for a second. Pick everything that fits." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spür einen Moment vom Kiefer bis zum Bauch. Wähl alles, was passt."
+          }
+        }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche"
+          }
+        }
+      }
+    },
+    "Search everything" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles durchsuchen"
+          }
+        }
+      }
+    },
+    "Second voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zweite Stimme"
+          }
+        }
+      }
+    },
+    "Seconds" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekunden"
+          }
+        }
+      }
+    },
+    "See all" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle anzeigen"
+          }
+        }
+      }
+    },
+    "Segment" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt"
+          }
+        }
+      }
+    },
+    "Segments play one after another. Spoken text starts the segment; the rest is quiet. Use [pause 2s] for pauses." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitte laufen nacheinander. Gesprochener Text eröffnet den Abschnitt, danach ist es still. Mit [pause 2s] fügst du Pausen ein."
+          }
+        }
+      }
+    },
+    "Select multiple" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere auswählen"
+          }
+        }
+      }
+    },
+    "Session ended." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung beendet."
+          }
+        }
+      }
+    },
+    "Session options" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzungsoptionen"
+          }
+        }
+      }
+    },
+    "Session saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzung gespeichert."
+          }
+        }
+      }
+    },
+    "Sessions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzungen"
+          }
+        }
+      }
+    },
+    "Sessions shorter than 30 seconds aren’t saved." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzungen unter 30 Sekunden werden nicht gespeichert."
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen"
+          }
+        }
+      }
+    },
+    "Settle" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachspüren"
+          }
+        }
+      }
+    },
+    "Settle in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ankommen"
+          }
+        }
+      }
+    },
+    "Settle-in time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit zum Ankommen"
+          }
+        }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilen"
+          }
+        }
+      }
+    },
+    "Share as CSV" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als CSV teilen"
+          }
+        }
+      }
+    },
+    "Short (8 min)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz (8 Min.)"
+          }
+        }
+      }
+    },
+    "Short Ultra-Rest Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurze Ultra-Rest-Pause"
+          }
+        }
+      }
+    },
+    "Short after 50 minutes of work, long after 100. Start a focus block and Maria calls you when it’s time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz nach 50 Minuten Arbeit, lang nach 100. Starte einen Fokusblock und Maria ruft dich, wenn es so weit ist."
+          }
+        }
+      }
+    },
+    "Short break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurze Pause"
+          }
+        }
+      }
+    },
+    "Shorter than 30 seconds – not added to your journal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kürzer als 30 Sekunden – nicht ins Tagebuch eingetragen."
+          }
+        }
+      }
+    },
+    "Shortest first" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kürzeste zuerst"
+          }
+        }
+      }
+    },
+    "Show my practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Übung zeigen"
+          }
+        }
+      }
+    },
+    "Show spoken words" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprochenes anzeigen"
+          }
+        }
+      }
+    },
+    "Show welcome again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begrüßung noch einmal zeigen"
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet"
+          }
+        }
+      }
+    },
+    "Silence" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stille"
+          }
+        }
+      }
+    },
+    "Silent Timer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stiller Timer"
+          }
+        }
+      }
+    },
+    "Silent Timer…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stiller Timer…"
+          }
+        }
+      }
+    },
+    "Silent sitting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stilles Sitzen"
+          }
+        }
+      }
+    },
+    "Silent timer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stiller Timer"
+          }
+        }
+      }
+    },
+    "Silent · 10 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still · 10 Min."
+          }
+        }
+      }
+    },
+    "Sit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitzen"
+          }
+        }
+      }
+    },
+    "Sit tall and soft. Follow the circle." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitz aufrecht und weich. Folge dem Kreis."
+          }
+        }
+      }
+    },
+    "Situation, e.g. “Before a hard conversation”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Situation, z. B. „Vor einem schwierigen Gespräch“"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überspringen"
+          }
+        }
+      }
+    },
+    "Sleep" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlaf"
+          }
+        }
+      }
+    },
+    "Slowly come back. Open your eyes when you're ready." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komm langsam zurück. Öffne die Augen, wenn du so weit bist."
+          }
+        }
+      }
+    },
+    "Smart (pinned, priority, recent)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intelligent (angeheftet, Priorität, zuletzt)"
+          }
+        }
+      }
+    },
+    "Soft chimes on each breath phase" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanfte Klänge bei jeder Atemphase"
+          }
+        }
+      }
+    },
+    "Some records failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Datensätze sind fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "Some rows need attention." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Zeilen brauchen deine Aufmerksamkeit."
+          }
+        }
+      }
+    },
+    "Something else" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwas anderes"
+          }
+        }
+      }
+    },
+    "Somewhere here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Irgendwo hier"
+          }
+        }
+      }
+    },
+    "Sort" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortieren"
+          }
+        }
+      }
+    },
+    "Sort, group and filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortieren, gruppieren und filtern"
+          }
+        }
+      }
+    },
+    "Sound" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klang"
+          }
+        }
+      }
+    },
+    "Sound & voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klang & Stimme"
+          }
+        }
+      }
+    },
+    "Source" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle"
+          }
+        }
+      }
+    },
+    "Speak breath cues for %lld breaths" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Atemhinweise für %lld Atemzug sprechen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Atemhinweise für %lld Atemzüge sprechen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Speak the cues for %lld breaths" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hinweise für %lld Atemzug sprechen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hinweise für %lld Atemzüge sprechen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Spoken at the start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Beginn gesprochen"
+          }
+        }
+      }
+    },
+    "Spoken breath cues" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprochene Atemhinweise"
+          }
+        }
+      }
+    },
+    "Spoken language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprochene Sprache"
+          }
+        }
+      }
+    },
+    "Spoken the way you like." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprochen, wie du es magst."
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten"
+          }
+        }
+      }
+    },
+    "Start Focus Block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusblock starten"
+          }
+        }
+      }
+    },
+    "Start Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung starten"
+          }
+        }
+      }
+    },
+    "Start a Focus Block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Fokusblock starten"
+          }
+        }
+      }
+    },
+    "Start a Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Übung starten"
+          }
+        }
+      }
+    },
+    "Start an Ultra-Rest Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Ultra-Rest-Pause starten"
+          }
+        }
+      }
+    },
+    "Start block %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block %lld starten"
+          }
+        }
+      }
+    },
+    "Start break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause starten"
+          }
+        }
+      }
+    },
+    "Start now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt starten"
+          }
+        }
+      }
+    },
+    "Started" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beginn"
+          }
+        }
+      }
+    },
+    "Starts a work block; Maria calls you for the right Ultra-Rest break afterwards." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet einen Arbeitsblock; danach ruft dich Maria zur passenden Ultra-Rest-Pause."
+          }
+        }
+      }
+    },
+    "Starts any practice from your Maria library." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet eine beliebige Übung aus deiner Maria-Bibliothek."
+          }
+        }
+      }
+    },
+    "Starts the short (8 min) or long (16 min) Ultra-Rest break in Maria." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet in Maria die kurze (8 Min.) oder lange (16 Min.) Ultra-Rest-Pause."
+          }
+        }
+      }
+    },
+    "Steady." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleich geblieben."
+          }
+        }
+      }
+    },
+    "Step %lld of 5" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt %lld von 5"
+          }
+        }
+      }
+    },
+    "Stop Focus Block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusblock beenden"
+          }
+        }
+      }
+    },
+    "Stop focus block" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokusblock beenden"
+          }
+        }
+      }
+    },
+    "Stop. Phone face down. [pause 2s] Let the shoulders drop." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopp. Handy mit dem Display nach unten. [pause 2s] Lass die Schultern sinken."
+          }
+        }
+      }
+    },
+    "Store" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speicherort"
+          }
+        }
+      }
+    },
+    "Stressed, anxious, on edge" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestresst, ängstlich, angespannt"
+          }
+        }
+      }
+    },
+    "Style" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stil"
+          }
+        }
+      }
+    },
+    "Subtitle (e.g. “8 min · after work”)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel (z. B. „8 Min. · nach der Arbeit“)"
+          }
+        }
+      }
+    },
+    "Symbol" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbol"
+          }
+        }
+      }
+    },
+    "Sync position expired – resyncing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisationsstand abgelaufen – wird neu synchronisiert"
+          }
+        }
+      }
+    },
+    "Syncing with iCloud (%@)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisiert mit iCloud (%@)"
+          }
+        }
+      }
+    },
+    "System" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        }
+      }
+    },
+    "Tags" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        }
+      }
+    },
+    "Tags (comma separated)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags (durch Kommas getrennt)"
+          }
+        }
+      }
+    },
+    "Tap a part to read what is spoken" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf einen Abschnitt, um zu lesen, was gesprochen wird"
+          }
+        }
+      }
+    },
+    "Test the voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme testen"
+          }
+        }
+      }
+    },
+    "Text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        }
+      }
+    },
+    "That’s okay – rest isn’t a performance task." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist okay – Ruhe ist keine Leistungsaufgabe."
+          }
+        }
+      }
+    },
+    "The journey" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ablauf"
+          }
+        }
+      }
+    },
+    "The ones you come back to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die, zu denen du zurückkehrst"
+          }
+        }
+      }
+    },
+    "The voice guides the first %lld breaths" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Die Stimme führt durch %lld Atemzug"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Die Stimme führt durch die ersten %lld Atemzüge"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "The voice is generated once (needs internet)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Stimme wird einmal erzeugt (braucht Internet)."
+          }
+        }
+      }
+    },
+    "The watch app syncs through iCloud. It starts Ultra-Rest short/long, breathing patterns and silent timers with haptic guidance (works wrist-down), shows today’s minutes and streak, and logs sessions from anywhere: kind, minutes with the Digital Crown, source and mood." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Watch-App synchronisiert über iCloud. Sie startet Ultra-Rest kurz/lang, Atemmuster und stille Timer mit haptischer Führung (funktioniert auch mit gesenktem Handgelenk), zeigt die heutigen Minuten und deine Serie und trägt Sitzungen von überall ein: Art, Minuten mit der Digital Crown, Quelle und Stimmung."
+          }
+        }
+      }
+    },
+    "Then a short Ultra-Rest · 8 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dann ein kurzes Ultra-Rest · 8 Min."
+          }
+        }
+      }
+    },
+    "Then the long Ultra-Rest · 16 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dann das lange Ultra-Rest · 16 Min."
+          }
+        }
+      }
+    },
+    "There is no wrong answer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt keine falsche Antwort."
+          }
+        }
+      }
+    },
+    "This device only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur dieses Gerät"
+          }
+        }
+      }
+    },
+    "This practice no longer exists." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Übung gibt es nicht mehr."
+          }
+        }
+      }
+    },
+    "This week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche"
+          }
+        }
+      }
+    },
+    "Three bells close the session. Log sessions from other apps in the Journal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drei Klangschalen beenden die Sitzung. Sitzungen aus anderen Apps trägst du im Tagebuch ein."
+          }
+        }
+      }
+    },
+    "Time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uhrzeit"
+          }
+        }
+      }
+    },
+    "Time for a long break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für eine lange Pause"
+          }
+        }
+      }
+    },
+    "Time for a pause" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für eine Pause"
+          }
+        }
+      }
+    },
+    "Time for a short break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für eine kurze Pause"
+          }
+        }
+      }
+    },
+    "Time for a short break." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für eine kurze Pause."
+          }
+        }
+      }
+    },
+    "Time for the long break." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit für die lange Pause."
+          }
+        }
+      }
+    },
+    "Time to move. Go straight into it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit, dich zu bewegen. Leg direkt los."
+          }
+        }
+      }
+    },
+    "Timeline" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ablauf"
+          }
+        }
+      }
+    },
+    "Timer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer"
+          }
+        }
+      }
+    },
+    "Timer…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer…"
+          }
+        }
+      }
+    },
+    "Tip: attach your PDF or notes (like the Ultra-Rest protocol) in the AI chat together with the prompt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipp: Häng dein PDF oder deine Notizen (etwa das Ultra-Rest-Protokoll) im KI-Chat zusammen mit dem Prompt an."
+          }
+        }
+      }
+    },
+    "Tired, low, flat" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Müde, niedergeschlagen, matt"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel"
+          }
+        }
+      }
+    },
+    "Title (e.g. “Morning sit”)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel (z. B. „Morgensitzung“)"
+          }
+        }
+      }
+    },
+    "To read, not to hear" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Lesen, nicht zum Hören"
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute"
+          }
+        }
+      }
+    },
+    "Tomorrow evening (21:00)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen Abend (21:00)"
+          }
+        }
+      }
+    },
+    "Tomorrow morning (07:00)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen früh (07:00)"
+          }
+        }
+      }
+    },
+    "Tone" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton"
+          }
+        }
+      }
+    },
+    "Too many changes at once – retried in smaller batches" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu viele Änderungen auf einmal – in kleineren Paketen erneut versucht"
+          }
+        }
+      }
+    },
+    "Touch the spot that fits: up for more energy, right for more pleasant." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf die Stelle, die passt: nach oben für mehr Energie, nach rechts für angenehmer."
+          }
+        }
+      }
+    },
+    "Try" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probier mal"
+          }
+        }
+      }
+    },
+    "Turbo v2.5 – balanced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turbo v2.5 – ausgewogen"
+          }
+        }
+      }
+    },
+    "Tutorial" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einführung"
+          }
+        }
+      }
+    },
+    "Ultra-Rest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra-Rest"
+          }
+        }
+      }
+    },
+    "Ultra-Rest Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra-Rest-Pause"
+          }
+        }
+      }
+    },
+    "Under 5 min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter 5 Min."
+          }
+        }
+      }
+    },
+    "Unknown iCloud status" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannter iCloud-Status"
+          }
+        }
+      }
+    },
+    "Unpin" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loslösen"
+          }
+        }
+      }
+    },
+    "Unpleasant" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unangenehm"
+          }
+        }
+      }
+    },
+    "Up next" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Nächstes"
+          }
+        }
+      }
+    },
+    "Update" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisierung"
+          }
+        }
+      }
+    },
+    "Updated %lld practices" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Übung aktualisiert"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Übungen aktualisiert"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Use" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernehmen"
+          }
+        }
+      }
+    },
+    "Use as main" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Hauptstimme nutzen"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
+    "View" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansicht"
+          }
+        }
+      }
+    },
+    "Voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimme"
+          }
+        }
+      }
+    },
+    "Voice cache" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachspeicher"
+          }
+        }
+      }
+    },
+    "Voice engine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachausgabe"
+          }
+        }
+      }
+    },
+    "Voice style" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechstil"
+          }
+        }
+      }
+    },
+    "Voice style: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprechstil: %@"
+          }
+        }
+      }
+    },
+    "Voices (ElevenLabs & Apple)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmen (ElevenLabs & Apple)"
+          }
+        }
+      }
+    },
+    "Voices ready for %lld practices" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stimmen bereit für %lld Übung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Stimmen bereit für %lld Übungen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Voices ready for 1 practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmen bereit für 1 Übung"
+          }
+        }
+      }
+    },
+    "Weekdays" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werktags"
+          }
+        }
+      }
+    },
+    "Weekends" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Wochenende"
+          }
+        }
+      }
+    },
+    "Welcome" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen"
+          }
+        }
+      }
+    },
+    "Well done." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gut gemacht."
+          }
+        }
+      }
+    },
+    "What brings you here?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was führt dich her?"
+          }
+        }
+      }
+    },
+    "What did you notice?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist dir aufgefallen?"
+          }
+        }
+      }
+    },
+    "What helps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was hilft"
+          }
+        }
+      }
+    },
+    "What it feels like (optional)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie es sich anfühlt (optional)"
+          }
+        }
+      }
+    },
+    "What should the AI create?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was soll die KI erstellen?"
+          }
+        }
+      }
+    },
+    "What would help most?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was würde am meisten helfen?"
+          }
+        }
+      }
+    },
+    "What’s your mind doing?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was macht dein Kopf gerade?"
+          }
+        }
+      }
+    },
+    "When & how long" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wann & wie lange"
+          }
+        }
+      }
+    },
+    "Where" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wo"
+          }
+        }
+      }
+    },
+    "Why this" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum diese"
+          }
+        }
+      }
+    },
+    "Work block: %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitsblock: %lld Min."
+          }
+        }
+      }
+    },
+    "Work in blocks, rest in between." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Blöcken arbeiten, dazwischen ruhen."
+          }
+        }
+      }
+    },
+    "Write new anchors with an AI instead" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stattdessen neue Anker mit einer KI schreiben"
+          }
+        }
+      }
+    },
+    "Your break protocol between work blocks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Pausenprotokoll zwischen Arbeitsblöcken"
+          }
+        }
+      }
+    },
+    "Your breathing" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Atmung"
+          }
+        }
+      }
+    },
+    "Your check-in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Check-in"
+          }
+        }
+      }
+    },
+    "Your key is stored in the iCloud Keychain – never in the app’s data or on GitHub. Generated audio is cached on each device so every line costs credits only once per device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlüssel liegt im iCloud-Schlüsselbund – nie in den Daten der App oder auf GitHub. Erzeugtes Audio wird auf jedem Gerät gespeichert, sodass jede Zeile pro Gerät nur einmal Guthaben kostet."
+          }
+        }
+      }
+    },
+    "Your library is empty" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bibliothek ist leer"
+          }
+        }
+      }
+    },
+    "Your own rhythm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein eigener Rhythmus"
+          }
+        }
+      }
+    },
+    "Your protocol is built in twice: **Short Break** (8 min, after 50 min of work) and **Long Break** (16 min, after 100 min).\n\nEach starts with 15 s to write the next step of your task on paper, then the phases exactly as in the PDF – release, passive awareness (or body scan, do nothing, defuse), simply rest – and the workout with a bell, halfway call and “back to work”.\n\nGentle reminders like “Watch the river – don’t swim in it” come in as cues. “No ‘me’”, “Label, don’t follow” and “Wander, don’t ruminate” are in the field notes on the practice page.\n\nPhone face down: audio keeps running with the screen locked, and the screen dims itself after 25 s." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Protokoll ist zweimal eingebaut: **Kurze Pause** (8 Min., nach 50 Min. Arbeit) und **Lange Pause** (16 Min., nach 100 Min.).\n\nJede beginnt mit 15 s, um den nächsten Schritt deiner Aufgabe auf Papier zu notieren, dann folgen die Phasen genau wie im PDF – loslassen, passive Wahrnehmung (oder Body-Scan, nichts tun, entschärfen), einfach ruhen – und die Bewegung mit Klangschale, Halbzeit-Ansage und „zurück an die Arbeit“.\n\nSanfte Erinnerungen wie „Beobachte den Fluss – schwimm nicht darin“ kommen als Hinweise. „Kein ‚Ich‘“, „Benennen, nicht folgen“ und „Wandern, nicht grübeln“ stehen in den Notizen auf der Übungsseite.\n\nHandy mit dem Display nach unten: Der Ton läuft bei gesperrtem Bildschirm weiter, und der Bildschirm dimmt sich nach 25 s von selbst."
+          }
+        }
+      }
+    },
+    "Your voice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Stimme"
+          }
+        }
+      }
+    },
+    "all time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "insgesamt"
+          }
+        }
+      }
+    },
+    "anchors" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anker"
+          }
+        }
+      }
+    },
+    "anger" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wut"
+          }
+        }
+      }
+    },
+    "as written" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wie geschrieben"
+          }
+        }
+      }
+    },
+    "bell every %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klangschale alle %lld Min."
+          }
+        }
+      }
+    },
+    "best streak" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "längste Serie"
+          }
+        }
+      }
+    },
+    "break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pause"
+          }
+        }
+      }
+    },
+    "breath" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "atem"
+          }
+        }
+      }
+    },
+    "changed on another device at the same time (retried automatically)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gleichzeitig auf einem anderen Gerät geändert (automatisch erneut versucht)"
+          }
+        }
+      }
+    },
+    "day streak" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag in Folge"
+          }
+        }
+      }
+    },
+    "days streak" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tage in Folge"
+          }
+        }
+      }
+    },
+    "iCloud account" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Account"
+          }
+        }
+      }
+    },
+    "iCloud account temporarily unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Account vorübergehend nicht verfügbar"
+          }
+        }
+      }
+    },
+    "iCloud data zone missing – it is recreated automatically" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Datenzone fehlt – sie wird automatisch neu angelegt"
+          }
+        }
+      }
+    },
+    "iCloud error" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Fehler"
+          }
+        }
+      }
+    },
+    "iCloud is busy – will retry" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ist ausgelastet – neuer Versuch folgt"
+          }
+        }
+      }
+    },
+    "iCloud is restricted on this device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ist auf diesem Gerät eingeschränkt"
+          }
+        }
+      }
+    },
+    "iCloud is temporarily unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ist vorübergehend nicht verfügbar"
+          }
+        }
+      }
+    },
+    "iCloud rejected a record – the CloudKit schema may need deploying" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud hat einen Datensatz abgelehnt – das CloudKit-Schema muss eventuell bereitgestellt werden"
+          }
+        }
+      }
+    },
+    "iCloud storage is full" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Speicher ist voll"
+          }
+        }
+      }
+    },
+    "iCloud sync" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud-Synchronisation"
+          }
+        }
+      }
+    },
+    "in total" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "insgesamt"
+          }
+        }
+      }
+    },
+    "journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagebuch"
+          }
+        }
+      }
+    },
+    "last time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zuletzt"
+          }
+        }
+      }
+    },
+    "m:ss" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "m:ss"
+          }
+        }
+      }
+    },
+    "min this week" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Min. diese Woche"
+          }
+        }
+      }
+    },
+    "min today" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Min. heute"
+          }
+        }
+      }
+    },
+    "minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuten"
+          }
+        }
+      }
+    },
+    "mood lift" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stimmungsplus"
+          }
+        }
+      }
+    },
+    "morning" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "morgen"
+          }
+        }
+      }
+    },
+    "of %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von %lld Min."
+          }
+        }
+      }
+    },
+    "practices" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungen"
+          }
+        }
+      }
+    },
+    "prayer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gebet"
+          }
+        }
+      }
+    },
+    "record no longer exists (deleted elsewhere)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datensatz gibt es nicht mehr (anderswo gelöscht)"
+          }
+        }
+      }
+    },
+    "reminders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnerungen"
+          }
+        }
+      }
+    },
+    "sleep" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schlaf"
+          }
+        }
+      }
+    },
+    "times played" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mal gespielt"
+          }
+        }
+      }
+    },
+    "· ended early" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· vorzeitig beendet"
+          }
+        }
+      }
+    },
+    "“%@”" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“"
+          }
+        }
+      }
+    },
+    "≈ %lld s spoken" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %lld s gesprochen"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

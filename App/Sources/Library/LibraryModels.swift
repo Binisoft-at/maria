@@ -8,9 +8,9 @@ enum LibraryMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .browse: return "Browse"
-        case .cards: return "Cards"
-        case .list: return "List"
+        case .browse: return String(localized: "Browse")
+        case .cards: return String(localized: "Cards")
+        case .list: return String(localized: "List")
         }
     }
     var symbol: String {
@@ -27,14 +27,14 @@ enum LibrarySort: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .smart: return "Smart (pinned, priority, recent)"
-        case .title: return "Title"
-        case .duration: return "Duration"
-        case .recent: return "Recently played"
-        case .mostPlayed: return "Most played"
-        case .priority: return "Priority"
-        case .planned: return "Planned date"
-        case .newest: return "Newest"
+        case .smart: return String(localized: "Smart (pinned, priority, recent)")
+        case .title: return String(localized: "Title")
+        case .duration: return String(localized: "Duration")
+        case .recent: return String(localized: "Recently played")
+        case .mostPlayed: return String(localized: "Most played")
+        case .priority: return String(localized: "Priority")
+        case .planned: return String(localized: "Planned date")
+        case .newest: return String(localized: "Newest")
         }
     }
 }
@@ -44,12 +44,12 @@ enum LibraryGrouping: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .kind: return "Kind"
-        case .collection: return "Collection"
-        case .duration: return "Length"
-        case .priority: return "Priority"
-        case .source: return "Source"
-        case .none: return "No grouping"
+        case .kind: return String(localized: "Kind")
+        case .collection: return String(localized: "Collection")
+        case .duration: return String(localized: "Length")
+        case .priority: return String(localized: "Priority")
+        case .source: return String(localized: "Source")
+        case .none: return String(localized: "No grouping")
         }
     }
 }
@@ -59,11 +59,11 @@ enum DurationBucket: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .any: return "Any length"
-        case .quick: return "Under 5 min"
-        case .short: return "5–15 min"
-        case .medium: return "15–30 min"
-        case .long: return "30+ min"
+        case .any: return String(localized: "Any length")
+        case .quick: return String(localized: "Under 5 min")
+        case .short: return String(localized: "5–15 min")
+        case .medium: return String(localized: "15–30 min")
+        case .long: return String(localized: "30+ min")
         }
     }
     func contains(_ seconds: Double) -> Bool {
@@ -119,12 +119,12 @@ enum LibraryOrganizer {
             var groups: [String: [Practice]] = [:]
             for item in items {
                 let names = item.collectionList.map(\.name)
-                if names.isEmpty { groups["No collection", default: []].append(item) }
+                if names.isEmpty { groups[String(localized: "No collection"), default: []].append(item) }
                 for name in names { groups[name, default: []].append(item) }
             }
             return groups.keys.sorted { a, b in
-                if a == "No collection" { return false }
-                if b == "No collection" { return true }
+                if a == String(localized: "No collection") { return false }
+                if b == String(localized: "No collection") { return true }
                 return a.localizedCaseInsensitiveCompare(b) == .orderedAscending
             }.map { PracticeGroup(title: $0, items: groups[$0] ?? []) }
         case .duration:
@@ -135,7 +135,7 @@ enum LibraryOrganizer {
         case .priority:
             return [3, 2, 1, 0].compactMap { p in
                 let matching = items.filter { $0.priority == p }
-                let title = ["No priority", "Low priority", "Medium priority", "High priority"][p]
+                let title = [String(localized: "No priority"), String(localized: "Low priority"), String(localized: "Medium priority"), String(localized: "High priority")][p]
                 return matching.isEmpty ? nil : PracticeGroup(title: title, items: matching)
             }
         case .source:

@@ -9,9 +9,9 @@ enum PracticeSource: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .builtIn: return "Built-in"
-        case .imported: return "Imported"
-        case .custom: return "Created by you"
+        case .builtIn: return String(localized: "Built-in")
+        case .imported: return String(localized: "Imported")
+        case .custom: return String(localized: "Created by you")
         }
     }
 }

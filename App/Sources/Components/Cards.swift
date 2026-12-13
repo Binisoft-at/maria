@@ -200,9 +200,9 @@ struct TimelineBar: View {
 
 struct EmptyHint: View {
     let symbol: String
-    let title: String
-    let message: String
-    var actionTitle: String?
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    var actionTitle: LocalizedStringKey?
     var action: (() -> Void)?
 
     var body: some View {
