@@ -36,7 +36,7 @@ enum VoicePrefetch {
         var generated = false
         for id in ids {
             // A session is starting or running: it gets ElevenLabs to itself.
-            guard !Task.isCancelled, app.player == nil else { break }
+            guard !Task.isCancelled, app.player == nil, app.routine == nil else { break }
             guard let practice = LibraryService.practice(externalID: id, in: context) else { continue }
             let spec = BreathingStore.apply(to: practice.spec)
             let items = PlayerModel.speechItems(Timeline(spec: spec), style: spec.style)
@@ -46,6 +46,15 @@ enum VoicePrefetch {
             generated = true
             // Offline, quota used up or key rejected: try again next time.
             if result.failed > 0 { break }
+        }
+        // The morning routine's lines (time, breathing cues, prayer, affirmations) – here and, sent on, on the watch.
+        // Only what is missing: an edited prayer or affirmation regenerates just that line.
+        if !Task.isCancelled, app.player == nil, app.routine == nil, let voiceID = voice.setup.voiceID(forPracticeVoice: "") {
+            let items = RoutinePhrases.items(for: RoutineStore.shared.morning)
+            if !voice.missingClips(items, voiceID: voiceID).isEmpty {
+                _ = await voice.prepare(items, voiceID: voiceID, parallel: 1) { _ in }
+                generated = true
+            }
         }
         if generated { voice.syncToWatch() }
     }

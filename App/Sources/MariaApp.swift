@@ -22,6 +22,7 @@ struct MariaApp: App {
         #if os(iOS)
         Self.styleNavigationTitles()
         WatchBridge.shared.activate()
+        WatchBridge.shared.syncRoutine()
         model.voice.syncToWatch()
         #endif
     }

@@ -211,6 +211,14 @@ final class RoutineTests: XCTestCase {
             XCTAssertTrue(texts.contains(line), line)
         }
         XCTAssertTrue(RoutinePhrases.items(for: .morning).allSatisfy { $0.style == .motivational })
+
+        var routine = Routine.morning
+        routine.steps[5].prayer.parts = [PrayerPart(id: "a", text: "Learned already", spoken: false), PrayerPart(id: "b", text: "Still reading this")]
+        routine.steps[6].affirmations.text = "I am ready.\n\nI am calm."
+        let items = RoutinePhrases.items(for: routine)
+        XCTAssertFalse(items.contains { $0.text == "Learned already" }, "learned parts are not spoken")
+        XCTAssertEqual(items.first { $0.text == "Still reading this" }?.style, .prayerful)
+        XCTAssertTrue(items.contains { $0.text == "I am calm." && $0.style == .motivational })
     }
 
     // MARK: Report

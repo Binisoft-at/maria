@@ -10,6 +10,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchBridge()
 
     private static let sentKey = "watch.sentClips"
+    private static let sentAudioKey = "watch.sentRoutineAudio"
     private static let contextKey = "voiceSetup"
     private static let breathingKey = "breathing"
     private static let languageKey = "language"
@@ -18,6 +19,9 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "at.binisoft.maria.watchbridge")
     private var setup: VoiceSetup?
+    /// The morning routine as JSON and the audio files it uses.
+    private var routine: Data?
+    private var routineFiles: [String] = []
 
     private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
@@ -36,6 +40,18 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// Call on launch and whenever the routine changed: the watch gets the routine and its audio files.
+    @MainActor
+    func syncRoutine() {
+        let data = RoutineStore.shared.contextData
+        let files = RoutineAudio.names(in: RoutineStore.shared.morning)
+        queue.async {
+            self.routine = data
+            self.routineFiles = files
+            self.flush()
+        }
+    }
+
     /// The phone's cache was cleared – clips generated again will be sent again.
     func forgetSentClips() {
         queue.async { UserDefaults.standard.removeObject(forKey: Self.sentKey) }
@@ -48,16 +64,28 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         guard session.isPaired, session.isWatchAppInstalled else {
             // Reinstalling the watch app starts empty – send everything again then.
             UserDefaults.standard.removeObject(forKey: Self.sentKey)
+            UserDefaults.standard.removeObject(forKey: Self.sentAudioKey)
             return
         }
         var context: [String: Any] = [Self.breathingKey: BreathingStore.all(), Self.languageKey: AppLanguage.current.rawValue]
         if let setup, let data = try? JSONEncoder().encode(setup) { context[Self.contextKey] = data }
+        if let routine { context[RoutineStore.contextKey] = routine }
         do {
             try session.updateApplicationContext(context)
         } catch {
             print("[Maria] Watch context failed: \(error)")
         }
         sendClips(session)
+        sendRoutineAudio(session)
+    }
+
+    /// Incantations and music you added – sent once each; a file you replace gets a new name.
+    private func sendRoutineAudio(_ session: WCSession) {
+        let sent = Set(UserDefaults.standard.stringArray(forKey: Self.sentAudioKey) ?? [])
+        let inFlight = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["name"] as? String })
+        for name in routineFiles where !sent.contains(name) && !inFlight.contains(name) && RoutineAudio.exists(name) {
+            session.transferFile(RoutineAudio.url(name), metadata: ["name": name, "kind": "routineAudio"])
+        }
     }
 
     private func sendClips(_ session: WCSession) {
@@ -90,11 +118,12 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             print("[Maria] Clip transfer failed: \(error)")
             return
         }
+        let key = fileTransfer.file.metadata?["kind"] as? String == "routineAudio" ? Self.sentAudioKey : Self.sentKey
         queue.async {
-            var sent = UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? []
+            var sent = UserDefaults.standard.stringArray(forKey: key) ?? []
             if !sent.contains(name) {
                 sent.append(name)
-                UserDefaults.standard.set(sent, forKey: Self.sentKey)
+                UserDefaults.standard.set(sent, forKey: key)
             }
         }
     }

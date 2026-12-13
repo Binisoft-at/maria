@@ -58,6 +58,12 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         if let raw = context[Self.languageKey] as? String, let language = AppLanguage(rawValue: raw) {
             AppLanguage.chosen = language
         }
+        // The morning routine, edited on the iPhone.
+        if let routine = context[RoutineStore.contextKey] as? Data {
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { RoutineStore.shared.apply(routine) }
+            }
+        }
         guard let data = context[Self.contextKey] as? Data,
               (try? JSONDecoder().decode(VoiceSetup.self, from: data)) != nil else { return }
         UserDefaults.standard.set(data, forKey: Self.setupKey)
@@ -75,6 +81,18 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     /// The file is deleted when this returns – move it right away.
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        if file.metadata?["kind"] as? String == "routineAudio" {
+            // Incantations and music for the routine.
+            guard let name = file.metadata?["name"] as? String, RoutineAudio.isValidName(name) else { return }
+            let destination = RoutineAudio.url(name)
+            try? FileManager.default.removeItem(at: destination)
+            do {
+                try FileManager.default.moveItem(at: file.fileURL, to: destination)
+            } catch {
+                print("[Maria] Could not keep routine audio: \(error)")
+            }
+            return
+        }
         guard let name = file.metadata?["name"] as? String,
               name.hasSuffix(".mp3"), !name.contains("/"), !name.hasPrefix(".") else { return }
         let fm = FileManager.default

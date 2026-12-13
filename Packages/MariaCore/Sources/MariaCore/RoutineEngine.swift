@@ -401,6 +401,7 @@ public struct RoutineClock: Equatable, Sendable {
 public enum RoutinePhrases {
     public static func items(for routine: Routine) -> [SpeechItem] {
         var texts: [String] = [RoutineSpeech.start, RoutineSpeech.finished]
+        var extra: [SpeechItem] = []
         for step in routine.activeSteps {
             texts.append(step.displayTitle)
             switch step.kind {
@@ -414,11 +415,23 @@ public enum RoutinePhrases {
                 texts += RoutineCues.challenge(target: step.seconds, every: step.cueEvery, limit: step.seconds + 600).compactMap(\.text)
             case .breathing:
                 texts += WimHofPlan(step.breathing).phrases
-            case .check, .prayer, .audio:
+            case .prayer:
+                // Read aloud slowly; parts you know by heart are not spoken.
+                extra += step.prayer.parts.filter { $0.spoken && !$0.text.isEmpty }.map { prayerItem($0) }
+            case .audio:
+                extra += step.affirmations.lines.map { RoutineSpeech.item($0) }
+            case .check:
                 break
             }
         }
         var seen = Set<String>()
-        return texts.filter { seen.insert($0).inserted }.map { RoutineSpeech.item($0) }
+        let lines = texts.filter { seen.insert($0).inserted }.map { RoutineSpeech.item($0) }
+        var seenExtra = Set(lines.map(\.id))
+        return lines + extra.filter { seenExtra.insert($0.id).inserted }
+    }
+
+    /// A prayer part as Maria reads it.
+    public static func prayerItem(_ part: PrayerPart) -> SpeechItem {
+        SpeechItem(id: "prayer-\(part.id)", text: part.text, style: .prayerful)
     }
 }
