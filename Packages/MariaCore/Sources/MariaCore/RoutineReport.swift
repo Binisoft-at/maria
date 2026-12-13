@@ -239,7 +239,7 @@ public enum RoutineReport {
                 detail += tr(" With \(clock) you made the recommended two minutes.", " Mit \(clock) hast du die empfohlenen zwei Minuten geschafft.")
             }
             return RoutineFact(id: "soft-teeth", symbol: "mouth.fill", title: tr("Fresh mouth – healthier heart", "Mund frisch – Herz auch"),
-                               detail: detail, source: "Park 2019 · Eur J Prev Cardiol")
+                               detail: detail, source: "Chang 2020 · Eur J Prev Cardiol")
         case .plank:
             let target = step.target ?? 0
             let title: String
