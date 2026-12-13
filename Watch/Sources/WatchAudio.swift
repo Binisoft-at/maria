@@ -36,6 +36,10 @@ final class WatchAudio: NSObject {
     private let sequencer = SpeechSequencer()
     private let lineDelegate = WatchLineDelegate()
     private var lineDone: (() -> Void)?
+    /// A recording of your own (routine incantations) and what happens when it has played.
+    private var trackPlayer: AVAudioPlayer?
+    private let trackDelegate = WatchLineDelegate()
+    private var trackDone: (() -> Void)?
     private var active = false
     private var stopped = false
     /// Sessions can overlap for a few seconds (closing bowl still ringing while the next one starts).
@@ -55,11 +59,20 @@ final class WatchAudio: NSObject {
         lineDelegate.onFinish = { [weak self] in
             Task { @MainActor in self?.lineFinished() }
         }
+        trackDelegate.onFinish = { [weak self] in
+            Task { @MainActor in self?.trackFinished() }
+        }
     }
 
     /// Picks the phone's ElevenLabs voice for this practice (same rules as the phone).
     func prepare(for spec: PracticeSpec) {
         voiceID = setup?.voiceID(forPracticeVoice: spec.voice)
+    }
+
+    /// Routines speak in the phone's default voice – the iPhone generates the routine's lines (`RoutinePhrases`)
+    /// in that voice and sends them over.
+    func prepareRoutine() {
+        voiceID = setup?.voiceID(forPracticeVoice: "")
     }
 
     /// Activates the audio session. With headphones on, watchOS shows its route picker first.
@@ -101,6 +114,7 @@ final class WatchAudio: NSObject {
         synthesizer.stopSpeaking(at: .immediate)
         clipPlayer?.stop()
         clipPlayer = nil
+        stopTrack()
         players.forEach { $0.stop() }
         players.removeAll()
         guard active else { return }
@@ -115,6 +129,7 @@ final class WatchAudio: NSObject {
         sequencer.pause()
         if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
         if let clip = clipPlayer, clip.isPlaying { clip.pause() } else { clipPlayer = nil }
+        if let track = trackPlayer, track.isPlaying { track.pause() }
         players.removeAll { !$0.isPlaying }
         players.forEach { $0.pause() }
     }
@@ -122,6 +137,7 @@ final class WatchAudio: NSObject {
     func resume() {
         if synthesizer.isPaused { synthesizer.continueSpeaking() }
         clipPlayer?.play()
+        if let track = trackPlayer, !track.isPlaying { track.play() }
         players.forEach { $0.play() }
         sequencer.resume()
     }
@@ -131,13 +147,20 @@ final class WatchAudio: NSObject {
     /// Speaks a line sentence by sentence – with the phone's clips where they are here (same voice as on the
     /// iPhone, e.g. Dallin), otherwise with the Apple voice. Counts follow their beat.
     /// A line that is still running stops first, like on the phone, so the voice stays on the timeline.
-    func speak(_ item: SpeechItem, gain: Float = 1) {
-        guard isEnabled, WatchSound.voice else { return }
+    /// `completion` runs once the whole line has been played (right away when the voice is off) – never when
+    /// another line interrupts it or the audio stops.
+    func speak(_ item: SpeechItem, gain: Float = 1, completion: (() -> Void)? = nil) {
+        guard isEnabled, WatchSound.voice else {
+            completion?()
+            return
+        }
         interruptSpeech(immediately: true)
         let steps = SpeechScript.steps(item.text, style: item.style)
         sequencer.run(steps, speak: { [weak self] text, done in
             self?.speakLine(text, style: item.style, gain: gain, done: done)
-        }, onFinish: {})
+        }, onFinish: {
+            completion?()
+        })
     }
 
     private func speakLine(_ text: String, style: VoiceStyle, gain: Float, done: @escaping () -> Void) {
@@ -178,6 +201,44 @@ final class WatchAudio: NSObject {
         if synthesizer.isSpeaking || synthesizer.isPaused { synthesizer.stopSpeaking(at: immediately ? .immediate : .word) }
         clipPlayer?.stop()
         clipPlayer = nil
+    }
+
+    // MARK: Recordings
+
+    /// Plays one of your recordings (routine incantations) and calls `completion` when it has played to the end –
+    /// not after `stopTrack` or `stop`. false when it can't play (sound off, unreadable file).
+    @discardableResult
+    func playTrack(_ url: URL, gain: Float = 1, completion: @escaping () -> Void) -> Bool {
+        guard isEnabled else { return false }
+        stopTrack()
+        do {
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.delegate = trackDelegate
+            player.volume = volume * gain
+            player.prepareToPlay()
+            guard player.play() else { return false }
+            trackPlayer = player
+            trackDone = completion
+            return true
+        } catch {
+            print("[Maria] Watch recording failed: \(error)")
+            return false
+        }
+    }
+
+    func stopTrack() {
+        trackDone = nil
+        trackPlayer?.stop()
+        trackPlayer = nil
+    }
+
+    private func trackFinished() {
+        // A late report from a recording that was replaced – the new one is still playing.
+        guard trackPlayer?.isPlaying != true else { return }
+        trackPlayer = nil
+        let done = trackDone
+        trackDone = nil
+        done?()
     }
 
     // MARK: Bowls and chimes

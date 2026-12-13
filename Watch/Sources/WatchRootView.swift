@@ -14,10 +14,22 @@ struct WatchRootView: View {
     @AppStorage(WatchSound.headphonesKey) private var headphones = false
     @AppStorage(HeartRateMonitor.enabledKey) private var measurePulse = true
     @State private var session: WatchSessionModel?
+    @State private var routineRun: WatchRoutineModel?
 
     var body: some View {
         NavigationStack {
             List {
+                // The morning routine first: one tap starts it (check steps run right away).
+                if !morning.activeSteps.isEmpty {
+                    Section {
+                        Button {
+                            startRoutine()
+                        } label: {
+                            RoutineHero(routine: morning, streak: routineStreak, doneToday: routineDoneToday)
+                        }
+                        .listRowBackground(RoutineHero.background)
+                    }
+                }
                 Section {
                     // Breathing first: the most used breathing of the last two weeks – tap, then Start.
                     NavigationLink {
@@ -124,12 +136,47 @@ struct WatchRootView: View {
             .onChange(of: SyncMonitor.shared.importCount) { _, _ in
                 LibraryService.deduplicate(context)
             }
+            // A routine reminder tapped on the watch (it may also have launched the app).
+            .onReceive(NotificationCenter.default.publisher(for: .mariaWatchOpenRoutine)) { _ in openPendingRoutine() }
+            .onAppear { openPendingRoutine() }
             // Asks once for the pulse during sessions (before the first one, not in the middle of it).
             .task { await HeartRateMonitor.requestAuthorizationIfNeeded() }
             .fullScreenCover(item: $session) { model in
                 WatchSessionView(model: model) { session = nil }
             }
         }
+        // On the stack, not the list: the list already presents sessions.
+        .fullScreenCover(item: $routineRun) { model in
+            WatchRoutineView(model: model) { routineRun = nil }
+        }
+    }
+
+    private var morning: Routine { RoutineStore.shared.morning }
+
+    /// Days with the routine done (any device – the journal syncs).
+    private var routineDays: [Date] {
+        let id = morning.logID
+        return logs.filter { $0.practiceExternalID == id && $0.completed }.map(\.startedAt)
+    }
+
+    private var routineStreak: Int { Insights.currentStreak(days: Set(routineDays)) }
+
+    private var routineDoneToday: Bool {
+        let start = Calendar.current.startOfDay(for: Date())
+        return routineDays.contains { $0 >= start }
+    }
+
+    private func startRoutine() {
+        guard session == nil, routineRun == nil else { return }
+        let routine = RoutineStore.shared.morning
+        guard !routine.activeSteps.isEmpty else { return }
+        routineRun = WatchRoutineModel(routine: routine, context: context)
+    }
+
+    private func openPendingRoutine() {
+        guard WatchNotifications.routinePending else { return }
+        WatchNotifications.routinePending = false
+        startRoutine()
     }
 
     private var voiceStatus: String {
@@ -237,6 +284,73 @@ struct WatchBreathePicker: View {
             }
         }
         .navigationTitle("Breathe")
+    }
+}
+
+/// The morning routine at the top of the watch: streak, done today and about how long it takes.
+struct RoutineHero: View {
+    let routine: Routine
+    let streak: Int
+    let doneToday: Bool
+
+    /// A sunrise behind the row, so it stands out from the rest of the list.
+    static var background: some View {
+        let sunrise = LinearGradient(colors: [Color(hue: 0.08, saturation: 0.75, brightness: 0.55),
+                                              Color(hue: 0.96, saturation: 0.6, brightness: 0.32)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing)
+        return RoundedRectangle(cornerRadius: 22, style: .continuous).fill(sunrise)
+    }
+
+    var body: some View {
+        let steps = routine.activeSteps.count
+        let minutes = max(1, Int((routine.estimatedSeconds / 60).rounded()))
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().fill(.white.opacity(0.18))
+                Image(systemName: doneToday ? "checkmark" : "sunrise.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(doneToday ? Color.green : Color.yellow)
+            }
+            .frame(width: 38, height: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: routine.displayTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(verbatim: tr("\(steps) steps · about \(minutes) min", "\(steps) Schritte · ca. \(minutes) Min."))
+                    .font(.caption2)
+                    .opacity(0.85)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if streak > 0 || doneToday {
+                    HStack(spacing: 6) {
+                        if streak > 0 {
+                            Label {
+                                Text(verbatim: "\(streak)")
+                            } icon: {
+                                Image(systemName: "flame.fill")
+                            }
+                            .foregroundStyle(.orange)
+                        }
+                        if doneToday {
+                            Label {
+                                Text(verbatim: tr("Done today", "Heute erledigt"))
+                            } icon: {
+                                Image(systemName: "checkmark.circle.fill")
+                            }
+                            .foregroundStyle(.green)
+                        }
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(verbatim: tr("Starts the routine", "Startet die Routine")))
     }
 }
 
