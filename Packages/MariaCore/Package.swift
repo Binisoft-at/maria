@@ -13,7 +13,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "MariaCore"),
-        .testTarget(name: "MariaCoreTests", dependencies: ["MariaCore"]),
+        // Fixtures/exchange: the exchange test files (laid out like the shared App Group), partly from Thalia.
+        .testTarget(name: "MariaCoreTests", dependencies: ["MariaCore"], resources: [.copy("Fixtures")]),
     ],
     swiftLanguageVersions: [.v5]
 )

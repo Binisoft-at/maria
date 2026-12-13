@@ -16,6 +16,8 @@ struct MariaApp: App {
         let model = AppModel()
         _app = State(initialValue: model)
         container = MariaStore.shared
+        // Day files for Thalia (App Group), rebuilt from the synced store – not in demo or screenshot runs.
+        ThaliaSync.shared.start(container: container)
         BellPlayer.warmUp()
         #if os(iOS)
         Self.styleNavigationTitles()

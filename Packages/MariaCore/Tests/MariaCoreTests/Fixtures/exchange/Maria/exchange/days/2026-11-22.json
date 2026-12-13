@@ -1,0 +1,9 @@
+{"v":1,"source":"maria","day":"2026-11-22","generatedAt":"2026-11-22T22:30:00+01:00","facts":[
+  {"id":"mindful_min-2026-11-22","kind":"value","ref":"mindful_min","refTitle":"Achtsame Minuten","metric":"mindful_min",
+   "value":15,"unit":"min","origin":"app"},
+  {"id":"session-0F8E2A10-3C4B-4D5E-8F60-718293A4B5C6","kind":"habit.done","ref":"kind-meditation","refTitle":"Meditation",
+   "title":"Morgenruhe","at":"2026-11-22T07:10:00+01:00","origin":"app"},
+  {"id":"session-1A2B3C4D-5E6F-4A7B-8C9D-0E1F2A3B4C5D","kind":"habit.done","ref":"kind-break","refTitle":"Pause",
+   "title":"Ultra-Rest","at":"2026-11-22T12:30:00+01:00","origin":"app"},
+  {"id":"session-2B3C4D5E-6F70-4B8C-9DAE-BF0C1D2E3F40","kind":"habit.done","ref":"kind-sleep","refTitle":"Schlaf",
+   "title":"Regen","at":"2026-11-22T22:00:00+01:00","origin":"app"}]}

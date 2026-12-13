@@ -83,6 +83,7 @@ struct SettingsForm: View {
                 .pickerStyle(.segmented)
             }
             syncSection
+            ThaliaSettingsSection()
             dataSection
             Section("About") {
                 Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .guide } } label: {

@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "source": "maria",
+  "app": "Maria",
+  "appVersion": "1.1.0",
+  "generatedAt": "2026-11-22T22:30:00+01:00",
+  "refs": [
+    { "id": "kind-meditation", "title": "Meditation", "kind": "habit" },
+    { "id": "kind-breathing", "title": "Atmung", "kind": "habit" },
+    { "id": "kind-mindfulness", "title": "Achtsamkeit", "kind": "habit" },
+    { "id": "kind-body_scan", "title": "Body-Scan", "kind": "habit" },
+    { "id": "kind-prayer", "title": "Gebet", "kind": "habit" },
+    { "id": "kind-break", "title": "Pause", "kind": "habit" },
+    { "id": "kind-anchor", "title": "Anker", "kind": "habit" },
+    { "id": "kind-sleep", "title": "Schlaf", "kind": "habit" },
+    { "id": "kind-focus", "title": "Fokus", "kind": "habit" },
+    { "id": "kind-movement", "title": "Bewegung", "kind": "habit" },
+    { "id": "kind-timer", "title": "Timer", "kind": "habit" },
+    { "id": "kind-visualization", "title": "Visualisierung", "kind": "habit" },
+    { "id": "kind-custom", "title": "Eigene Übung", "kind": "habit" }
+  ]
+}
