@@ -22,7 +22,9 @@ enum ScreenshotMode {
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         func practice(_ id: String) -> Practice? { LibraryService.practice(externalID: id, in: context) }
         switch screen {
-        case "today": app.tab = .today
+        case "today":
+            fillDemoPrayers()
+            app.tab = .today
         case "library": app.tab = .library
         case "detail":
             app.tab = .library
@@ -85,6 +87,16 @@ enum ScreenshotMode {
         case "routine-editor":
             fillDemoRoutine()
             app.sheet = .routineEditor
+        case "prayers":
+            fillDemoPrayers()
+            app.sheet = .prayers
+        case "prayer-run":
+            fillDemoPrayers()
+            if let first = RoutineStore.shared.prayers.first {
+                app.startRoutine(context: context, id: first.id)
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                app.routine?.debugJump(to: "prayer", elapsed: 30)
+            }
         default:
             break
         }
@@ -109,6 +121,80 @@ enum ScreenshotMode {
             routine.steps[i].music = RoutineMusic(source: .soundscape, value: Soundscape.drone.rawValue, volume: 0.45)
         }
         RoutineStore.shared.save(routine)
+    }
+
+    /// Two made-up prayers in the prayer list (real prayers are only ever imported by the user).
+    @MainActor
+    private static func fillDemoPrayers() {
+        guard RoutineStore.shared.prayers.isEmpty else { return }
+        let text = tr("""
+            == Morning prayer ==
+            > At dawn · gratitude
+
+            # Preparation (30 s)
+            Sit up, breathe calmly three times.
+
+            [Standing]
+            # Opening
+            This morning is a gift. I begin it with thanks.
+
+            [Bowing]
+            # Bow
+            3× Small before the great.
+
+            [Standing]
+            # Rising
+            Thank you for breath, for health and for love.
+
+            [Sitting]
+            # Closing
+            Peace to everyone I meet today.
+
+            == Evening prayer ==
+            > After sunset · letting go
+
+            [Standing]
+            # Opening
+            The day is done. What is unfinished may rest.
+
+            [Sitting]
+            # Release
+            3× I let go of what I can’t change.
+            """, """
+            == Morgengebet ==
+            > Morgendämmerung · Dankbarkeit
+
+            # Vorbereitung (30 s)
+            Setz dich aufrecht hin, atme dreimal ruhig.
+
+            [Stehen]
+            # Beginn
+            Dieser Morgen ist ein Geschenk. Ich beginne ihn mit Dank.
+
+            [Verbeugung]
+            # Verbeugen
+            3× Klein vor dem Großen.
+
+            [Stehen]
+            # Aufrichten
+            Dank für Atem, Gesundheit und Liebe.
+
+            [Sitzen]
+            # Abschluss
+            Friede allen, denen ich heute begegne.
+
+            == Abendgebet ==
+            > Nach Sonnenuntergang · Loslassen
+
+            [Stehen]
+            # Beginn
+            Der Tag ist vorbei. Was unvollendet ist, darf ruhen.
+
+            [Sitzen]
+            # Loslassen
+            3× Ich lasse los, was ich nicht ändern kann.
+            """)
+        RoutineStore.shared.importPrayers(PrayerText.prayers(from: text))
     }
 
     /// Tells `screenshots.sh` that the screen is open: it polls for this file in the app's data container.

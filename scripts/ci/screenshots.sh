@@ -117,6 +117,8 @@ for appearance in light dark; do
   shoot "21-routine-editor-$appearance" 4 routine-editor
   shoot "22-routine-shower-$appearance" 5 routine-shower
   shoot "23-routine-prayer-$appearance" 5 routine-prayer
+  shoot "24-prayers-$appearance" 4 prayers
+  shoot "25-prayer-run-$appearance" 5 prayer-run
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="
