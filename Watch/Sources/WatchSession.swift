@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import WatchKit
+import Charts
 import Observation
 import MariaCore
 
@@ -23,6 +24,14 @@ final class WatchSessionModel: Identifiable {
     private(set) var countdown: Int?
     /// Spoken breath cues for this many cycles (Int.max = every cycle).
     let cueCycles: Int
+    /// The latest pulse while measuring.
+    private(set) var pulse: Int?
+    /// After the session: pulse at the start and end, average and curve (nil without readings).
+    private(set) var heartRate: HeartRateSummary?
+    /// Mood picked on the summary (0 = none yet).
+    private(set) var moodAfter = 0
+    /// The session went into the journal (30 s and longer), so mood and note can be added.
+    private(set) var hasLog = false
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private var timer: Timer?
@@ -31,6 +40,8 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private var nextEvent = 0
     @ObservationIgnored private var lastBreathKey = ""
     @ObservationIgnored private let runtime = RuntimeSession()
+    @ObservationIgnored private let heart = HeartRateMonitor()
+    @ObservationIgnored private var log: SessionLog?
     @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private var started = false
 
@@ -53,7 +64,10 @@ final class WatchSessionModel: Identifiable {
         // onAppear can fire again (e.g. after the wrist is raised) – start only once.
         guard !started else { return }
         started = true
-        runtime.start()
+        // Measuring the pulse runs a workout session, which also keeps Maria going with the wrist down;
+        // without it (switched off or not allowed) the mindfulness runtime session does that.
+        heart.onReading = { [weak self] bpm in self?.pulse = bpm }
+        if !heart.start() { runtime.start() }
         audio.prepare(for: spec)
         audio.start()
         guard countdownSeconds > 0 else {
@@ -77,6 +91,7 @@ final class WatchSessionModel: Identifiable {
 
     private func run() {
         startedAt = Date()
+        heart.markStart(startedAt)
         clockStart = Date()
         accumulated = 0
         WKInterfaceDevice.current().play(.start)
@@ -172,6 +187,9 @@ final class WatchSessionModel: Identifiable {
         isFinished = true
         timer?.invalidate()
         runtime.stop()
+        heart.stop()
+        heartRate = HeartRateSummary.make(heart.readings, duration: elapsed)
+        pulse = nil
         if completed {
             // The closing bowl from the timeline is still ringing – let it fade before releasing the speaker.
             let sound = self.audio
@@ -184,11 +202,42 @@ final class WatchSessionModel: Identifiable {
         }
         WKInterfaceDevice.current().play(completed ? .success : .stop)
         if elapsed >= 30 {
-            LibraryService.logSession(spec: spec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: 0, moodAfter: 0, note: "", source: .watch, in: context)
+            log = LibraryService.logSession(spec: spec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: 0, moodAfter: 0, note: "", source: .watch, in: context)
+            hasLog = true
             let start = startedAt
             let end = startedAt.addingTimeInterval(elapsed)
             Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
         }
+    }
+}
+
+extension WatchSessionModel {
+    /// What the pulse and the mood suggest – research-based, see `SessionCoach`.
+    var advice: SessionAdvice {
+        SessionCoach.advice(heartRate: heartRate, moodAfter: moodAfter, activating: isActivating)
+    }
+
+    /// Fast or inhale-heavy breathing raises the pulse on purpose.
+    private var isActivating: Bool {
+        spec.segments.contains { segment in
+            guard segment.kind == .breathe, let pattern = segment.breath else { return false }
+            return pattern.breathsPerMinute >= 12 || pattern.inhale + pattern.topUp > pattern.exhale
+        }
+    }
+
+    func setMood(_ value: Int) {
+        moodAfter = value
+        WKInterfaceDevice.current().play(.click)
+        guard let log else { return }
+        log.moodAfter = value
+        try? context.save()
+    }
+
+    /// Your own words go into the journal – the pulse never does (Health data stays out of iCloud).
+    func setNote(_ text: String) {
+        guard let log else { return }
+        log.note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        try? context.save()
     }
 }
 
@@ -223,13 +272,7 @@ struct WatchSessionView: View {
                 .ignoresSafeArea()
             Color.black.opacity(0.28).ignoresSafeArea()
             if model.isFinished {
-                VStack(spacing: 8) {
-                    Image(systemName: "checkmark.seal").font(.largeTitle)
-                    Text("Well done").font(.headline)
-                    Text(TimeCode.short(model.elapsed)).font(.caption)
-                    Button("Done", action: onClose).buttonStyle(.glassProminent)
-                }
-                .foregroundStyle(.white)
+                WatchSessionSummary(model: model, onClose: onClose)
             } else if let count = model.countdown {
                 VStack(spacing: 4) {
                     Text("\(count)")
@@ -287,7 +330,19 @@ struct WatchSessionView: View {
                         }
                         .buttonStyle(.glass)
                     }
-                    Text("−" + TimeCode.clock(model.remaining)).font(.caption2.monospacedDigit()).opacity(0.7)
+                    HStack(spacing: 6) {
+                        if let pulse = model.pulse {
+                            Label {
+                                Text(verbatim: "\(pulse)")
+                            } icon: {
+                                Image(systemName: "heart.fill").foregroundStyle(.red)
+                            }
+                            .labelStyle(.titleAndIcon)
+                        }
+                        Text(verbatim: "−" + TimeCode.clock(model.remaining))
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .opacity(0.75)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 4)

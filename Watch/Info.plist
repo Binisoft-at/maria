@@ -34,6 +34,7 @@
 	<key>WKBackgroundModes</key>
 	<array>
 		<string>mindfulness</string>
+		<string>workout-processing</string>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
@@ -44,9 +45,9 @@
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Maria reads your mindful minutes so your journal and Apple Health tell the same story.</string>
+	<string>Maria reads your heart rate during a session on the watch and your mindful minutes, so you see how your body settles.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Maria saves finished sessions as mindful minutes in Apple Health.</string>
+	<string>Maria saves finished sessions as mindful minutes in Apple Health. Measuring your heart rate uses a short Mind &amp; Body session that isn't saved.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

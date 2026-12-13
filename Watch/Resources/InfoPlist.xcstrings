@@ -1,38 +1,38 @@
 {
-  "sourceLanguage" : "en",
-  "strings" : {
-    "NSHealthShareUsageDescription" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maria liest deine Achtsamkeitsminuten, damit dein Tagebuch und Apple Health dasselbe erzählen."
+  "sourceLanguage": "en",
+  "strings": {
+    "NSHealthShareUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maria liest während einer Sitzung auf der Watch deinen Puls und deine Achtsamkeitsminuten, damit du siehst, wie dein Körper zur Ruhe kommt."
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maria reads your mindful minutes so your journal and Apple Health tell the same story."
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maria reads your heart rate during a session on the watch and your mindful minutes, so you see how your body settles."
           }
         }
       }
     },
-    "NSHealthUpdateUsageDescription" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maria speichert abgeschlossene Sitzungen als Achtsamkeitsminuten in Apple Health."
+    "NSHealthUpdateUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maria speichert abgeschlossene Sitzungen als Achtsamkeitsminuten in Apple Health. Für den Puls läuft eine kurze Achtsamkeits-Trainingseinheit, die nicht gespeichert wird."
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maria saves finished sessions as mindful minutes in Apple Health."
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maria saves finished sessions as mindful minutes in Apple Health. Measuring your heart rate uses a short Mind & Body session that isn't saved."
           }
         }
       }
     }
   },
-  "version" : "1.0"
+  "version": "1.0"
 }

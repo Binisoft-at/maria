@@ -12,6 +12,7 @@ struct WatchRootView: View {
     @AppStorage(WatchSound.voiceKey) private var voiceOn = true
     @AppStorage(WatchSound.chimesKey) private var chimesOn = false
     @AppStorage(WatchSound.headphonesKey) private var headphones = false
+    @AppStorage(HeartRateMonitor.enabledKey) private var measurePulse = true
     @State private var session: WatchSessionModel?
 
     var body: some View {
@@ -113,12 +114,18 @@ struct WatchRootView: View {
                         .onChange(of: healthEnabled) { _, on in
                             if on { Task { _ = await HealthService.shared.requestAuthorization() } }
                         }
+                    Toggle(tr("Measure heart rate", "Puls messen"), isOn: $measurePulse)
+                        .onChange(of: measurePulse) { _, on in
+                            if on { Task { await HeartRateMonitor.requestAuthorizationIfNeeded() } }
+                        }
                 }
             }
             .navigationTitle("Maria")
             .onChange(of: SyncMonitor.shared.importCount) { _, _ in
                 LibraryService.deduplicate(context)
             }
+            // Asks once for the pulse during sessions (before the first one, not in the middle of it).
+            .task { await HeartRateMonitor.requestAuthorizationIfNeeded() }
             .fullScreenCover(item: $session) { model in
                 WatchSessionView(model: model) { session = nil }
             }
