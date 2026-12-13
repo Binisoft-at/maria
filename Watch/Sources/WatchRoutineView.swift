@@ -132,8 +132,33 @@ struct WatchRoutineView: View {
                 Text(verbatim: tr("Goal", "Ziel")).font(.caption2).opacity(0.8)
                 record
             case .breathing:
-                Image(systemName: "wind").font(.system(size: 30))
-                Text(verbatim: "\(model.rounds) × \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
+                // Rounds: − / + before you start.
+                HStack(spacing: 8) {
+                    Button { model.changeRounds(by: -1) } label: { Image(systemName: "minus") }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .frame(width: 36, height: 36)
+                        .disabled(model.rounds <= 1)
+                        .accessibilityLabel(Text(verbatim: tr("One round less", "Eine Runde weniger")))
+                    VStack(spacing: 0) {
+                        Text(verbatim: "\(model.rounds)")
+                            .font(.system(size: 30, weight: .light, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .animation(.snappy, value: model.rounds)
+                        Text(verbatim: model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden"))
+                            .font(.caption2)
+                            .opacity(0.8)
+                    }
+                    .accessibilityElement(children: .combine)
+                    Button { model.changeRounds(by: 1) } label: { Image(systemName: "plus") }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .frame(width: 36, height: 36)
+                        .disabled(model.rounds >= 10)
+                        .accessibilityLabel(Text(verbatim: tr("One round more", "Eine Runde mehr")))
+                }
+                Text(verbatim: "× \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
                     .font(.footnote)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

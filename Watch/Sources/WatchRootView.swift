@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import WatchKit
 import MariaCore
 
 struct WatchRootView: View {
@@ -417,29 +418,80 @@ struct BreatheHero: View {
     }
 }
 
-/// Cycles with the crown, then Start: no intro – a 3-second countdown and straight into the first inhale.
+/// Cycles with − / +, a quick choice or the crown, then Start: no intro – a 3-second countdown and straight into the
+/// first inhale.
 struct WatchBreatheSetup: View {
     static let everyCycleKey = "watch.breathe.everyCycle"
+    static let quickCycles = [3, 5, 10, 20]
 
     let preset: NamedBreathPattern
     let onStart: (PracticeSpec) -> Void
     @State private var cycles = 4.0
+    @FocusState private var crownOnCycles: Bool
     @AppStorage(WatchBreatheSetup.everyCycleKey) private var everyCycle = true
 
     private var key: String { "watch.breathe.cycles.\(preset.id)" }
 
+    private func setCycles(_ value: Int) {
+        let clamped = Double(min(60, max(1, value)))
+        guard clamped != cycles else { return }
+        withAnimation(.snappy) { cycles = clamped }
+        WKInterfaceDevice.current().play(.click)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 6) {
-                Text("\(Int(cycles))")
-                    .font(.system(size: 40, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .focusable()
-                    .digitalCrownRotation($cycles, from: 1, through: 60, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-                Text("cycles · \(TimeCode.short(Double(Int(cycles)) * preset.pattern.cycleDuration))")
+                HStack(spacing: 6) {
+                    Button { setCycles(Int(cycles) - 1) } label: { Image(systemName: "minus").font(.headline) }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .frame(width: 40, height: 40)
+                        .disabled(cycles <= 1)
+                        .accessibilityLabel(Text(verbatim: tr("One cycle less", "Ein Zyklus weniger")))
+                    // The crown turns the number (tap it if the crown scrolls instead).
+                    Text(verbatim: "\(Int(cycles))")
+                        .font(.system(size: 42, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .frame(minWidth: 56)
+                        .padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 12).strokeBorder(crownOnCycles ? Color.green : Color.clear, lineWidth: 1.5))
+                        .focusable()
+                        .focused($crownOnCycles)
+                        .digitalCrownRotation($cycles, from: 1, through: 60, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                        .onTapGesture { crownOnCycles = true }
+                        .accessibilityLabel(Text(verbatim: tr("\(Int(cycles)) cycles", "\(Int(cycles)) Zyklen")))
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: setCycles(Int(cycles) + 1)
+                            case .decrement: setCycles(Int(cycles) - 1)
+                            @unknown default: break
+                            }
+                        }
+                    Button { setCycles(Int(cycles) + 1) } label: { Image(systemName: "plus").font(.headline) }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.circle)
+                        .frame(width: 40, height: 40)
+                        .disabled(cycles >= 60)
+                        .accessibilityLabel(Text(verbatim: tr("One cycle more", "Ein Zyklus mehr")))
+                }
+                Text(verbatim: tr("cycles · \(TimeCode.short(Double(Int(cycles)) * preset.pattern.cycleDuration))",
+                                  "Zyklen · \(TimeCode.short(Double(Int(cycles)) * preset.pattern.cycleDuration))"))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    ForEach(Self.quickCycles, id: \.self) { value in
+                        Button { setCycles(value) } label: {
+                            Text(verbatim: "\(value)")
+                                .font(.footnote.weight(.semibold).monospacedDigit())
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(Int(cycles) == value ? Color.green : nil)
+                        .accessibilityLabel(Text(verbatim: tr("\(value) cycles", "\(value) Zyklen")))
+                    }
+                }
                 Button {
                     UserDefaults.standard.set(Int(cycles), forKey: key)
                     onStart(Self.spec(for: preset, cycles: Int(cycles)))
@@ -459,6 +511,7 @@ struct WatchBreatheSetup: View {
         .onAppear {
             let saved = UserDefaults.standard.integer(forKey: key)
             cycles = Double(saved > 0 ? saved : preset.pattern.suggestedCycles)
+            crownOnCycles = true
         }
     }
 

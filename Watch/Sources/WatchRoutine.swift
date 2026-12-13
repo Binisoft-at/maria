@@ -209,7 +209,19 @@ final class WatchRoutineModel: Identifiable {
         return true
     }
 
-    var rounds: Int { max(1, step?.breathing.rounds ?? 1) }
+    /// Rounds for this run, changed on the watch before the breathing starts (nil = as set on the iPhone).
+    var roundsOverride: Int?
+
+    var rounds: Int { max(1, roundsOverride ?? step?.breathing.rounds ?? 1) }
+
+    /// One round more or less – only before the breathing starts.
+    func changeRounds(by delta: Int) {
+        guard state == .ready, step?.kind == .breathing else { return }
+        let next = min(10, max(1, rounds + delta))
+        guard next != rounds else { return }
+        roundsOverride = next
+        WKInterfaceDevice.current().play(.click)
+    }
     var breathsPerRound: Int { max(1, step?.breathing.breaths ?? 1) }
 
     /// The breathing orb: small after breathing out, large after breathing in.
@@ -396,6 +408,7 @@ final class WatchRoutineModel: Identifiable {
         partIndex = 0
         audioIndex = 0
         deadline = nil
+        roundsOverride = nil
         let step = steps[i]
         audioItems = step.kind == .audio ? Self.makeAudioItems(for: step) : []
         say(lines + [step.displayTitle])
@@ -431,7 +444,9 @@ final class WatchRoutineModel: Identifiable {
         case .challenge:
             cues = RoutineCues.cues(for: step, target: target)
         case .breathing:
-            plan = WimHofPlan(step.breathing)
+            var options = step.breathing
+            options.rounds = rounds
+            plan = WimHofPlan(options)
             holds = []
             breathsBefore = 0
             roundBreaths = 0
