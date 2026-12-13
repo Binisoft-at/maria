@@ -14,7 +14,8 @@ struct ImportView: View {
 
     @State private var selectedPreset: AIPrompt.Preset
     @State private var goal: String
-    @AppStorage("import.language") private var language = "English"
+    /// Until you pick one, the AI writes in the app's language.
+    @AppStorage("import.language") private var language = AppLanguage.current == .de ? "German" : "English"
     @State private var csvText: String
     @State private var result: ImportResult?
     @State private var showFileImporter = false
@@ -31,7 +32,9 @@ struct ImportView: View {
         _result = State(initialValue: initialText.map { MariaCSV.parse($0) })
     }
 
-    private var prompt: String { AIPrompt.make(goal: goal, preferredLanguage: language) }
+    private var prompt: String {
+        AIPrompt.make(goal: goal, preferredLanguage: language, language: language == "German" ? .de : .en)
+    }
 
     var body: some View {
         NavigationStack {
