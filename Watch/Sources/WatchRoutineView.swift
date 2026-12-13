@@ -384,6 +384,13 @@ struct WatchRoutineView: View {
                         .padding(.vertical, 1)
                         .background(Capsule().fill(.white.opacity(0.2)))
                 }
+                if let part = model.part, part.repeats > 1 {
+                    Text(verbatim: "\(part.repeats)×")
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(Capsule().fill(.white.opacity(0.2)))
+                }
                 if let part = model.part, step.prayer.mode == .audio, !part.spoken {
                     Label {
                         Text(verbatim: tr("By heart", "Auswendig"))
@@ -616,7 +623,7 @@ struct WatchRoutineView: View {
             Button { model.next() } label: { Text(verbatim: tr("Next part", "Nächster Teil")) }
         }
         Button { model.skip() } label: { Text(verbatim: tr("Skip step", "Schritt überspringen")) }
-        Button(role: .destructive) { model.end() } label: { Text(verbatim: tr("End routine", "Routine beenden")) }
+        Button(role: .destructive) { model.end() } label: { Text(verbatim: model.routine.isPrayer ? tr("End prayer", "Gebet beenden") : tr("End routine", "Routine beenden")) }
         Button(role: .cancel) {} label: { Text(verbatim: tr("Back", "Zurück")) }
     }
 

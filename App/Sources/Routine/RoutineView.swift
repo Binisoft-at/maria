@@ -29,11 +29,14 @@ struct RoutineView: View {
             } else if let step = model.currentStep {
                 VStack(spacing: 0) {
                     topBar
-                    RoutineStepStrip(steps: model.steps, currentIndex: model.index,
-                                     statuses: model.steps.indices.map { model.status(of: $0) },
-                                     progress: model.stepProgress)
-                        .padding(.top, 14)
-                        .frame(maxWidth: 620)
+                    // A prayer on its own has one step – its parts show the progress.
+                    if model.steps.count > 1 {
+                        RoutineStepStrip(steps: model.steps, currentIndex: model.index,
+                                         statuses: model.steps.indices.map { model.status(of: $0) },
+                                         progress: model.stepProgress)
+                            .padding(.top, 14)
+                            .frame(maxWidth: 620)
+                    }
                     Spacer(minLength: 10)
                     header(step)
                     Spacer(minLength: 10)
@@ -52,7 +55,7 @@ struct RoutineView: View {
         .environment(\.colorScheme, .dark)
         .animation(.easeInOut(duration: 0.45), value: model.index)
         .animation(.easeInOut(duration: 0.6), value: model.phase)
-        .confirmationDialog(Text(verbatim: tr("End the routine?", "Routine beenden?")), isPresented: $showEndConfirm, titleVisibility: .visible) {
+        .confirmationDialog(Text(verbatim: model.routine.isPrayer ? tr("End the prayer?", "Gebet beenden?") : tr("End the routine?", "Routine beenden?")), isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button { model.finish(save: true) } label: { Text(verbatim: tr("End and save", "Beenden und speichern")) }
             Button(role: .destructive) { app.closeRoutine() } label: { Text(verbatim: tr("End without saving", "Beenden ohne Speichern")) }
             Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
@@ -64,6 +67,10 @@ struct RoutineView: View {
         #if os(iOS)
         .persistentSystemOverlays(.hidden)
         #endif
+    }
+
+    private var endTitle: String {
+        model.routine.isPrayer ? tr("End prayer", "Gebet beenden") : tr("End routine", "Routine beenden")
     }
 
     private var endMessage: String {
@@ -118,7 +125,7 @@ struct RoutineView: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
-            .accessibilityLabel(Text(verbatim: tr("End routine", "Routine beenden")))
+            .accessibilityLabel(Text(verbatim: endTitle))
             Spacer()
             VStack(spacing: 2) {
                 Text(verbatim: model.routine.displayTitle)
@@ -141,7 +148,7 @@ struct RoutineView: View {
                 }
                 Divider()
                 Button(role: .destructive) { showEndConfirm = true } label: {
-                    Label { Text(verbatim: tr("End routine", "Routine beenden")) } icon: { Image(systemName: "stop.fill") }
+                    Label { Text(verbatim: endTitle) } icon: { Image(systemName: "stop.fill") }
                 }
             } label: {
                 Image(systemName: "ellipsis")
@@ -159,9 +166,11 @@ struct RoutineView: View {
     private func header(_ step: RoutineStep) -> some View {
         let showsNote = !step.note.isEmpty && (model.stepState != .running || step.kind == .check || step.isEmpty)
         return VStack(spacing: 8) {
-            Text(verbatim: tr("Step \(model.index + 1) of \(model.steps.count)", "Schritt \(model.index + 1) von \(model.steps.count)"))
-                .eyebrowStyle()
-                .opacity(0.75)
+            if model.steps.count > 1 {
+                Text(verbatim: tr("Step \(model.index + 1) of \(model.steps.count)", "Schritt \(model.index + 1) von \(model.steps.count)"))
+                    .eyebrowStyle()
+                    .opacity(0.75)
+            }
             HStack(spacing: 12) {
                 Image(systemName: step.symbol)
                     .font(.title3)
@@ -542,6 +551,9 @@ struct RoutineView: View {
                         .font(.display(26))
                         .multilineTextAlignment(.center)
                 }
+                if part.repeats > 1 {
+                    MetaPill(text: tr("Say it \(part.repeats)×", "\(part.repeats)× sprechen"), symbol: "repeat")
+                }
                 switch step.prayer.mode {
                 case .text:
                     prayerText(part.text)
@@ -707,7 +719,7 @@ struct RoutineView: View {
                 }
             }
             Button { showEndConfirm = true } label: {
-                Label { Text(verbatim: tr("End routine", "Routine beenden")) } icon: { Image(systemName: "stop.fill") }
+                Label { Text(verbatim: endTitle) } icon: { Image(systemName: "stop.fill") }
                     .font(.footnote.weight(.semibold))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
