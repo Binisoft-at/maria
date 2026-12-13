@@ -137,13 +137,14 @@ public enum MariaCSV {
         var issues: [ImportIssue] = []
         let records = CSV.parse(text)
         guard !records.isEmpty else {
-            return ImportResult(bundle: ImportBundle(), issues: [ImportIssue(line: 0, severity: .error, message: "The file is empty.")])
+            return ImportResult(bundle: ImportBundle(), issues: [ImportIssue(line: 0, severity: .error, message: tr("The file is empty.", "Die Datei ist leer."))])
         }
 
         guard let headerIndex = records.firstIndex(where: { record in
             record.fields.contains(where: { canonicalColumn($0) == "type" })
         }) else {
-            return ImportResult(bundle: ImportBundle(), issues: [ImportIssue(line: records[0].line, severity: .error, message: "No header row with a “type” column was found. The first line must be the header, e.g. type,practice_id,title,…")])
+            return ImportResult(bundle: ImportBundle(), issues: [ImportIssue(line: records[0].line, severity: .error, message: tr("No header row with a “type” column was found. The first line must be the header, e.g. type,practice_id,title,…",
+                                                                                                                  "Keine Kopfzeile mit einer Spalte „type“ gefunden. Die erste Zeile muss die Kopfzeile sein, z. B. type,practice_id,title,…"))])
         }
 
         let headerFields = records[headerIndex].fields.map(canonicalColumn)
@@ -153,7 +154,8 @@ public enum MariaCSV {
         }
         let unknown = headerFields.filter { !header.contains($0) && !$0.isEmpty }
         if !unknown.isEmpty {
-            issues.append(ImportIssue(line: records[headerIndex].line, severity: .warning, message: "Ignored unknown columns: \(unknown.joined(separator: ", "))"))
+            let names = unknown.joined(separator: ", ")
+            issues.append(ImportIssue(line: records[headerIndex].line, severity: .warning, message: tr("Ignored unknown columns: \(names)", "Unbekannte Spalten ignoriert: \(names)")))
         }
 
         var practiceOrder: [String] = []
@@ -168,7 +170,8 @@ public enum MariaCSV {
             if practices[id] == nil {
                 practices[id] = PendingPractice(spec: PracticeSpec(id: id, title: humanTitle(from: id)), line: line, implicit: true)
                 practiceOrder.append(id)
-                issues.append(ImportIssue(line: line, severity: .warning, message: "Practice “\(id)” had no practice row – created it with default settings."))
+                issues.append(ImportIssue(line: line, severity: .warning, message: tr("Practice “\(id)” had no practice row – created it with default settings.",
+                                                                                     "Übung „\(id)“ hatte keine Zeile vom Typ practice – mit Standardeinstellungen angelegt.")))
             }
             return id
         }
@@ -187,7 +190,7 @@ public enum MariaCSV {
             if typeText.isEmpty && record.fields.allSatisfy({ $0.trimmed.isEmpty }) { continue }
             if typeText.hasPrefix("#") { continue }
             guard let type = RowType.parse(typeText) else {
-                issues.append(ImportIssue(line: line, severity: .warning, message: "Skipped row with unknown type “\(typeText)”."))
+                issues.append(ImportIssue(line: line, severity: .warning, message: tr("Skipped row with unknown type “\(typeText)”.", "Zeile mit unbekanntem Typ „\(typeText)“ übersprungen.")))
                 continue
             }
 
@@ -197,17 +200,19 @@ public enum MariaCSV {
                 var id = value("practice_id").slug
                 if id.isEmpty { id = title.slug }
                 if id.isEmpty {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Practice row without practice_id and title."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Practice row without practice_id and title.", "Zeile vom Typ practice ohne practice_id und title.")))
                     continue
                 }
                 let kind = PracticeKind.parse(value("kind")) ?? .meditation
                 if !value("kind").isEmpty && PracticeKind.parse(value("kind")) == nil {
-                    issues.append(ImportIssue(line: line, severity: .warning, message: "Unknown practice kind “\(value("kind"))” – using meditation."))
+                    let kindText = value("kind")
+                    issues.append(ImportIssue(line: line, severity: .warning, message: tr("Unknown practice kind “\(kindText)” – using meditation.",
+                                                                                          "Unbekannte Übungsart „\(kindText)“ – es wird meditation verwendet.")))
                 }
                 let breathText = value("breath")
                 let breath = breathText.isEmpty ? nil : BreathPattern(string: breathText)
                 if !breathText.isEmpty && breath == nil {
-                    issues.append(ImportIssue(line: line, severity: .warning, message: "Could not read breathing pattern “\(breathText)”."))
+                    issues.append(ImportIssue(line: line, severity: .warning, message: tr("Could not read breathing pattern “\(breathText)”.", "Atemmuster „\(breathText)“ konnte nicht gelesen werden.")))
                 }
                 var spec = PracticeSpec(
                     id: id,
@@ -233,7 +238,7 @@ public enum MariaCSV {
                         merged.segments = existing.segments
                         practices[id] = merged
                     } else {
-                        issues.append(ImportIssue(line: line, severity: .warning, message: "Practice “\(id)” is defined twice – the later row wins."))
+                        issues.append(ImportIssue(line: line, severity: .warning, message: tr("Practice “\(id)” is defined twice – the later row wins.", "Übung „\(id)“ ist doppelt definiert – die spätere Zeile gilt.")))
                         var merged = PendingPractice(spec: spec, line: line, targetDuration: target, breath: breath)
                         merged.segments = existing.segments
                         practices[id] = merged
@@ -246,31 +251,37 @@ public enum MariaCSV {
             case .segment:
                 let ref = value("practice_id").slug
                 guard !ref.isEmpty else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Segment row without practice_id."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Segment row without practice_id.", "Zeile vom Typ segment ohne practice_id.")))
                     continue
                 }
                 let id = ensurePractice(ref, line: line)
                 let breathText = value("breath")
                 let breath = breathText.isEmpty ? nil : BreathPattern(string: breathText)
                 if !breathText.isEmpty && breath == nil {
-                    issues.append(ImportIssue(line: line, severity: .warning, message: "Could not read breathing pattern “\(breathText)”."))
+                    issues.append(ImportIssue(line: line, severity: .warning, message: tr("Could not read breathing pattern “\(breathText)”.", "Atemmuster „\(breathText)“ konnte nicht gelesen werden.")))
                 }
                 var kind = SegmentKind.parse(value("kind"))
                 if kind == nil {
                     if !value("kind").isEmpty {
-                        issues.append(ImportIssue(line: line, severity: .warning, message: "Unknown segment kind “\(value("kind"))” – using speak."))
+                        let kindText = value("kind")
+                        issues.append(ImportIssue(line: line, severity: .warning, message: tr("Unknown segment kind “\(kindText)” – using speak.",
+                                                                                              "Unbekannte Abschnittsart „\(kindText)“ – es wird speak verwendet.")))
                     }
                     kind = breath != nil ? .breathe : .speak
                 }
                 let start = TimeCode.parse(value("start"))
                 let end = TimeCode.parse(value("end"))
                 var duration = TimeCode.parse(value("duration"))
+                let startText = value("start"), endText = value("end")
                 if duration == nil, let s = start, let e = end {
                     if e > s { duration = e - s }
-                    else { issues.append(ImportIssue(line: line, severity: .warning, message: "Segment ends before it starts (\(value("start"))–\(value("end"))).")) }
+                    else {
+                        issues.append(ImportIssue(line: line, severity: .warning, message: tr("Segment ends before it starts (\(startText)–\(endText)).",
+                                                                                              "Abschnitt endet, bevor er beginnt (\(startText)–\(endText)).")))
+                    }
                 }
-                if !value("start").isEmpty && start == nil {
-                    issues.append(ImportIssue(line: line, severity: .warning, message: "Could not read start time “\(value("start"))”."))
+                if !startText.isEmpty && start == nil {
+                    issues.append(ImportIssue(line: line, severity: .warning, message: tr("Could not read start time “\(startText)”.", "Startzeit „\(startText)“ konnte nicht gelesen werden.")))
                 }
                 let segment = Segment(
                     kind: kind ?? .speak,
@@ -287,16 +298,16 @@ public enum MariaCSV {
             case .cue:
                 let ref = value("practice_id").slug
                 guard !ref.isEmpty else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Cue row without practice_id."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Cue row without practice_id.", "Zeile vom Typ cue ohne practice_id.")))
                     continue
                 }
                 guard let at = TimeCode.parse(value("start")) else {
-                    issues.append(ImportIssue(line: line, severity: .warning, message: "Cue without a valid start time was skipped."))
+                    issues.append(ImportIssue(line: line, severity: .warning, message: tr("Cue without a valid start time was skipped.", "Hinweis ohne gültige Startzeit übersprungen.")))
                     continue
                 }
                 let text = rawValue("text").trimmed
                 guard !text.isEmpty else {
-                    issues.append(ImportIssue(line: line, severity: .warning, message: "Cue without text was skipped."))
+                    issues.append(ImportIssue(line: line, severity: .warning, message: tr("Cue without text was skipped.", "Hinweis ohne Text übersprungen.")))
                     continue
                 }
                 let id = ensurePractice(ref, line: line)
@@ -305,7 +316,7 @@ public enum MariaCSV {
             case .note:
                 let ref = value("practice_id").slug
                 guard !ref.isEmpty else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Note row without practice_id."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Note row without practice_id.", "Zeile vom Typ note ohne practice_id.")))
                     continue
                 }
                 let id = ensurePractice(ref, line: line)
@@ -314,7 +325,7 @@ public enum MariaCSV {
             case .situation:
                 let title = value("title")
                 guard !title.isEmpty else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Situation row without title."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Situation row without title.", "Zeile vom Typ situation ohne title.")))
                     continue
                 }
                 let refs = list(value("practice_id")).map(\.slug).filter { !$0.isEmpty }
@@ -330,7 +341,9 @@ public enum MariaCSV {
 
             case .log:
                 guard let date = parseDate(value("date")) else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Log row needs a date like 2026-11-30T07:15 (got “\(value("date"))”)."))
+                    let dateText = value("date")
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Log row needs a date like 2026-11-30T07:15 (got “\(dateText)”).",
+                                                                                        "Zeile vom Typ log braucht ein Datum wie 2026-11-30T07:15 (gefunden: „\(dateText)“).")))
                     continue
                 }
                 var duration = TimeCode.parse(value("duration"))
@@ -338,7 +351,7 @@ public enum MariaCSV {
                 // A bare number in a log is almost always minutes.
                 if let d = duration, !value("duration").contains(":"), Double(value("duration")) != nil { duration = d * 60 }
                 guard let seconds = duration, seconds > 0 else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Log row needs a duration (minutes or m:ss)."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Log row needs a duration (minutes or m:ss).", "Zeile vom Typ log braucht eine Dauer (Minuten oder m:ss).")))
                     continue
                 }
                 let kind = PracticeKind.parse(value("kind")) ?? .meditation
@@ -359,7 +372,7 @@ public enum MariaCSV {
                 let ref = value("practice_id").slug
                 let timeText = value("time").isEmpty ? value("start") : value("time")
                 guard let clock = parseClockTime(timeText) else {
-                    issues.append(ImportIssue(line: line, severity: .error, message: "Reminder needs a time like 07:30 (got “\(timeText)”)."))
+                    issues.append(ImportIssue(line: line, severity: .error, message: tr("Reminder needs a time like 07:30 (got “\(timeText)”).", "Erinnerung braucht eine Uhrzeit wie 07:30 (gefunden: „\(timeText)“).")))
                     continue
                 }
                 reminders.append(ReminderSpec(
@@ -380,15 +393,22 @@ public enum MariaCSV {
             spec.segments = resolveSegments(&pending, issues: &issues)
             spec.cues = cues.filter { $0.0 == id }.map(\.1).sorted { $0.at < $1.at }
             spec.notes = notes.filter { $0.0 == id }.map(\.1)
+            let title = spec.title
             if spec.segments.isEmpty {
                 spec.segments = defaultSegments(for: pending)
-                issues.append(ImportIssue(line: pending.line, severity: .warning, message: "“\(spec.title)” has no segments – created a \(TimeCode.short(spec.duration)) \(spec.segments.first?.kind.title.lowercased() ?? "") segment."))
+                let length = TimeCode.short(spec.duration)
+                let kindTitle = spec.segments.first?.kind.title ?? ""
+                issues.append(ImportIssue(line: pending.line, severity: .warning, message: tr("“\(title)” has no segments – created a \(length) \(kindTitle.lowercased()) segment.",
+                                                                                              "„\(title)“ hat keine Abschnitte – ein Abschnitt „\(kindTitle)“ (\(length)) wurde angelegt.")))
             }
             if let target = pending.targetDuration, abs(target - spec.duration) > 5, !pending.segments.isEmpty {
-                issues.append(ImportIssue(line: pending.line, severity: .warning, message: "“\(spec.title)”: segments add up to \(TimeCode.clock(spec.duration)), the practice row says \(TimeCode.clock(target))."))
+                let sum = TimeCode.clock(spec.duration), expected = TimeCode.clock(target)
+                issues.append(ImportIssue(line: pending.line, severity: .warning, message: tr("“\(title)”: segments add up to \(sum), the practice row says \(expected).",
+                                                                                              "„\(title)“: Die Abschnitte ergeben \(sum), laut der Zeile vom Typ practice sind es \(expected).")))
             }
             for warning in PracticeValidator.warnings(for: spec) {
-                issues.append(ImportIssue(line: pending.line, severity: .warning, message: "“\(spec.title)”: \(warning.message)"))
+                let message = warning.message
+                issues.append(ImportIssue(line: pending.line, severity: .warning, message: tr("“\(title)”: \(message)", "„\(title)“: \(message)")))
             }
             resolved.append(spec)
         }
@@ -397,13 +417,16 @@ public enum MariaCSV {
         let known = Set(resolved.map(\.id))
         for situation in situations {
             for ref in situation.practiceIDs where !known.contains(ref) {
-                issues.append(ImportIssue(line: 0, severity: .warning, message: "Situation “\(situation.title)” links to “\(ref)”, which is not in this file (fine if it already exists in Maria)."))
+                let title = situation.title
+                issues.append(ImportIssue(line: 0, severity: .warning, message: tr("Situation “\(title)” links to “\(ref)”, which is not in this file (fine if it already exists in Maria).",
+                                                                                   "Situation „\(title)“ verweist auf „\(ref)“, das nicht in dieser Datei steht (kein Problem, wenn es in Maria schon existiert).")))
             }
         }
 
         let bundle = ImportBundle(practices: resolved, situations: situations, logs: logs, reminders: reminders)
         if bundle.isEmpty && !issues.contains(where: { $0.severity == .error }) {
-            issues.append(ImportIssue(line: 0, severity: .error, message: "Nothing to import – no practice, situation, log or reminder rows found."))
+            issues.append(ImportIssue(line: 0, severity: .error, message: tr("Nothing to import – no practice, situation, log or reminder rows found.",
+                                                                       "Nichts zu importieren – keine Zeilen vom Typ practice, situation, log oder reminder gefunden.")))
         }
         return ImportResult(bundle: bundle, issues: issues)
     }
@@ -425,10 +448,14 @@ public enum MariaCSV {
                 if s > cursor + 0.5 {
                     // Fill the gap with silence so the timing in the file is honoured.
                     let gap = s - cursor
-                    result.append(Segment(kind: .rest, title: "Silence", duration: gap))
-                    issues.append(ImportIssue(line: item.line, severity: .warning, message: "Gap of \(TimeCode.short(gap)) before “\(segment.title)” – filled with silence."))
+                    result.append(Segment(kind: .rest, title: tr("Silence", "Stille"), duration: gap))
+                    let length = TimeCode.short(gap), title = segment.title
+                    issues.append(ImportIssue(line: item.line, severity: .warning, message: tr("Gap of \(length) before “\(title)” – filled with silence.",
+                                                                                               "Lücke von \(length) vor „\(title)“ – mit Stille gefüllt.")))
                 } else if s < cursor - 0.5 {
-                    issues.append(ImportIssue(line: item.line, severity: .warning, message: "“\(segment.title)” starts at \(TimeCode.clock(s)) and overlaps the previous segment – it was moved to \(TimeCode.clock(cursor))."))
+                    let title = segment.title, from = TimeCode.clock(s), to = TimeCode.clock(cursor)
+                    issues.append(ImportIssue(line: item.line, severity: .warning, message: tr("“\(title)” starts at \(from) and overlaps the previous segment – it was moved to \(to).",
+                                                                                               "„\(title)“ beginnt bei \(from) und überschneidet sich mit dem vorherigen Abschnitt – verschoben auf \(to).")))
                 }
             }
             var duration = item.duration
@@ -439,7 +466,8 @@ public enum MariaCSV {
                     duration = target - max(start, cursor)
                 } else {
                     duration = 60
-                    issues.append(ImportIssue(line: item.line, severity: .warning, message: "“\(segment.title)” has no duration – using 1 min."))
+                    let title = segment.title
+                    issues.append(ImportIssue(line: item.line, severity: .warning, message: tr("“\(title)” has no duration – using 1 min.", "„\(title)“ hat keine Dauer – es wird 1 Min. verwendet.")))
                 }
             }
             segment.duration = max(0, duration ?? 0)

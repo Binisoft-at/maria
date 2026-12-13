@@ -2,6 +2,16 @@ import XCTest
 @testable import MariaCore
 
 final class CSVTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testQuotedFieldsAndMultiline() {
         let text = "a,b,c\n1,\"hello, world\",\"line1\nline2\"\n2,\"say \"\"hi\"\"\",x\n"
         let records = CSV.parse(text)
@@ -39,6 +49,16 @@ final class CSVTests: XCTestCase {
 }
 
 final class TimeCodeTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testParse() {
         XCTAssertEqual(TimeCode.parse("0:30"), 30)
         XCTAssertEqual(TimeCode.parse("2:30"), 150)
@@ -66,6 +86,16 @@ final class TimeCodeTests: XCTestCase {
 }
 
 final class BreathPatternTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testParseNotations() {
         XCTAssertEqual(BreathPattern(string: "4-7-8"), BreathPattern(inhale: 4, holdIn: 7, exhale: 8))
         XCTAssertEqual(BreathPattern(string: "4-4-4-4"), .box)
@@ -175,6 +205,16 @@ final class SpeechScriptTests: XCTestCase {
 }
 
 final class VocabularyTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testLenientParsing() {
         XCTAssertEqual(PracticeKind.parse("Break"), .breakProtocol)
         XCTAssertEqual(PracticeKind.parse("body scan"), .bodyScan)

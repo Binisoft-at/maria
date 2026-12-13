@@ -205,7 +205,7 @@ public struct PracticeSpec: Codable, Hashable, Sendable, Identifiable {
     /// Re-generates ids so a copy can be stored next to the original.
     public func duplicated(title newTitle: String? = nil) -> PracticeSpec {
         var copy = self
-        let baseTitle = newTitle ?? "\(title) Copy"
+        let baseTitle = newTitle ?? tr("\(title) Copy", "\(title) (Kopie)")
         copy.title = baseTitle
         copy.id = "\(baseTitle.slug)-\(UUID().uuidString.prefix(6).lowercased())"
         copy.segments = segments.map { var s = $0; s.id = UUID(); return s }
@@ -285,17 +285,17 @@ public struct ReminderSpec: Codable, Hashable, Sendable {
 
     public static func parseWeekdays(_ raw: String) -> [Int] {
         let key = raw.normalizedKey
-        if key.isEmpty || key == "daily" || key == "every_day" || key == "everyday" || key == "all" { return [] }
-        if key == "weekdays" || key == "workdays" { return [2, 3, 4, 5, 6] }
-        if key == "weekend" || key == "weekends" { return [1, 7] }
+        if key.isEmpty || ["daily", "every_day", "everyday", "all", "täglich", "jeden_tag"].contains(key) { return [] }
+        if ["weekdays", "workdays", "werktags", "wochentags"].contains(key) { return [2, 3, 4, 5, 6] }
+        if ["weekend", "weekends", "wochenende"].contains(key) { return [1, 7] }
         let names: [String: Int] = [
-            "sun": 1, "sunday": 1, "so": 1,
-            "mon": 2, "monday": 2, "mo": 2,
-            "tue": 3, "tues": 3, "tuesday": 3, "di": 3,
-            "wed": 4, "wednesday": 4, "mi": 4,
-            "thu": 5, "thur": 5, "thurs": 5, "thursday": 5, "do": 5,
-            "fri": 6, "friday": 6, "fr": 6,
-            "sat": 7, "saturday": 7, "sa": 7,
+            "sun": 1, "sunday": 1, "so": 1, "sonntag": 1,
+            "mon": 2, "monday": 2, "mo": 2, "montag": 2,
+            "tue": 3, "tues": 3, "tuesday": 3, "di": 3, "dienstag": 3,
+            "wed": 4, "wednesday": 4, "mi": 4, "mittwoch": 4,
+            "thu": 5, "thur": 5, "thurs": 5, "thursday": 5, "do": 5, "donnerstag": 5,
+            "fri": 6, "friday": 6, "fr": 6, "freitag": 6,
+            "sat": 7, "saturday": 7, "sa": 7, "samstag": 7, "sonnabend": 7,
         ]
         var result = Set<Int>()
         for token in raw.lowercased().split(whereSeparator: { ";, |/".contains($0) }) {

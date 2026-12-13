@@ -22,37 +22,37 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
 
     public var title: String {
         switch self {
-        case .meditation: return "Meditation"
-        case .breathing: return "Breathing"
-        case .mindfulness: return "Mindfulness"
-        case .bodyScan: return "Body Scan"
-        case .prayer: return "Prayer"
-        case .breakProtocol: return "Break"
-        case .anchor: return "Anchor"
-        case .sleep: return "Sleep"
-        case .focus: return "Focus"
-        case .movement: return "Movement"
-        case .timer: return "Timer"
-        case .visualization: return "Visualization"
-        case .custom: return "Custom"
+        case .meditation: return tr("Meditation", "Meditation")
+        case .breathing: return tr("Breathing", "Atmung")
+        case .mindfulness: return tr("Mindfulness", "Achtsamkeit")
+        case .bodyScan: return tr("Body Scan", "Body-Scan")
+        case .prayer: return tr("Prayer", "Gebet")
+        case .breakProtocol: return tr("Break", "Pause")
+        case .anchor: return tr("Anchor", "Anker")
+        case .sleep: return tr("Sleep", "Schlaf")
+        case .focus: return tr("Focus", "Fokus")
+        case .movement: return tr("Movement", "Bewegung")
+        case .timer: return tr("Timer", "Timer")
+        case .visualization: return tr("Visualization", "Visualisierung")
+        case .custom: return tr("Custom", "Eigene Übung")
         }
     }
 
     public var pluralTitle: String {
         switch self {
-        case .meditation: return "Meditations"
-        case .breathing: return "Breathwork"
-        case .mindfulness: return "Mindfulness"
-        case .bodyScan: return "Body Scans"
-        case .prayer: return "Prayers"
-        case .breakProtocol: return "Breaks"
-        case .anchor: return "Anchors"
-        case .sleep: return "Sleep"
-        case .focus: return "Focus"
-        case .movement: return "Movement"
-        case .timer: return "Timers"
-        case .visualization: return "Visualizations"
-        case .custom: return "Custom"
+        case .meditation: return tr("Meditations", "Meditationen")
+        case .breathing: return tr("Breathwork", "Atemübungen")
+        case .mindfulness: return tr("Mindfulness", "Achtsamkeit")
+        case .bodyScan: return tr("Body Scans", "Body-Scans")
+        case .prayer: return tr("Prayers", "Gebete")
+        case .breakProtocol: return tr("Breaks", "Pausen")
+        case .anchor: return tr("Anchors", "Anker")
+        case .sleep: return tr("Sleep", "Schlaf")
+        case .focus: return tr("Focus", "Fokus")
+        case .movement: return tr("Movement", "Bewegung")
+        case .timer: return tr("Timers", "Timer")
+        case .visualization: return tr("Visualizations", "Visualisierungen")
+        case .custom: return tr("Custom", "Eigene Übungen")
         }
     }
 
@@ -109,19 +109,25 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         if key.isEmpty { return nil }
         if let exact = PracticeKind(rawValue: key) { return exact }
         switch key {
-        case "meditate", "guided", "guided_meditation", "meditations": return .meditation
-        case "breath", "breathe", "breathwork", "pranayama", "breathing_exercise": return .breathing
-        case "mindful", "awareness", "presence": return .mindfulness
-        case "bodyscan", "body", "scan", "body_scan_meditation": return .bodyScan
-        case "prayers", "pray", "contemplation", "devotion": return .prayer
-        case "break_protocol", "breaks", "pause", "rest", "ultra_rest", "ultrarest", "breakprotocol": return .breakProtocol
-        case "situation", "situational", "anchors", "rescue", "sos", "remedy": return .anchor
-        case "sleeping", "night", "bedtime", "wind_down": return .sleep
-        case "concentration", "work", "deep_work": return .focus
-        case "move", "workout", "stretch", "exercise", "walk", "yoga": return .movement
-        case "unguided", "silent", "silence", "open": return .timer
+        case "meditate", "guided", "guided_meditation", "meditations",
+             "meditationen", "meditieren", "geführte_meditation": return .meditation
+        case "breath", "breathe", "breathwork", "pranayama", "breathing_exercise",
+             "atmung", "atmen", "atem", "atemübung", "atemübungen", "atemarbeit": return .breathing
+        case "mindful", "awareness", "presence", "achtsamkeit", "achtsam", "gewahrsein": return .mindfulness
+        case "bodyscan", "body", "scan", "body_scan_meditation", "körper", "körperreise": return .bodyScan
+        case "prayers", "pray", "contemplation", "devotion", "gebet", "gebete", "beten", "kontemplation", "andacht": return .prayer
+        case "break_protocol", "breaks", "pause", "rest", "ultra_rest", "ultrarest", "breakprotocol",
+             "pausen", "ruhepause", "erholung": return .breakProtocol
+        case "situation", "situational", "anchors", "rescue", "sos", "remedy", "anker", "notfall", "soforthilfe": return .anchor
+        case "sleeping", "night", "bedtime", "wind_down", "schlaf", "schlafen", "einschlafen", "nacht": return .sleep
+        case "concentration", "work", "deep_work", "fokus", "konzentration", "arbeit": return .focus
+        case "move", "workout", "stretch", "exercise", "walk", "yoga",
+             "bewegung", "bewegen", "dehnen", "gehen": return .movement
+        case "unguided", "silent", "silence", "open", "stille", "ungeführt": return .timer
         case "visualisation", "visualize", "visualise", "visualizations", "visualisations", "imagery",
-             "guided_imagery", "mental_rehearsal", "rehearsal": return .visualization
+             "guided_imagery", "mental_rehearsal", "rehearsal",
+             "visualisierung", "visualisierungen", "visualisieren", "vorstellung", "imagination": return .visualization
+        case "eigene", "eigene_übung", "eigenes", "benutzerdefiniert": return .custom
         default: return nil
         }
     }
@@ -148,12 +154,12 @@ public enum SegmentKind: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .speak: return "Guided"
-        case .breathe: return "Breathe"
-        case .rest: return "Rest"
-        case .activity: return "Activity"
-        case .prayer: return "Prayer"
-        case .timer: return "Silent"
+        case .speak: return tr("Guided", "Geführt")
+        case .breathe: return tr("Breathe", "Atmen")
+        case .rest: return tr("Rest", "Ruhe")
+        case .activity: return tr("Activity", "Aktivität")
+        case .prayer: return tr("Prayer", "Gebet")
+        case .timer: return tr("Silent", "Stille")
         }
     }
 
@@ -173,12 +179,15 @@ public enum SegmentKind: String, Codable, CaseIterable, Sendable, Identifiable {
         if key.isEmpty { return nil }
         if let exact = SegmentKind(rawValue: key) { return exact }
         switch key {
-        case "guided", "instruction", "talk", "voice", "say", "narration", "intro", "outro", "release", "phase", "step": return .speak
-        case "breath", "breathing", "pattern", "pranayama": return .breathe
-        case "silence", "silent", "pause", "quiet", "nothing", "do_nothing", "stillness": return .rest
-        case "workout", "exercise", "move", "movement", "walk", "stretch", "task", "journal", "write": return .activity
-        case "reading", "read", "scripture", "psalm", "affirmation", "mantra": return .prayer
-        case "unguided", "sit", "bells", "interval", "open": return .timer
+        case "guided", "instruction", "talk", "voice", "say", "narration", "intro", "outro", "release", "phase", "step",
+             "geführt", "sprechen", "anleitung", "einleitung", "ausklang", "stimme": return .speak
+        case "breath", "breathing", "pattern", "pranayama", "atmen", "atmung", "atem", "atemmuster": return .breathe
+        case "silence", "silent", "pause", "quiet", "nothing", "do_nothing", "stillness",
+             "ruhe", "ruhen", "stille", "nichts_tun": return .rest
+        case "workout", "exercise", "move", "movement", "walk", "stretch", "task", "journal", "write",
+             "aktivität", "bewegung", "gehen", "dehnen", "aufgabe", "schreiben", "tagebuch": return .activity
+        case "reading", "read", "scripture", "psalm", "affirmation", "mantra", "gebet", "lesung", "lesen", "bibel": return .prayer
+        case "unguided", "sit", "bells", "interval", "open", "ungeführt", "sitzen", "glocken", "intervall": return .timer
         default: return nil
         }
     }
@@ -280,12 +289,13 @@ public enum VoiceStyle: String, Codable, CaseIterable, Sendable, Identifiable {
         if key.isEmpty { return nil }
         if let exact = VoiceStyle(rawValue: key) { return exact }
         switch key {
-        case "meditation", "meditational", "soft", "gentle", "slow": return .meditative
-        case "soothing", "relaxed", "warm": return .calm
-        case "normal", "plain", "default", "informative": return .neutral
-        case "motivating", "energetic", "energizing", "uplifting", "coach", "pump", "powerful": return .motivational
-        case "prayer", "reverent", "devotional", "spiritual": return .prayerful
-        case "sleep", "whisper", "drowsy", "bedtime": return .sleepy
+        case "meditation", "meditational", "soft", "gentle", "slow", "meditativ", "sanft", "langsam": return .meditative
+        case "soothing", "relaxed", "warm", "ruhig", "beruhigend", "entspannt": return .calm
+        case "normal", "plain", "default", "informative", "sachlich", "standard": return .neutral
+        case "motivating", "energetic", "energizing", "uplifting", "coach", "pump", "powerful",
+             "motivierend", "energisch", "kraftvoll", "aufbauend": return .motivational
+        case "prayer", "reverent", "devotional", "spiritual", "andächtig", "gebet", "spirituell": return .prayerful
+        case "sleep", "whisper", "drowsy", "bedtime", "schläfrig", "schlaf", "flüsternd", "müde": return .sleepy
         default: return nil
         }
     }
@@ -323,15 +333,15 @@ public enum Soundscape: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .silence: return "Silence"
-        case .rain: return "Soft Rain"
-        case .ocean: return "Ocean"
-        case .wind: return "Wind"
-        case .night: return "Summer Night"
-        case .drone: return "Warm Drone"
-        case .bowls: return "Singing Bowls"
-        case .brownNoise: return "Brown Noise"
-        case .pinkNoise: return "Pink Noise"
+        case .silence: return tr("Silence", "Stille")
+        case .rain: return tr("Soft Rain", "Sanfter Regen")
+        case .ocean: return tr("Ocean", "Meer")
+        case .wind: return tr("Wind", "Wind")
+        case .night: return tr("Summer Night", "Sommernacht")
+        case .drone: return tr("Warm Drone", "Warmer Klangteppich")
+        case .bowls: return tr("Singing Bowls", "Klangschalen")
+        case .brownNoise: return tr("Brown Noise", "Braunes Rauschen")
+        case .pinkNoise: return tr("Pink Noise", "Rosa Rauschen")
         }
     }
 
@@ -354,15 +364,16 @@ public enum Soundscape: String, Codable, CaseIterable, Sendable, Identifiable {
         if key.isEmpty { return nil }
         if let exact = Soundscape(rawValue: key) { return exact }
         switch key {
-        case "silence", "off", "no", "nothing", "quiet": return .silence
-        case "rainfall", "soft_rain", "storm": return .rain
-        case "sea", "waves", "beach", "water", "stream", "river": return .ocean
-        case "breeze", "air": return .wind
-        case "crickets", "summer_night", "nature", "forest", "evening": return .night
-        case "music", "pad", "ambient", "drones", "background_music", "meditative_music", "om": return .drone
-        case "bowl", "singing_bowls", "tibetan_bowls", "bells", "gong": return .bowls
-        case "brown", "brownnoise", "deep_noise": return .brownNoise
-        case "pink", "pinknoise", "noise", "white_noise", "white": return .pinkNoise
+        case "silence", "off", "no", "nothing", "quiet", "stille", "aus", "keine", "kein", "ohne": return .silence
+        case "rainfall", "soft_rain", "storm", "regen", "sanfter_regen", "gewitter": return .rain
+        case "sea", "waves", "beach", "water", "stream", "river", "meer", "ozean", "wellen", "strand", "wasser", "bach", "fluss": return .ocean
+        case "breeze", "air", "brise", "luft": return .wind
+        case "crickets", "summer_night", "nature", "forest", "evening", "grillen", "sommernacht", "natur", "wald", "abend": return .night
+        case "music", "pad", "ambient", "drones", "background_music", "meditative_music", "om",
+             "musik", "klangteppich", "klang", "hintergrundmusik": return .drone
+        case "bowl", "singing_bowls", "tibetan_bowls", "bells", "gong", "klangschale", "klangschalen", "glocken": return .bowls
+        case "brown", "brownnoise", "deep_noise", "braun", "braunes_rauschen": return .brownNoise
+        case "pink", "pinknoise", "noise", "white_noise", "white", "rosa", "rosa_rauschen", "rauschen", "weißes_rauschen": return .pinkNoise
         default: return nil
         }
     }
@@ -386,7 +397,21 @@ public enum Palette: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
-    public var title: String { rawValue.capitalized }
+    public var title: String {
+        switch self {
+        case .dawn: return tr("Dawn", "Morgenrot")
+        case .dusk: return tr("Dusk", "Dämmerung")
+        case .ocean: return tr("Ocean", "Ozean")
+        case .forest: return tr("Forest", "Wald")
+        case .sage: return tr("Sage", "Salbei")
+        case .ember: return tr("Ember", "Glut")
+        case .night: return tr("Night", "Nacht")
+        case .mist: return tr("Mist", "Nebel")
+        case .sand: return tr("Sand", "Sand")
+        case .lavender: return tr("Lavender", "Lavendel")
+        case .stillwater: return tr("Stillwater", "Stilles Wasser")
+        }
+    }
 
     /// Three gradient stops from top to bottom.
     public var hexStops: [UInt32] {
@@ -418,17 +443,17 @@ public enum Palette: String, Codable, CaseIterable, Sendable, Identifiable {
         if key.isEmpty { return nil }
         if let exact = Palette(rawValue: key) { return exact }
         switch key {
-        case "sunrise", "morning", "peach", "pink", "rose": return .dawn
-        case "sunset", "evening", "purple", "violet": return .dusk
-        case "blue", "sea", "water": return .ocean
-        case "green", "trees", "woods": return .forest
-        case "olive", "calm_green": return .sage
-        case "fire", "red", "orange", "warm": return .ember
-        case "dark", "midnight", "stars": return .night
-        case "grey", "gray", "fog", "cloud": return .mist
-        case "beige", "desert", "earth", "brown": return .sand
-        case "lilac", "soft_purple": return .lavender
-        case "teal", "ultra_rest", "rest", "still": return .stillwater
+        case "sunrise", "morning", "peach", "pink", "rose", "morgenrot", "sonnenaufgang", "morgen", "pfirsich", "rosa": return .dawn
+        case "sunset", "evening", "purple", "violet", "dämmerung", "sonnenuntergang", "abend", "lila": return .dusk
+        case "blue", "sea", "water", "ozean", "meer", "blau", "wasser": return .ocean
+        case "green", "trees", "woods", "wald", "grün", "bäume": return .forest
+        case "olive", "calm_green", "salbei", "oliv": return .sage
+        case "fire", "red", "orange", "warm", "glut", "feuer", "rot": return .ember
+        case "dark", "midnight", "stars", "nacht", "dunkel", "mitternacht", "sterne": return .night
+        case "grey", "gray", "fog", "cloud", "nebel", "grau", "wolke": return .mist
+        case "beige", "desert", "earth", "brown", "wüste", "erde", "braun": return .sand
+        case "lilac", "soft_purple", "lavendel", "flieder": return .lavender
+        case "teal", "ultra_rest", "rest", "still", "stilles_wasser", "türkis", "petrol": return .stillwater
         default: return nil
         }
     }
@@ -443,11 +468,11 @@ public enum Mood: Int, Codable, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .heavy: return "Heavy"
-        case .low: return "Low"
-        case .okay: return "Okay"
-        case .good: return "Good"
-        case .bright: return "Bright"
+        case .heavy: return tr("Heavy", "Schwer")
+        case .low: return tr("Low", "Gedrückt")
+        case .okay: return tr("Okay", "Okay")
+        case .good: return tr("Good", "Gut")
+        case .bright: return tr("Bright", "Strahlend")
         }
     }
 
@@ -484,9 +509,9 @@ public enum LogSource: String, Codable, CaseIterable, Sendable, Identifiable {
         case .insightTimer: return "Insight Timer"
         case .calm: return "Calm"
         case .breathingApp: return "The Breathing App"
-        case .freestyle: return "Freestyle"
-        case .imported: return "Imported"
-        case .other: return "Other"
+        case .freestyle: return tr("Freestyle", "Frei geübt")
+        case .imported: return tr("Imported", "Importiert")
+        case .other: return tr("Other", "Andere")
         }
     }
 
@@ -511,7 +536,9 @@ public enum LogSource: String, Codable, CaseIterable, Sendable, Identifiable {
         case "insight", "insighttimer": return .insightTimer
         case "calm_app": return .calm
         case "breathing", "breathwrk", "breathe", "the_breathing_app": return .breathingApp
-        case "free", "self", "own", "manual": return .freestyle
+        case "free", "self", "own", "manual", "frei", "frei_geübt", "selbst", "ohne_app": return .freestyle
+        case "importiert", "import": return .imported
+        case "andere", "anderes", "sonstige", "sonstiges": return .other
         case "apple_watch", "applewatch": return .watch
         case "app": return .maria
         default: return nil
