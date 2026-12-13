@@ -12,6 +12,16 @@ final class CheckInTests: XCTestCase {
         CheckIn.recommend(answers, catalog: catalog, moment: moment)
     }
 
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testEveryCandidateExistsInTheSeed() {
         for candidate in CheckIn.candidates {
             XCTAssertNotNil(catalog[candidate.id], "check-in candidate \(candidate.id) is missing from the seed library")

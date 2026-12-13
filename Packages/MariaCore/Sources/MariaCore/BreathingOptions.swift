@@ -12,15 +12,15 @@ public struct BreathingOptions: Codable, Hashable, Sendable {
 
         public var title: String {
             switch self {
-            case .guided: return "Guided"
-            case .quick: return "Quick"
+            case .guided: return tr("Guided", "Geführt")
+            case .quick: return tr("Quick", "Schnell")
             }
         }
 
         public var detail: String {
             switch self {
-            case .guided: return "With the full introduction and closing."
-            case .quick: return "A short intro, then straight into breathing. No outro."
+            case .guided: return tr("With the full introduction and closing.", "Mit vollständiger Einleitung und Abschluss.")
+            case .quick: return tr("A short intro, then straight into breathing. No outro.", "Kurze Einleitung, dann direkt ins Atmen. Kein Ausklang.")
             }
         }
     }

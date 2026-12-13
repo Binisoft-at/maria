@@ -16,14 +16,14 @@ public enum AIPrompt {
 
         public var title: String {
             switch self {
-            case .fromDocument: return "Turn a document into a session"
-            case .situations: return "Anchors for my situations"
-            case .breakProtocol: return "A break protocol"
-            case .breathing: return "Breathing sessions"
-            case .meditation: return "A guided meditation"
-            case .visualization: return "Visualize a goal"
-            case .prayer: return "A prayer session"
-            case .history: return "Import my history"
+            case .fromDocument: return tr("Turn a document into a session", "Ein Dokument in eine Sitzung verwandeln")
+            case .situations: return tr("Anchors for my situations", "Anker für meine Situationen")
+            case .breakProtocol: return tr("A break protocol", "Ein Pausenprotokoll")
+            case .breathing: return tr("Breathing sessions", "Atemsitzungen")
+            case .meditation: return tr("A guided meditation", "Eine geführte Meditation")
+            case .visualization: return tr("Visualize a goal", "Ein Ziel visualisieren")
+            case .prayer: return tr("A prayer session", "Eine Gebetssitzung")
+            case .history: return tr("Import my history", "Meinen Verlauf importieren")
             }
         }
 
@@ -40,31 +40,46 @@ public enum AIPrompt {
             }
         }
 
-        /// Editable starting text for the goal.
+        /// Editable starting text for the goal (in the app language – the AI understands both).
+        /// CSV keywords such as `style calm` or `log rows` stay English.
         public var goalTemplate: String {
             switch self {
             case .fromDocument:
-                return "Turn the attached document into guided sessions. Keep its structure, phases and timings exactly. Every phase becomes a segment with a short spoken instruction; extra reminders become cues; background knowledge becomes note rows."
+                return tr("Turn the attached document into guided sessions. Keep its structure, phases and timings exactly. Every phase becomes a segment with a short spoken instruction; extra reminders become cues; background knowledge becomes note rows.",
+                          "Mach aus dem angehängten Dokument geführte Sitzungen. Übernimm Struktur, Phasen und Zeiten genau. Jede Phase wird ein segment mit einer kurzen gesprochenen Anleitung; zusätzliche Erinnerungen werden cues; Hintergrundwissen kommt in note-Zeilen.")
             case .situations:
-                return "Create situational anchors for these recurring situations: [list them]. For each situation write two short practices (3–5 min): a calm one (style calm) and a motivational one (style motivational), and link both with a situation row."
+                return tr("Create situational anchors for these recurring situations: [list them]. For each situation write two short practices (3–5 min): a calm one (style calm) and a motivational one (style motivational), and link both with a situation row.",
+                          "Erstelle Anker für diese wiederkehrenden Situationen: [Situationen aufzählen]. Schreib für jede Situation zwei kurze Übungen (3–5 Min.): eine ruhige (style calm) und eine motivierende (style motivational), und verknüpfe beide mit einer situation-Zeile.")
             case .breakProtocol:
-                return "Create a [10]-minute break protocol for [context] that contains: [e.g. 3 min rest, 5 min workout, 2 min walk]. Add a short spoken instruction for every part and a few gentle cues."
+                return tr("Create a [10]-minute break protocol for [context] that contains: [e.g. 3 min rest, 5 min workout, 2 min walk]. Add a short spoken instruction for every part and a few gentle cues.",
+                          "Erstelle ein [10]-minütiges Pausenprotokoll für [Kontext] mit: [z. B. 3 Min. Ruhe, 5 Min. Workout, 2 Min. Gehen]. Gib jedem Teil eine kurze gesprochene Anleitung und ein paar sanfte cues.")
             case .breathing:
-                return "Create 3 breathing sessions (2, 5 and 10 minutes) for [goal, e.g. calming down before presentations]. Use suitable breathing patterns and explain each in one spoken sentence."
+                return tr("Create 3 breathing sessions (2, 5 and 10 minutes) for [goal, e.g. calming down before presentations]. Use suitable breathing patterns and explain each in one spoken sentence.",
+                          "Erstelle 3 Atemsitzungen (2, 5 und 10 Minuten) für [Ziel, z. B. vor Präsentationen ruhig werden]. Verwende passende Atemmuster und erkläre jedes in einem gesprochenen Satz.")
             case .meditation:
-                return "Create a [15]-minute guided meditation about [topic]. Leave long silences between the spoken parts."
+                return tr("Create a [15]-minute guided meditation about [topic]. Leave long silences between the spoken parts.",
+                          "Erstelle eine [15]-minütige geführte Meditation über [Thema]. Lass lange Stille zwischen den gesprochenen Teilen.")
             case .visualization:
-                return "Create a [10]-minute visualization (kind visualization) for my goal: [goal, deadline, why it matters]. Follow the research: first person, all senses, real tempo; rehearse the concrete steps, not only the result; name my main inner obstacle and end with an if-then plan I repeat (WOOP). Leave silence to imagine."
+                return tr("Create a [10]-minute visualization (kind visualization) for my goal: [goal, deadline, why it matters]. Follow the research: first person, all senses, real tempo; rehearse the concrete steps, not only the result; name my main inner obstacle and end with an if-then plan I repeat (WOOP). Leave silence to imagine.",
+                          "Erstelle eine [10]-minütige Visualisierung (kind visualization) für mein Ziel: [Ziel, Frist, warum es mir wichtig ist]. Folge der Forschung: Ich-Perspektive, alle Sinne, echtes Tempo; probe die konkreten Schritte, nicht nur das Ergebnis; benenne mein größtes inneres Hindernis und schließe mit einem Wenn-dann-Plan, den ich wiederhole (WOOP). Lass Stille zum Vorstellen.")
             case .prayer:
-                return "Create a [5]-minute prayer session about [intention], spoken slowly, with time for silence and personal words."
+                return tr("Create a [5]-minute prayer session about [intention], spoken slowly, with time for silence and personal words.",
+                          "Erstelle eine [5]-minütige Gebetssitzung zu [Anliegen], langsam gesprochen, mit Zeit für Stille und eigene Worte.")
             case .history:
-                return "Convert the attached meditation history (export from Insight Timer / Calm / another app) into log rows. Use the original date and time, the duration in minutes and the right source."
+                return tr("Convert the attached meditation history (export from Insight Timer / Calm / another app) into log rows. Use the original date and time, the duration in minutes and the right source.",
+                          "Wandle den angehängten Meditationsverlauf (Export aus Insight Timer / Calm / einer anderen App) in log-Zeilen um. Verwende das ursprüngliche Datum und die Uhrzeit, die Dauer in Minuten und die richtige source.")
             }
         }
     }
 
-    public static func make(goal: String, preferredLanguage: String = "English") -> String {
+    /// The prompt stays English (AIs follow it best). `language` decides the language of the content:
+    /// German asks for German titles, texts, captions, cues and notes (du-form) with the CSV keywords in English;
+    /// English writes the spoken text in `preferredLanguage`.
+    public static func make(goal: String, preferredLanguage: String = "English", language: AppLanguage = .current) -> String {
         let columnList = MariaCSV.columns.map { "- \($0.name) (\($0.usedBy)): \($0.help)" }.joined(separator: "\n")
+        let languageRule = language == .de
+            ? "Write all titles, subtitles, descriptions, spoken texts, captions, cues and notes in German unless my goal says otherwise: informal \"du\", calm, natural spoken German – warm, simple, present tense. Keep the header, the row types and every keyword (kind, style, bell, voice, soundscape, color, source, weekdays, breath patterns, [pause]/[count] markup) in English exactly as listed above. The example below is in English: copy its structure and keywords, write its content in German. No emojis, no markdown inside cells."
+            : "Write the spoken text in \(preferredLanguage) unless my goal says otherwise: warm, simple, second person, present tense. No emojis, no markdown inside cells."
         return """
         You are creating an import file for Maria, a meditation, breathing and break app. Maria reads one CSV file and builds everything from it: sessions with a timeline, the spoken voice guidance (generated with ElevenLabs), situations, reminders and journal history.
 
@@ -95,7 +110,7 @@ public enum AIPrompt {
         8. Journal history from other apps becomes `log` rows (date as 2026-11-30T07:15, duration in minutes, source).
         9. Choose `style` per practice: meditative, calm, neutral, motivational, prayerful or sleepy. The same voice then speaks in that way.
         10. practice_id: lowercase-with-dashes, unique and stable (re-importing the same id updates the practice).
-        11. Write the spoken text in \(preferredLanguage) unless my goal says otherwise: warm, simple, second person, present tense. No emojis, no markdown inside cells.
+        11. \(languageRule)
 
         ## Example (shortened)
         ```csv

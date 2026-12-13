@@ -2,6 +2,16 @@ import XCTest
 @testable import MariaCore
 
 final class ImportTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testSeedLibraryImportsCleanly() {
         let result = MariaCSV.parse(SeedLibrary.csv)
         XCTAssertTrue(result.errors.isEmpty, "\(result.errors)")
@@ -147,6 +157,16 @@ final class ImportTests: XCTestCase {
 }
 
 final class TimelineTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testEventsForUltraRest() throws {
         let short = try XCTUnwrap(MariaCSV.parse(SeedLibrary.csv).bundle.practices.first { $0.id == "ultra-rest-short" })
         let timeline = Timeline(spec: short)
@@ -210,6 +230,16 @@ final class TimelineTests: XCTestCase {
 }
 
 final class AudioAndInsightTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     func testSoundscapesAreBoundedAndAudible() {
         for kind in Soundscape.allCases {
             let generator = SoundscapeGenerator(kind: kind, sampleRate: 22_050, seed: 42)

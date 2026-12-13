@@ -73,23 +73,23 @@ public enum DayMoment: String, CaseIterable, Sendable {
 
     public var greeting: String {
         switch self {
-        case .earlyMorning: return "Early light"
-        case .morning: return "Good morning"
-        case .midday: return "Good day"
-        case .afternoon: return "Good afternoon"
-        case .evening: return "Good evening"
-        case .night: return "Quiet night"
+        case .earlyMorning: return tr("Early light", "Frühes Licht")
+        case .morning: return tr("Good morning", "Guten Morgen")
+        case .midday: return tr("Good day", "Guten Tag")
+        case .afternoon: return tr("Good afternoon", "Schönen Nachmittag")
+        case .evening: return tr("Good evening", "Guten Abend")
+        case .night: return tr("Quiet night", "Ruhige Nacht")
         }
     }
 
     public var invitation: String {
         switch self {
-        case .earlyMorning: return "Arrive before the day does."
-        case .morning: return "Set the tone for today."
-        case .midday: return "A pause between work blocks?"
-        case .afternoon: return "Recharge – nothing to prove."
-        case .evening: return "Let the day settle."
-        case .night: return "Soften into sleep."
+        case .earlyMorning: return tr("Arrive before the day does.", "Komm an, bevor der Tag beginnt.")
+        case .morning: return tr("Set the tone for today.", "Stimm dich auf den Tag ein.")
+        case .midday: return tr("A pause between work blocks?", "Eine Pause zwischen zwei Arbeitsblöcken?")
+        case .afternoon: return tr("Recharge – nothing to prove.", "Auftanken – du musst nichts beweisen.")
+        case .evening: return tr("Let the day settle.", "Lass den Tag zur Ruhe kommen.")
+        case .night: return tr("Soften into sleep.", "Gleite sanft in den Schlaf.")
         }
     }
 

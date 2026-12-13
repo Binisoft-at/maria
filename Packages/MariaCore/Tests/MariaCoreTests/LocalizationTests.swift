@@ -1,0 +1,76 @@
+import XCTest
+@testable import MariaCore
+
+/// Texts that live in MariaCore follow the app language; keywords and ids don't.
+final class LocalizationTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .de
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
+    func testVocabularyInGerman() {
+        XCTAssertEqual(PracticeKind.breathing.title, "Atmung")
+        XCTAssertEqual(PracticeKind.custom.title, "Eigene Übung")
+        XCTAssertEqual(PracticeKind.breathing.pluralTitle, "Atemübungen")
+        XCTAssertEqual(SegmentKind.rest.title, "Ruhe")
+        XCTAssertEqual(Soundscape.bowls.title, "Klangschalen")
+        XCTAssertEqual(Mood.low.title, "Gedrückt")
+        XCTAssertEqual(LogSource.imported.title, "Importiert")
+        XCTAssertEqual(BreathingOptions.Mode.quick.title, "Schnell")
+        XCTAssertEqual(PracticeKind.breathing.rawValue, "breathing", "raw values stay English")
+
+        // Parsing still knows the English keywords and also understands German ones.
+        XCTAssertEqual(PracticeKind.parse("breathing"), .breathing)
+        XCTAssertEqual(PracticeKind.parse("Atmung"), .breathing)
+        XCTAssertEqual(SegmentKind.parse("Stille"), .rest)
+        XCTAssertEqual(Soundscape.parse("Klangschalen"), .bowls)
+        XCTAssertEqual(ReminderSpec.parseWeekdays("Montag; Mittwoch"), [2, 4])
+    }
+
+    func testCheckInInGerman() {
+        XCTAssertEqual(CheckInNeed.calm.title, "Runterkommen")
+        XCTAssertEqual(MindState.selfCritical.title, "Streng mit mir")
+        XCTAssertEqual(CheckInQuadrant.stressed.title, "Unter Strom")
+        let answers = CheckInAnswers(energy: 5, pleasantness: 2, mind: [.racing, .worried], body: [.tense], need: .calm, minutes: 10)
+        XCTAssertEqual(CheckIn.summary(for: answers, quadrant: .stressed), "Unter Strom · rasende Gedanken & Sorgen · angespannter Körper")
+
+        let sigh = CheckIn.candidates.first { $0.id == "physiological-sigh" }
+        XCTAssertTrue(sigh?.reason.hasPrefix("Zweimal durch die Nase") ?? false, "\(String(describing: sigh?.reason))")
+        XCTAssertEqual(sigh?.evidence, "Balban et al., 2023", "study references stay unchanged")
+
+        AppLanguage.chosen = .en
+        XCTAssertEqual(CheckInNeed.calm.title, "Calm down", "a language switch takes effect right away")
+    }
+
+    func testTimesAndWarningsInGerman() {
+        XCTAssertEqual(TimeCode.short(495), "8 Min. 15 Sek.")
+        XCTAssertEqual(TimeCode.short(4200), "1 Std. 10 Min.")
+        XCTAssertEqual(TimeCode.minutes(20), "<1 Min.")
+        XCTAssertEqual(TimeCode.parse("8 Min. 15 Sek."), 495)
+        XCTAssertEqual(TimeCode.parse("2 Minuten"), 120)
+        XCTAssertEqual(TimeCode.parse("1.5m"), 90)
+
+        let empty = PracticeSpec(id: "t", title: "")
+        XCTAssertEqual(PracticeValidator.warnings(for: empty).map(\.message), ["Die Übung hat keinen Titel.", "Die Übung hat keine Abschnitte."])
+        XCTAssertEqual(DayMoment.evening.greeting, "Guten Abend")
+    }
+
+    func testAIPromptAsksForGermanContentWithEnglishKeywords() {
+        let german = AIPrompt.make(goal: "Eine kurze Atemübung", language: .de)
+        XCTAssertTrue(german.contains("You are creating an import file"), "the prompt itself stays English")
+        XCTAssertTrue(german.contains("in German"))
+        XCTAssertTrue(german.contains(MariaCSV.header.joined(separator: ",")))
+        XCTAssertTrue(german.contains("Eine kurze Atemübung"))
+
+        let english = AIPrompt.make(goal: "A short breathing exercise", language: .en)
+        XCTAssertFalse(english.contains("in German"))
+        XCTAssertTrue(english.contains("Write the spoken text in English"))
+
+        XCTAssertTrue(AIPrompt.Preset.breathing.goalTemplate.hasPrefix("Erstelle"))
+    }
+}

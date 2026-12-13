@@ -182,20 +182,23 @@ public struct PracticeWarning: Hashable, Sendable {
 public enum PracticeValidator {
     public static func warnings(for spec: PracticeSpec) -> [PracticeWarning] {
         var warnings: [PracticeWarning] = []
-        if spec.title.trimmed.isEmpty { warnings.append(.init(message: "The practice has no title.")) }
-        if spec.segments.isEmpty { warnings.append(.init(message: "The practice has no segments.")) }
+        if spec.title.trimmed.isEmpty { warnings.append(.init(message: tr("The practice has no title.", "Die Übung hat keinen Titel."))) }
+        if spec.segments.isEmpty { warnings.append(.init(message: tr("The practice has no segments.", "Die Übung hat keine Abschnitte."))) }
 
         let starts = spec.segmentStarts
         // Track when the voice will be busy until, to detect overlapping speech.
         var speech: [(start: TimeInterval, end: TimeInterval, label: String)] = []
 
         for (i, segment) in spec.segments.enumerated() {
-            let label = segment.title.isEmpty ? "Segment \(i + 1)" : "“\(segment.title)”"
+            let label = segment.title.isEmpty
+                ? tr("Segment \(i + 1)", "Abschnitt \(i + 1)")
+                : tr("“\(segment.title)”", "„\(segment.title)“")
             if segment.duration <= 0 {
-                warnings.append(.init(segmentIndex: i, message: "\(label) has no duration."))
+                warnings.append(.init(segmentIndex: i, message: tr("\(label) has no duration.", "\(label) hat keine Dauer.")))
             }
             if segment.kind == .breathe && segment.breath == nil {
-                warnings.append(.init(segmentIndex: i, message: "\(label) is a breathing segment without a pattern – Coherent 5.5 will be used."))
+                warnings.append(.init(segmentIndex: i, message: tr("\(label) is a breathing segment without a pattern – Coherent 5.5 will be used.",
+                                                                   "\(label) ist ein Atemabschnitt ohne Atemmuster – Kohärentes Atmen (5,5) wird verwendet.")))
             }
             let style = segment.style ?? spec.style
             let spoken = SpeechScript.estimatedDuration(segment.text, style: style)
@@ -204,20 +207,24 @@ public enum PracticeValidator {
                 let start = starts[i] + delay
                 speech.append((start, start + spoken, label))
                 if spoken + delay > segment.duration + 0.5 {
-                    warnings.append(.init(segmentIndex: i, message: "\(label): the spoken text (~\(Int(spoken.rounded())) s) is longer than the segment (\(TimeCode.short(segment.duration)))."))
+                    let seconds = Int(spoken.rounded())
+                    let length = TimeCode.short(segment.duration)
+                    warnings.append(.init(segmentIndex: i, message: tr("\(label): the spoken text (~\(seconds) s) is longer than the segment (\(length)).",
+                                                                       "\(label): Der gesprochene Text (~\(seconds) Sek.) ist länger als der Abschnitt (\(length)).")))
                 }
             }
         }
 
         for cue in spec.cues {
+            let at = TimeCode.clock(cue.at)
             if cue.at >= spec.duration {
-                warnings.append(.init(message: "A cue at \(TimeCode.clock(cue.at)) is after the end of the practice."))
+                warnings.append(.init(message: tr("A cue at \(at) is after the end of the practice.", "Ein Hinweis bei \(at) liegt nach dem Ende der Übung.")))
                 continue
             }
             let index = Timeline(spec: spec).segmentIndex(at: cue.at)
             let style = index.flatMap { spec.segments[$0].style } ?? spec.style
             let spoken = SpeechScript.estimatedDuration(cue.text, style: style)
-            speech.append((cue.at, cue.at + spoken, "the cue at \(TimeCode.clock(cue.at))"))
+            speech.append((cue.at, cue.at + spoken, tr("the cue at \(at)", "der Hinweis bei \(at)")))
         }
 
         let sorted = speech.sorted { $0.start < $1.start }
@@ -226,7 +233,9 @@ public enum PracticeValidator {
                 let previous = sorted[i - 1]
                 let current = sorted[i]
                 if current.start < previous.end - 0.75 {
-                    warnings.append(.init(message: "Voice overlap: \(current.label) starts while \(previous.label) is still speaking (~\(Int((previous.end - current.start).rounded())) s)."))
+                    let seconds = Int((previous.end - current.start).rounded())
+                    warnings.append(.init(message: tr("Voice overlap: \(current.label) starts while \(previous.label) is still speaking (~\(seconds) s).",
+                                                      "Die Stimme überschneidet sich: \(current.label) beginnt, während \(previous.label) noch läuft (~\(seconds) Sek.).")))
                 }
             }
         }

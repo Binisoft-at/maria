@@ -20,7 +20,13 @@ public enum TimeCode {
             return values[0] * 3600 + values[1] * 60 + values[2]
         }
 
-        // Unit style: "1h 10m 5s", "90s", "2 min", "1.5m", "45 sec"
+        // Unit style: "1h 10m 5s", "90s", "2 min", "1.5m", "45 sec", "8 Min. 15 Sek."
+        // A period right after a letter marks an abbreviation ("Min."), not a decimal point.
+        var withoutAbbreviationDots = ""
+        for ch in text where !(ch == "." && (withoutAbbreviationDots.last?.isLetter ?? false)) {
+            withoutAbbreviationDots.append(ch)
+        }
+        text = withoutAbbreviationDots
         var total: Double = 0
         var number = ""
         var unit = ""
@@ -30,9 +36,9 @@ public enum TimeCode {
             guard let value = Double(number) else { return false }
             let u = unit.trimmed
             switch u {
-            case "", "s", "sec", "secs", "second", "seconds": total += value
-            case "m", "min", "mins", "minute", "minutes", "'": total += value * 60
-            case "h", "hr", "hrs", "hour", "hours": total += value * 3600
+            case "", "s", "sec", "secs", "second", "seconds", "sek", "sekunde", "sekunden": total += value
+            case "m", "min", "mins", "minute", "minutes", "'", "minuten": total += value * 60
+            case "h", "hr", "hrs", "hour", "hours", "std", "stunde", "stunden": total += value * 3600
             default: return false
             }
             matchedAny = true
@@ -68,22 +74,24 @@ public enum TimeCode {
         return String(format: "%d:%02d", m, s)
     }
 
-    /// Human friendly: "45 s", "8 min", "8 min 30 s", "1 h 10 min".
+    /// Human friendly: "45 s", "8 min", "8 min 30 s", "1 h 10 min" (German: "45 Sek.", "8 Min. 30 Sek.", "1 Std. 10 Min.").
     public static func short(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds.rounded()))
-        if total < 60 { return "\(total) s" }
+        let secUnit = tr("s", "Sek."), minUnit = tr("min", "Min."), hourUnit = tr("h", "Std.")
+        if total < 60 { return "\(total) \(secUnit)" }
         let h = total / 3600
         let m = (total % 3600) / 60
         let s = total % 60
-        if h > 0 { return m > 0 ? "\(h) h \(m) min" : "\(h) h" }
-        if s == 0 { return "\(m) min" }
-        if m >= 10 { return "\(Int((Double(total) / 60).rounded())) min" }
-        return "\(m) min \(s) s"
+        if h > 0 { return m > 0 ? "\(h) \(hourUnit) \(m) \(minUnit)" : "\(h) \(hourUnit)" }
+        if s == 0 { return "\(m) \(minUnit)" }
+        if m >= 10 { return "\(Int((Double(total) / 60).rounded())) \(minUnit)" }
+        return "\(m) \(minUnit) \(s) \(secUnit)"
     }
 
-    /// Rounded minutes for compact chips: "8 min", "<1 min".
+    /// Rounded minutes for compact chips: "8 min", "<1 min" (German: "8 Min.").
     public static func minutes(_ seconds: TimeInterval) -> String {
-        if seconds < 45 { return "<1 min" }
-        return "\(Int((seconds / 60).rounded())) min"
+        let minUnit = tr("min", "Min.")
+        if seconds < 45 { return "<1 \(minUnit)" }
+        return "\(Int((seconds / 60).rounded())) \(minUnit)"
     }
 }

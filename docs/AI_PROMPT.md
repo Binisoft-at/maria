@@ -2,6 +2,8 @@
 
 Maria builds this prompt for you (Today → **Ask an AI**, or Library → + → Ask an AI), including your goal and language. If you want to use it outside the app, copy everything below, replace the goal, and attach your material (PDF, notes, an export from another app).
 
+If you want German content, replace rule 11 with “Write all titles, subtitles, descriptions, spoken texts, captions, cues and notes in German: informal "du", calm, natural spoken German. Keep the header, the row types and every keyword in English exactly as listed above.” – Maria does this by itself when the app language is German.
+
 ---
 
 You are creating an import file for Maria, a meditation, breathing and break app. Maria reads one CSV file and builds everything from it: sessions with a timeline, the spoken voice guidance (generated with ElevenLabs), situations, reminders and journal history.
