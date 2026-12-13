@@ -400,7 +400,8 @@ public struct RoutineClock: Equatable, Sendable {
 /// Every line a routine can say – the iPhone prepares them as voice clips and sends them to the watch.
 public enum RoutinePhrases {
     public static func items(for routine: Routine) -> [SpeechItem] {
-        var texts: [String] = [RoutineSpeech.start, RoutineSpeech.finished]
+        // "Done!" also ends breathing and prayer – always in the iPhone's voice.
+        var texts: [String] = [RoutineSpeech.start, RoutineSpeech.finished, RoutineSpeech.done]
         var extra: [SpeechItem] = []
         for step in routine.activeSteps {
             texts.append(step.displayTitle)
