@@ -331,9 +331,10 @@ final class ExchangeTests: XCTestCase {
             "kind-custom": "Eigene Übung",
         ]
         for (id, title) in expected { XCTAssertEqual(titles[id], title, id) }
-        // The twelve kinds of the task plus visualization, which Maria has had since.
+        // The twelve kinds of the task plus visualization and routine, which Maria has had since.
         XCTAssertEqual(titles["kind-visualization"], "Visualisierung")
-        XCTAssertEqual(Set(titles.keys), Set(expected.keys).union(["kind-visualization"]))
+        XCTAssertEqual(titles["kind-routine"], "Routine")
+        XCTAssertEqual(Set(titles.keys), Set(expected.keys).union(["kind-visualization", "kind-routine"]))
         XCTAssertEqual(BinisoftExchange.sourceID("Maria"), "maria")
     }
 }

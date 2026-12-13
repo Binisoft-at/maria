@@ -35,8 +35,9 @@ public enum MariaExchange {
     /// "maria"
     public static let source = BinisoftExchange.sourceID(appName)
     public static let mindfulMetric = "mindful_min"
-    /// Kinds that are no practice (sleep sounds run for hours) – they count as sessions, not as minutes.
-    public static let kindsWithoutMinutes: Set<String> = [PracticeKind.sleep.rawValue]
+    /// Kinds that are no practice (sleep sounds run for hours) or not mindfulness as a whole (a morning routine with
+    /// cold shower and teeth) – they count as sessions, not as minutes.
+    public static let kindsWithoutMinutes: Set<String> = [PracticeKind.sleep.rawValue, PracticeKind.routine.rawValue]
     /// Sources that would mean Apple Health – never delivered (Maria only writes to Health, it never reads).
     public static let healthSources: Set<String> = ["health", "apple_health", "healthkit"]
 
@@ -55,6 +56,7 @@ public enum MariaExchange {
         case .movement: return "Bewegung"
         case .timer: return "Timer"
         case .visualization: return "Visualisierung"
+        case .routine: return "Routine"
         case .custom: return "Eigene Übung"
         }
     }

@@ -17,6 +17,7 @@
     { "id": "kind-movement", "title": "Bewegung", "kind": "habit" },
     { "id": "kind-timer", "title": "Timer", "kind": "habit" },
     { "id": "kind-visualization", "title": "Visualisierung", "kind": "habit" },
+    { "id": "kind-routine", "title": "Routine", "kind": "habit" },
     { "id": "kind-custom", "title": "Eigene Übung", "kind": "habit" }
   ]
 }

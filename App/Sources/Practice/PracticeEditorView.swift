@@ -76,7 +76,8 @@ struct PracticeEditorView: View {
                     TextField("Description", text: $spec.summary, axis: .vertical)
                         .lineLimit(2...6)
                     Picker("Kind", selection: $spec.kind) {
-                        ForEach(PracticeKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                        // Routines are built in the routine editor, not as a practice.
+                        ForEach(PracticeKind.allCases.filter { $0 != .routine }) { Label($0.title, systemImage: $0.symbol).tag($0) }
                     }
                 }
 

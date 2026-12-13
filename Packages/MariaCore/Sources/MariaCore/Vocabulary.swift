@@ -16,6 +16,8 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
     case movement
     case timer
     case visualization
+    /// A routine run (morning routine) – one session per run, for the journal and the daily streak.
+    case routine
     case custom
 
     public var id: String { rawValue }
@@ -34,6 +36,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .movement: return tr("Movement", "Bewegung")
         case .timer: return tr("Timer", "Timer")
         case .visualization: return tr("Visualization", "Visualisierung")
+        case .routine: return tr("Routine", "Routine")
         case .custom: return tr("Custom", "Eigene Übung")
         }
     }
@@ -52,6 +55,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .movement: return tr("Movement", "Bewegung")
         case .timer: return tr("Timers", "Timer")
         case .visualization: return tr("Visualizations", "Visualisierungen")
+        case .routine: return tr("Routines", "Routinen")
         case .custom: return tr("Custom", "Eigene Übungen")
         }
     }
@@ -71,6 +75,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .movement: return "figure.walk"
         case .timer: return "timer"
         case .visualization: return "eye"
+        case .routine: return "sunrise"
         case .custom: return "sparkles"
         }
     }
@@ -89,6 +94,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .movement: return .forest
         case .timer: return .sand
         case .visualization: return .dawn
+        case .routine: return .ember
         case .custom: return .dusk
         }
     }
@@ -98,6 +104,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case .sleep, .bodyScan: return .sleepy
         case .prayer: return .prayerful
         case .movement, .focus: return .neutral
+        case .routine: return .motivational
         case .breakProtocol, .meditation, .mindfulness, .timer: return .meditative
         case .breathing, .anchor, .visualization, .custom: return .calm
         }
@@ -127,6 +134,7 @@ public enum PracticeKind: String, Codable, CaseIterable, Sendable, Identifiable 
         case "visualisation", "visualize", "visualise", "visualizations", "visualisations", "imagery",
              "guided_imagery", "mental_rehearsal", "rehearsal",
              "visualisierung", "visualisierungen", "visualisieren", "vorstellung", "imagination": return .visualization
+        case "routines", "morning_routine", "morgenroutine", "routinen", "ritual": return .routine
         case "eigene", "eigene_übung", "eigenes", "benutzerdefiniert": return .custom
         default: return nil
         }
