@@ -9,6 +9,7 @@ struct MariaApp: App {
 
     init() {
         Prefs.registerDefaults()
+        LanguageSync.apply()
         SyncMonitor.shared.start()
         // The notification delegate must exist before launch finishes, or a tap that launched the app is lost.
         NotificationService.shared.configure()
@@ -41,6 +42,7 @@ struct MariaApp: App {
         WindowGroup(id: "main") {
             RootView()
                 .environment(app)
+                .environment(\.locale, AppLanguage.current.locale)
         }
         .modelContainer(container)
         #if os(macOS)

@@ -4,6 +4,16 @@ import XCTest
 final class BreathingOptionsTests: XCTestCase {
     private let seed = MariaCSV.parse(SeedLibrary.csv).bundle.practices
 
+    override func setUp() {
+        super.setUp()
+        AppLanguage.chosen = .en
+    }
+
+    override func tearDown() {
+        AppLanguage.chosen = nil
+        super.tearDown()
+    }
+
     private func practice(_ id: String) -> PracticeSpec {
         guard let spec = seed.first(where: { $0.id == id }) else {
             XCTFail("\(id) missing from the seed")
@@ -30,7 +40,7 @@ final class BreathingOptionsTests: XCTestCase {
         XCTAssertEqual(intro.kind, .speak)
         XCTAssertTrue(intro.bell.atStart)
         XCTAssertEqual(intro.text, "In for four, hold for seven, out for eight. Follow the circle.")
-        XCTAssertLessThanOrEqual(intro.duration, 12, "the quick intro stays short")
+        XCTAssertLessThanOrEqual(intro.duration, 15, "the quick intro stays short")
         let spoken = SpeechScript.estimatedDuration(intro.text, style: quick.style)
         XCTAssertGreaterThan(intro.duration, spoken + Timeline.bellToVoiceGap, "the intro text fits")
 

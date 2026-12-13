@@ -1,0 +1,978 @@
+[
+ {
+  "practice_id": "micro-break",
+  "kind": "break",
+  "title": "Mikropause",
+  "subtitle": "2 Min. · Augen, Atem, Schultern",
+  "text": "Ein kleiner Neustart zwischen zwei Terminen: in die Ferne schauen für die Augen, zwei Seufzer für das Nervensystem, Schultern lockern für den Körper.",
+  "collection": "Quick Resets",
+  "segments": [
+   {
+    "title": "In die Ferne",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Schau vom Bildschirm weg. Such dir den fernsten Punkt, den du sehen kannst. [pause 2s] Lass deine Augen weich und weit werden.",
+    "caption": "Der fernste Punkt, den du siehst · weicher, weiter Blick"
+   },
+   {
+    "title": "Zwei Seufzer",
+    "kind": "breathe",
+    "seconds": 18,
+    "breath": "2+1-0-6",
+    "text": "Zwei Seufzer. Doppelt einatmen… lang ausatmen.",
+    "caption": "Doppelt durch die Nase einatmen · lang ausatmen"
+   },
+   {
+    "title": "Schultern",
+    "kind": "activity",
+    "seconds": 42,
+    "breath": "",
+    "text": "Kreise die Schultern langsam nach hinten. [pause 3s] Jetzt neig den Kopf, das Ohr zur Schulter. Auf beiden Seiten.",
+    "caption": "Schulterkreisen · Ohr zur Schulter, beide Seiten"
+   },
+   {
+    "title": "Zurück",
+    "kind": "rest",
+    "seconds": 30,
+    "breath": "",
+    "text": "Noch ein Atemzug. [pause 2s] Nimm den nächsten Schritt in den Blick. Dann fang an.",
+    "caption": "Ein Atemzug · nächster Schritt · anfangen"
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "relax-478",
+  "kind": "breathing",
+  "title": "4-7-8 zum Abschalten",
+  "subtitle": "5 Min. · zum Einschlafen",
+  "text": "Langes Atemanhalten und ein noch längeres Ausatmen schalten den Körper auf Ruhe um.",
+  "collection": "Breathwork;Evenings & Sleep",
+  "segments": [
+   {
+    "title": "Vorbereiten",
+    "kind": "speak",
+    "seconds": 25,
+    "breath": "",
+    "text": "Leg die Zungenspitze hinter die oberen Schneidezähne. Atme durch die Nase ein und zähl bis vier, halte den Atem bis sieben, atme durch den Mund aus bis acht.",
+    "caption": ""
+   },
+   {
+    "title": "4-7-8",
+    "kind": "breathe",
+    "seconds": 228,
+    "breath": "4-7-8",
+    "text": "",
+    "caption": "Ein 4 · halten 7 · aus 8"
+   },
+   {
+    "title": "Loslassen",
+    "kind": "rest",
+    "seconds": 47,
+    "breath": "",
+    "text": "Atme jetzt ganz natürlich. [pause 2s] Lass den Körper mit jedem Ausatmen schwerer werden.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "coherent-breathing",
+  "kind": "breathing",
+  "title": "Kohärentes Atmen",
+  "subtitle": "6 Min. · 5,5 Atemzüge pro Minute",
+  "text": "Wenn du etwa 5,5-mal pro Minute atmest, finden Herzschlag und Atem zu einem ruhigen, kohärenten Rhythmus.",
+  "collection": "Breathwork",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Atme fünfeinhalb Sekunden ein… und fünfeinhalb Sekunden aus. Folge einfach dem Kreis.",
+    "caption": ""
+   },
+   {
+    "title": "Kohärenz",
+    "kind": "breathe",
+    "seconds": 330,
+    "breath": "5.5-5.5",
+    "text": "",
+    "caption": "Ein 5,5 · aus 5,5"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "rest",
+    "seconds": 10,
+    "breath": "",
+    "text": "Spür die Ruhe. Nimm sie mit.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "three-minute-space",
+  "kind": "mindfulness",
+  "title": "Drei-Minuten-Atemraum",
+  "subtitle": "3 Min. · wahrnehmen, sammeln, weiten",
+  "text": "Ein Klassiker aus der achtsamkeitsbasierten Therapie: eine Sanduhr der Aufmerksamkeit – weit, eng, weit.",
+  "collection": "Quick Resets",
+  "segments": [
+   {
+    "title": "Gewahrsein",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Erster Schritt: Was ist gerade da? Gedanken… Gefühle… Körperempfindungen. Nimm einfach wahr. Du musst nichts verändern.",
+    "caption": ""
+   },
+   {
+    "title": "Sammeln",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Zweiter Schritt: Sammle deine Aufmerksamkeit beim Atem. Der Bauch hebt sich… und senkt sich. [pause 3s] Jeder Atemzug ein Anker.",
+    "caption": ""
+   },
+   {
+    "title": "Ausweiten",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Dritter Schritt: Weite deine Aufmerksamkeit auf den ganzen Körper aus. Haltung, Gesicht, Hände. [pause 3s] Nimm dieses weite Gewahrsein mit in den nächsten Moment.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "loving-kindness",
+  "kind": "meditation",
+  "title": "Liebende Güte",
+  "subtitle": "8 Min. · Metta",
+  "text": "Wärme für dich selbst, dann in immer weiteren Kreisen – für geliebte Menschen, Fremde, schwierige Menschen, für alle.",
+  "collection": "Evenings & Sleep",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Mach es dir bequem und schließ die Augen. [pause 3s] Lass ein kleines Lächeln auf dein Gesicht kommen, auch wenn es sich ein bisschen albern anfühlt.",
+    "caption": ""
+   },
+   {
+    "title": "Du selbst",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Denk an dich selbst, so wie du heute bist. [pause 3s] Wünsch dir im Stillen: Möge ich sicher sein. [pause 4s] Möge es mir gut gehen. [pause 4s] Möge ich mit Leichtigkeit leben.",
+    "caption": ""
+   },
+   {
+    "title": "Ein geliebter Mensch",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Stell dir jetzt einen Menschen vor, den du ganz leicht lieben kannst. Sieh sein Gesicht vor dir. [pause 3s] Mögest du sicher sein. Möge es dir gut gehen. Mögest du mit Leichtigkeit leben.",
+    "caption": ""
+   },
+   {
+    "title": "Ein neutraler Mensch",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Jetzt ein neutraler Mensch. Ein Nachbar, eine Kassiererin. [pause 3s] Mögest du sicher sein. Möge es dir gut gehen.",
+    "caption": ""
+   },
+   {
+    "title": "Ein schwieriger Mensch",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Wenn es für dich passt, jetzt ein schwieriger Mensch. Nicht gleich der schwierigste. [pause 3s] Mögest du sicher sein. Mögest du mit Leichtigkeit leben.",
+    "caption": ""
+   },
+   {
+    "title": "Alle Wesen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Und zum Schluss: alle, überall. [pause 3s] Mögen alle Wesen sicher sein. Mögen alle Wesen mit Leichtigkeit leben.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "overwhelm-calm",
+  "kind": "anchor",
+  "title": "Überforderung · Zur Ruhe kommen",
+  "subtitle": "4 Min. · wenn alles zu viel ist",
+  "text": "Erst den Körper beruhigen, dann die Welt auf einen einzigen nächsten Schritt schrumpfen lassen.",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Stopp",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Halt einen Moment inne. Du musst jetzt nicht alles lösen.",
+    "caption": ""
+   },
+   {
+    "title": "Seufzer",
+    "kind": "breathe",
+    "seconds": 45,
+    "breath": "2+1-0-6",
+    "text": "Zweimal kurz einatmen… einmal lang ausatmen. Machen wir es zusammen.",
+    "caption": "Doppelt einatmen · lang ausatmen"
+   },
+   {
+    "title": "Benennen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Benenne, was da ist, ohne die Geschichte dazu. Nicht: Ich bin überfordert… sondern: Überforderung ist da. [pause 3s] Es gibt viele Aufgaben. Das ist alles.",
+    "caption": ""
+   },
+   {
+    "title": "Ein Schritt",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Wähl jetzt den einen nächsten Schritt. Nur einen. So klein, dass du in zwei Minuten damit anfangen kannst. [pause 4s] Alles andere darf warten, auf dem Tisch am anderen Ende des Raums.",
+    "caption": ""
+   },
+   {
+    "title": "Anfangen",
+    "kind": "rest",
+    "seconds": 40,
+    "breath": "",
+    "text": "Ein Atemzug. Dann fang mit diesem einen Schritt an.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "anger-cool",
+  "kind": "anchor",
+  "title": "Das Feuer kühlen",
+  "subtitle": "3 Min. · wenn die Wut hochkocht",
+  "text": "Wut ist erlaubt. Nach ihr handeln musst du nicht. Langes Ausatmen kühlt den Körper ab, damit du wählen kannst.",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Wahrnehmen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Wut ist da. Sie darf da sein. [pause 2s] Du musst nicht nach ihr handeln.",
+    "caption": ""
+   },
+   {
+    "title": "Langes Ausatmen",
+    "kind": "breathe",
+    "seconds": 60,
+    "breath": "4-0-8-0",
+    "text": "Einatmen bis vier… und ausatmen bis acht, als würdest du Suppe kalt pusten.",
+    "caption": "Ein 4 · aus 8"
+   },
+   {
+    "title": "Körper",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Spür nach, wo die Hitze im Körper sitzt. Brust? Kiefer? Hände? [pause 3s] Atme hinein, und lass sie einfach eine Empfindung sein.",
+    "caption": ""
+   },
+   {
+    "title": "Wählen",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Wenn es abkühlt, frag dich: Was brauche ich hier eigentlich?",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "vipassana-noting",
+  "kind": "mindfulness",
+  "title": "Vipassanā-Notieren",
+  "subtitle": "10 Min. · heben, senken, denken, hören",
+  "text": "Die Methode des burmesischen Lehrers Mahasi Sayadaw: ein leises inneres Wort für das, was gerade am deutlichsten ist – heben, senken, denken, hören. So siehst du jeden Moment klar, wie er kommt und geht.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Setz dich bequem hin, den Rücken aufrecht, und schließ die Augen. [pause 3s] Lass den Körper zur Ruhe kommen. [pause 5s] In dieser Übung benennst du leise, was gerade geschieht. Das nennt man Notieren. So siehst du klar, Moment für Moment.",
+    "caption": "Aufrecht, Augen geschlossen"
+   },
+   {
+    "title": "Heben, senken",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Bring deine Aufmerksamkeit zum Bauch. [pause 3s] Wenn er sich hebt, notiere still: heben. [pause 3s] Wenn er sich senkt: senken. [pause 4s] Heben… [pause 3s] senken. [pause 4s] Das Notieren ist sanft, wie ein Flüstern im Geist. Der größte Teil deiner Aufmerksamkeit bleibt beim Spüren selbst: beim Dehnen, bei der Bewegung, beim Druck. Das Wort zeigt nur darauf.",
+    "caption": "Bauch hebt sich: „heben“ · senkt sich: „senken“"
+   },
+   {
+    "title": "Was sich meldet",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Wenn etwas anderes stärker wird als der Bauch, notiere stattdessen das. [pause 2s] Ein Gedanke zieht dich weg: denken, denken. [pause 3s] Ein Geräusch: hören. [pause 3s] Ein Jucken: jucken. [pause 3s] Dann zurück zu heben, senken. [pause 4s] Du musst nicht das perfekte Wort finden. Jedes einfache Wort genügt.",
+    "caption": "Gedanke: „denken“ · Geräusch: „hören“ · Jucken: „jucken“ · dann zurück zum Bauch"
+   },
+   {
+    "title": "Üben",
+    "kind": "rest",
+    "seconds": 120,
+    "breath": "",
+    "text": "Mach jetzt allein weiter. Heben, senken… und notieren, was sich meldet.",
+    "caption": "Heben, senken · notieren, was sich meldet · zurückkehren"
+   },
+   {
+    "title": "Wollen und Fühlen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Kommt der Drang, dich zu bewegen, notiere ihn zuerst: wollen, wollen. Dann beweg dich langsam und notiere die Bewegung. [pause 3s] Auch Stimmungen lassen sich notieren: unruhig… gelangweilt… ruhig… froh. [pause 3s] Schau, was mit jeder geschieht, sobald sie notiert ist.",
+    "caption": "Ein Drang: „wollen“ · Stimmungen: „unruhig“, „ruhig“ … · sieh, wie sie sich wandeln"
+   },
+   {
+    "title": "Üben",
+    "kind": "rest",
+    "seconds": 135,
+    "breath": "",
+    "text": "Zurück zu heben und senken.",
+    "caption": "Heben, senken · notieren, was sich meldet · zurückkehren"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Lass das Notieren jetzt los. [pause 3s] Nimm wahr, dass klares Sehen möglich war, und sei es nur für ein paar Momente. [pause 4s] Dieses einfache Gewahrsein kannst du mit in den Tag nehmen: beim Gehen, beim Essen, beim Zuhören. [pause 3s] Wenn du bereit bist, öffne die Augen.",
+    "caption": "Notieren loslassen · Augen öffnen, wenn du bereit bist"
+   }
+  ],
+  "cues": [
+   {
+    "at": 285,
+    "text": "In Gedanken verloren? Notiere einfach: denken. Und zurück zu heben… senken."
+   },
+   {
+    "at": 455,
+    "text": "Heben… senken…"
+   },
+   {
+    "at": 500,
+    "text": "Jeder Moment des Bemerkens ist schon die Übung."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Mahasi Sayadaw (1904–1982) lehrte diese Form des Satipaṭṭhāna in Myanmar. Dort notieren Meditierende im Retreat ohne Unterbrechung – im Sitzen, im Gehen, sogar beim Essen. In den Westen kam die Methode vor allem über die Insight-Meditation-Bewegung."
+   },
+   {
+    "title": "Wenn es intensiv wird",
+    "text": "Genaue Aufmerksamkeit von Moment zu Moment kann manchmal starke Gefühle oder alte Erinnerungen aufwühlen. Wenn das passiert, öffne die Augen, spür deine Füße und den Raum, und halte die Sitzungen kurz. Lindahl et al. (2017) haben solche meditationsbedingten Schwierigkeiten dokumentiert – sie sind real, und du musst sie nicht allein durchstehen."
+   },
+   {
+    "title": "Zum Weiterlesen",
+    "text": "Joseph Goldstein, Mindfulness: A Practical Guide to Awakening (2013)."
+   }
+  ]
+ },
+ {
+  "practice_id": "so-hum",
+  "kind": "meditation",
+  "title": "So-Hum · Mantra-Meditation",
+  "subtitle": "10 Min. · „so“ ein, „hum“ aus",
+  "text": "Ein Mantra aus den vedischen und yogischen Traditionen, getragen vom Atem: „so“ beim Einatmen, „hum“ beim Ausatmen. Oft übersetzt als „Ich bin das“.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Setz dich bequem hin, die Wirbelsäule aufrecht, aber nicht steif, und schließ die Augen. [pause 4s] Lass die Hände dort ruhen, wo es angenehm ist. [pause 4s] Atme ein paar Mal langsam ein und aus, und lass den Körper zur Ruhe kommen.",
+    "caption": "Aufrecht, Augen geschlossen"
+   },
+   {
+    "title": "Der Atem",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Lass den Atem jetzt natürlich fließen. Lenk ihn nicht. [pause 3s] Spür das Einatmen… und das Ausatmen. [pause 5s] Achte auf das leise Geräusch, das er macht, falls du eins hörst.",
+    "caption": "Natürlicher Atem"
+   },
+   {
+    "title": "Das Mantra",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Nimm jetzt das Mantra dazu. Beim Einatmen hörst du innerlich den Klang: so. [pause 3s] Beim Ausatmen: hum. [pause 4s] So… beim Einatmen. [pause 3s] Hum… beim Ausatmen. [pause 4s] Pass den Atem nicht an den Klang an. Lass den Klang vom Atem getragen werden, als würde der Atem ihn ganz von selbst sagen.",
+    "caption": "Ein: „so“ · aus: „hum“"
+   },
+   {
+    "title": "Gemeinsam",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Atme ein paar Mal mit mir. [pause 2s] So… [pause 3s] hum… [pause 4s] So… [pause 3s] hum… [pause 4s] So… [pause 3s] hum…",
+    "caption": "So … hum …"
+   },
+   {
+    "title": "Üben",
+    "kind": "rest",
+    "seconds": 240,
+    "breath": "",
+    "text": "Mach allein weiter. [pause 2s] Wenn Gedanken kommen, kämpf nicht gegen sie an. Kehr sanft zurück zu so… hum.",
+    "caption": "Ein: „so“ · aus: „hum“ · abgeschweift? Sanft zurückkommen"
+   },
+   {
+    "title": "Stille",
+    "kind": "rest",
+    "seconds": 60,
+    "breath": "",
+    "text": "Lass das Mantra jetzt verklingen. Ruh in der Stille, die es hinterlässt.",
+    "caption": "Das Mantra verklingen lassen"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Spür wieder deinen Körper. Den Sitz unter dir, den Raum um dich herum. [pause 4s] Bleib noch einen Moment sitzen, bevor du dich bewegst. [pause 6s] Wenn du bereit bist, öffne die Augen.",
+    "caption": "Den Körper spüren · Augen langsam öffnen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 330,
+    "text": "So… hum."
+   },
+   {
+    "at": 420,
+    "text": "Wenn das Mantra leiser wird, lass es leise sein."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Bedeutung",
+    "text": "So’ham (सोऽहम्) ist Sanskrit und bedeutet „Ich bin das“: sa, „das“, und aham, „ich“. In der Īśā-Upaniṣad steht der Satz „so ’ham asmi“ – „das bin ich“. Yogatexte nennen es Ajapa Japa, das Mantra, das der Atem von selbst wiederholt. Du kannst es aber auch einfach als Klang nutzen, auf dem du ruhst, ganz ohne Philosophie."
+   },
+   {
+    "title": "Klang",
+    "text": "Im Sanskrit lautet die zweite Silbe „ham“, mit kurzem a – ähnlich wie das englische „hum“. Beide Silben bleiben lautlos und ohne Eile."
+   }
+  ]
+ },
+ {
+  "practice_id": "kirtan-kriya",
+  "kind": "meditation",
+  "title": "Kirtan Kriya · Sa Ta Na Ma",
+  "subtitle": "13 Min. · laut, flüsternd, still",
+  "text": "Eine Meditation aus dem Kundalini Yoga, wie Yogi Bhajan sie lehrte: vier Silben, Sa Ta Na Ma, jede mit einer eigenen Fingerbewegung. Von der Stimme zum Flüstern zur Stille und zurück – Klang, Berührung und Aufmerksamkeit wirken zusammen.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "So geht es",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Setz dich mit geradem Rücken hin, die Hände auf den Knien, Handflächen nach oben. [pause 2s] Du singst vier Silben: Saa, Taa, Naa, Maa. Bei jeder Silbe berührt eine Fingerspitze den Daumen. Saa: Zeigefinger, Taa: Mittelfinger, Naa: Ringfinger, Maa: kleiner Finger. Beide Hände gleichzeitig, mit leichtem Druck. [pause 2s] Stell dir vor, jede Silbe strömt oben am Scheitel herein und zwischen den Augenbrauen wieder hinaus.",
+    "caption": "Saa: Zeigefinger · Taa: Mittelfinger · Naa: Ringfinger · Maa: kleiner Finger · beide Hände"
+   },
+   {
+    "title": "Laut",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Beginne laut, mit normaler Stimme. [pause 1s] Saa… Taa… Naa… Maa. [pause 1s] Saa… Taa… Naa… Maa. [pause 1s] Mach allein weiter, etwa eine Silbe pro Sekunde.",
+    "caption": "Laut, normale Stimme · Finger in Bewegung"
+   },
+   {
+    "title": "Flüstern",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Jetzt flüstern. [pause 1s] Saa… Taa… Naa… Maa. [pause 1s] Die Finger bewegen sich weiter.",
+    "caption": "Flüstern · Finger in Bewegung"
+   },
+   {
+    "title": "Lautlos",
+    "kind": "speak",
+    "seconds": 240,
+    "breath": "",
+    "text": "Jetzt lautlos. Die Silben klingen innerlich weiter, und die Finger bewegen sich mit. [pause 1s] Saa… Taa… Naa… Maa.",
+    "caption": "Lautlos · Finger weiter in Bewegung"
+   },
+   {
+    "title": "Flüstern",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Wieder flüstern. [pause 1s] Saa… Taa… Naa… Maa.",
+    "caption": "Flüstern · Finger in Bewegung"
+   },
+   {
+    "title": "Laut",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Und wieder laut, mit normaler Stimme. [pause 1s] Saa… Taa… Naa… Maa.",
+    "caption": "Laut, normale Stimme · Finger in Bewegung"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Halte inne. Atme tief ein und streck die Hände über den Kopf. [pause 3s] Führ sie beim Ausatmen langsam in einem weiten Bogen nach unten. [pause 4s] Sitz noch einen Moment in der Stille.",
+    "caption": "Tief einatmen, Hände hoch · beim Ausatmen in weitem Bogen senken"
+   }
+  ],
+  "cues": [
+   {
+    "at": 410,
+    "text": "Die Finger bewegen sich weiter… Saa… Taa… Naa… Maa."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Die Silben",
+    "text": "Sa Ta Na Ma kommt von „Sat Nam“, oft übersetzt als „Wahrheit ist meine Identität“. Im Kundalini Yoga stehen die vier Silben für Geburt, Leben, Tod und Wiedergeburt. In Studien wird die 12-Minuten-Form verwendet: 2 Minuten laut, 2 geflüstert, 4 lautlos, 2 geflüstert, 2 laut."
+   },
+   {
+    "title": "Forschung",
+    "text": "Untersucht vor allem bei älteren Menschen mit Gedächtnisproblemen und bei pflegenden Angehörigen, zum Beispiel von Newberg et al. (2010) zu Gedächtnis und Hirndurchblutung und von Lavretsky et al. (2013) zu pflegenden Angehörigen. Kleine Studien – vielversprechend, aber kein Beweis."
+   }
+  ]
+ },
+ {
+  "practice_id": "dhikr",
+  "kind": "prayer",
+  "title": "Dhikr · Gottesgedenken",
+  "subtitle": "7 Min. · Tasbīḥ nach dem Gebet",
+  "text": "Im Islam das Gedenken Gottes: Nach jedem der täglichen Gebete sprechen viele Muslime 33-mal SubḥānAllāh, 33-mal Alḥamdulillāh und 34-mal Allāhu Akbar, so wie es der Prophet Muhammad (Friede sei mit ihm) gelehrt hat.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Setz dich bequem hin und lass den Atem zur Ruhe kommen. [pause 3s] Wende dein Herz Gott zu. [pause 3s] Beginne mit Bismillah: im Namen Gottes.",
+    "caption": "Bismillāh – im Namen Gottes"
+   },
+   {
+    "title": "SubḥānAllāh",
+    "kind": "prayer",
+    "seconds": 120,
+    "breath": "",
+    "text": "Subhan Allah. [pause 2s] Gepriesen sei Gott, frei von jedem Makel. [pause 3s] Sprich es jetzt leise, in deinem eigenen Tempo, dreiunddreißigmal. Einmal mit jedem Atemzug, wenn sich das natürlich anfühlt.",
+    "caption": "SubḥānAllāh · Gepriesen sei Gott · 33-mal · سبحان الله"
+   },
+   {
+    "title": "Alḥamdulillāh",
+    "kind": "prayer",
+    "seconds": 120,
+    "breath": "",
+    "text": "Alhamdulillah. [pause 2s] Alles Lob und aller Dank gebühren Gott. [pause 3s] Dreiunddreißigmal, leise, in deinem eigenen Tempo.",
+    "caption": "Alḥamdulillāh · Alles Lob gebührt Gott · 33-mal · الحمد لله"
+   },
+   {
+    "title": "Allāhu Akbar",
+    "kind": "prayer",
+    "seconds": 125,
+    "breath": "",
+    "text": "Allahu Akbar. [pause 2s] Gott ist größer – größer als alles. [pause 3s] Vierunddreißigmal, leise, in deinem eigenen Tempo.",
+    "caption": "Allāhu Akbar · Gott ist größer · 34-mal · الله أكبر"
+   },
+   {
+    "title": "Du‘ā’",
+    "kind": "rest",
+    "seconds": 40,
+    "breath": "",
+    "text": "Verweile noch einen Moment im Gedenken. [pause 3s] Wenn du möchtest, sprich deine eigene Dua, in deinen eigenen Worten.",
+    "caption": "Deine eigene Du‘ā’, in deinen eigenen Worten"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Dhikr (ذكر) bedeutet Gedenken. In einem Hadith in Ṣaḥīḥ Muslim empfiehlt der Prophet (Friede sei mit ihm), nach jedem Pflichtgebet 33-mal SubḥānAllāh, 33-mal Alḥamdulillāh und 34-mal Allāhu Akbar zu sprechen. Dieselben Worte lehrte er seiner Tochter Fāṭima und ʿAlī für die Zeit vor dem Schlafengehen."
+   },
+   {
+    "title": "Zählen",
+    "text": "Traditionell zählt man an den Fingern der rechten Hand oder mit einer Gebetskette (Misbaḥa, Tasbīḥ) aus 33 oder 99 Perlen. Brauchst du mehr Zeit, als die Stimme dir lässt, pausiere die Sitzung – es gibt keine Eile."
+   }
+  ]
+ },
+ {
+  "practice_id": "centering-prayer",
+  "kind": "prayer",
+  "title": "Gebet der Sammlung (Centering Prayer)",
+  "subtitle": "12 Min. · Ja zu Gottes Gegenwart",
+  "text": "Ein christliches kontemplatives Gebet, in den 1970er-Jahren von den Trappistenmönchen Thomas Keating, William Meninger und Basil Pennington erneuert und inspiriert von der „Wolke des Nichtwissens“: in Gottes Gegenwart ruhen und zu einem heiligen Wort zurückkehren, sobald du Gedanken bemerkst.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Setz dich bequem und recht aufrecht hin und schließ die Augen. [pause 4s] Lass den Körper zur Ruhe kommen. [pause 4s] Dies ist ein Gebet der Zustimmung: In diesen Minuten öffnest du dich für Gottes Gegenwart und sein Wirken in dir. Nichts musst du erreichen. Nichts musst du sagen.",
+    "caption": "Ein Gebet der Zustimmung – nichts zu erreichen"
+   },
+   {
+    "title": "Das heilige Wort",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Wähle ein heiliges Wort, ein- oder zweisilbig, als Zeichen deiner Absicht. [pause 2s] Zum Beispiel: Gott. Jesus. Abba. Liebe. Friede. Ja. [pause 3s] Lass dir ein Wort schenken, und bleib während des ganzen Gebets bei diesem Wort.",
+    "caption": "Ein oder zwei Silben: Gott · Jesus · Abba · Liebe · Friede · Ja"
+   },
+   {
+    "title": "Beginnen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Lass jetzt sanft und still dein heiliges Wort in dir anklingen. [pause 3s] Dann lass es einfach da sein. Du musst es nicht wiederholen.",
+    "caption": "Das Wort sanft anklingen lassen · nicht wiederholen"
+   },
+   {
+    "title": "Stilles Gebet",
+    "kind": "timer",
+    "seconds": 480,
+    "breath": "",
+    "text": "",
+    "caption": "Wenn du merkst, dass du in Gedanken verstrickt bist, kehre ganz sanft zum heiligen Wort zurück"
+   },
+   {
+    "title": "Stille zum Abschluss",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Lass das heilige Wort los. [pause 3s] Bleib noch ein wenig in der Stille, mit geschlossenen Augen.",
+    "caption": "In der Stille bleiben, Augen geschlossen"
+   },
+   {
+    "title": "Vaterunser",
+    "kind": "prayer",
+    "seconds": 45,
+    "breath": "",
+    "text": "Wenn du magst, bete jetzt das Vaterunser, langsam und still. [pause 25s] Amen.",
+    "caption": "Das Vaterunser langsam und still beten · Amen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 330,
+    "text": "Wenn du Gedanken bemerkst… kehre ganz sanft zum heiligen Wort zurück."
+   },
+   {
+    "at": 510,
+    "text": "Wehr keinen Gedanken ab. Halte keinen Gedanken fest. Reagiere auf keinen Gedanken. Kehre ganz sanft zum heiligen Wort zurück."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Vier Leitlinien",
+    "text": "Nach Thomas Keating: 1. Wähle ein heiliges Wort als Zeichen deiner Absicht, Gottes Gegenwart und seinem Wirken in dir zuzustimmen. 2. Setz dich bequem hin, schließ die Augen, komm kurz zur Ruhe und lass das heilige Wort still anklingen. 3. Wenn du merkst, dass du mit Gedanken beschäftigt bist – mit Empfindungen, Gefühlen, Bildern, Erinnerungen, Plänen –, kehre ganz sanft zum heiligen Wort zurück. 4. Bleib am Ende noch ein paar Minuten mit geschlossenen Augen in der Stille."
+   },
+   {
+    "title": "Herkunft",
+    "text": "Entstanden in der St. Joseph’s Abbey in Spencer, Massachusetts, mit Wurzeln in der „Wolke des Nichtwissens“ aus dem 14. Jahrhundert und bei den Wüstenvätern. Keating empfahl zweimal täglich 20 Minuten. Lesetipps: Thomas Keating, Open Mind, Open Heart (1986); M. Basil Pennington, Centering Prayer (1980)."
+   }
+  ]
+ },
+ {
+  "practice_id": "process-rehearsal",
+  "kind": "visualization",
+  "title": "Die Schritte sehen",
+  "subtitle": "7 Min. · die wichtigste Aufgabe von morgen durchspielen",
+  "text": "Geh deine wichtigste Aufgabe Schritt für Schritt durch – auch den Moment, in dem es schwierig wird, und wie du dann weitermachst. Sich die Schritte vorzustellen hilft mehr, als sich das Ergebnis auszumalen (Pham & Taylor 1999).",
+  "collection": "Visualize;Focus",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 35,
+    "breath": "",
+    "text": "Setz dich bequem hin und schließ die Augen. [pause 2s] Atme langsam ein… und lang aus. [pause 4s] Denk an die eine Aufgabe, die morgen am wichtigsten ist – oder heute noch ansteht.",
+    "caption": "Die eine Aufgabe, die am wichtigsten ist"
+   },
+   {
+    "title": "Ort und Zeit",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Sieh, wo du sein wirst, wenn du damit anfängst. Der Raum, der Schreibtisch, das Licht. [pause 5s] Wie spät ist es? Was hast du kurz davor gemacht? [pause 8s] Sieh, wie du dich hinsetzt, um anzufangen.",
+    "caption": "Wo · wann · was kam kurz davor"
+   },
+   {
+    "title": "Der erste Handgriff",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Jetzt die allererste Handlung. Nicht die ganze Aufgabe, nur der erste Handgriff. Die Datei öffnen. Zum Telefon greifen. Die erste Zeile schreiben. [pause 4s] Sieh deine Hände dabei, in Echtzeit.",
+    "caption": "Nur der erste Handgriff · in Echtzeit"
+   },
+   {
+    "title": "Schritt für Schritt",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Mach weiter, Schritt für Schritt. Was kommt als Nächstes? Und danach? [pause 10s] Lass es in seinem echten Tempo ablaufen. Du musst nicht vorspulen.",
+    "caption": "Was kommt als Nächstes · und danach"
+   },
+   {
+    "title": "Wenn es schwierig wird",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Jetzt der Moment, in dem es schwierig wird. Du hängst fest, langweilst dich oder bist unsicher. Vielleicht greifst du zum Handy. [pause 5s] Spür, wie sich das im Körper anfühlt. [pause 5s] Und jetzt sieh, wie du dranbleibst. Ein Atemzug… und der nächste kleine Schritt.",
+    "caption": "Festgefahren, gelangweilt, unsicher → ein Atemzug, nächster kleiner Schritt"
+   },
+   {
+    "title": "Ende des Arbeitsblocks",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Sieh, wie du am Ende dieses Arbeitsblocks ankommst. Was ist erledigt? Was ist noch offen? [pause 6s] Spür, wie es sich anfühlt, drangeblieben zu sein.",
+    "caption": "Was erledigt ist · wie es sich anfühlt, drangeblieben zu sein"
+   },
+   {
+    "title": "Wenn-dann",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Mach dir einen Plan. Wenn ich festhänge, dann werde ich… [pause 10s] Sag es dir noch einmal. [pause 8s] Öffne die Augen, wenn du bereit bist.",
+    "caption": "Wenn ich festhänge, dann werde ich …"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Prozess schlägt Ergebnis",
+    "text": "Studierende, die sich täglich ein paar Minuten lang vorstellten, wie sie lernen würden – wo, wann, was –, lernten mehr und bekamen bessere Noten als jene, die sich eine Bestnote ausmalten (Pham & Taylor 1999; Taylor et al. 1998)."
+   },
+   {
+    "title": "Den schwierigen Teil durchspielen",
+    "text": "Wenn du den schwierigen Moment und deine Reaktion darauf vorher siehst, findest du diese Reaktion leichter, wenn es so weit ist. Das ist die Idee hinter Wenn-dann-Plänen (Gollwitzer 1999)."
+   }
+  ]
+ },
+ {
+  "practice_id": "safe-place",
+  "kind": "visualization",
+  "title": "Dein Ruheort",
+  "subtitle": "6 Min. · ein Ort, zu dem du zurückkehren kannst",
+  "text": "Erschaffe dir Sinn für Sinn einen Ort, an dem du dich sicher und wohl fühlst, und gib ihm ein Schlüsselwort, mit dem du in wenigen Atemzügen dorthin zurückfindest. Therapeutinnen und Therapeuten nutzen dieselbe Übung, um Menschen einen verlässlichen Weg zur Ruhe zu geben (Shapiro 2001).",
+  "collection": "Visualize",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Mach es dir bequem und schließ die Augen. [pause 2s] Atme ein… und atme lang aus. [pause 5s] Und noch einmal.",
+    "caption": "Lang ausatmen"
+   },
+   {
+    "title": "Einen Ort wählen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Denk an einen Ort, an dem du dich sicher und ruhig fühlst. Real oder vorgestellt. Ein Strand, ein Zimmer, ein Wald, eine Küche von früher. [pause 8s] Wenn mehrere auftauchen, wähl einen aus.",
+    "caption": "Real oder vorgestellt · wähl einen aus"
+   },
+   {
+    "title": "Sehen",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Schau dich um. Was siehst du? Farben, Licht, Formen. Nah… und fern.",
+    "caption": "Sehen · Farben, Licht, Formen"
+   },
+   {
+    "title": "Hören",
+    "kind": "speak",
+    "seconds": 35,
+    "breath": "",
+    "text": "Was hörst du? Oder ist es still?",
+    "caption": "Hören"
+   },
+   {
+    "title": "Spüren",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Was spürst du? Den Boden unter dir. Die Luft auf deiner Haut. Die Temperatur.",
+    "caption": "Spüren · Boden, Luft, Wärme"
+   },
+   {
+    "title": "Riechen und schmecken",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Gibt es hier einen Duft? Einen Geschmack in der Luft?",
+    "caption": "Riechen · Schmecken"
+   },
+   {
+    "title": "Ruhe im Körper",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Nimm die Ruhe in deinem Körper wahr, während du hier verweilst. Wo spürst du sie am deutlichsten? [pause 8s] Lass sie sich ein wenig ausbreiten.",
+    "caption": "Wo spürst du die Ruhe?"
+   },
+   {
+    "title": "Ein Schlüsselwort",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Gib diesem Ort jetzt ein Wort. Ein Wort, das dich hierher zurückbringt. [pause 8s] Sag es still, während du die Ruhe spürst. [pause 8s] Noch einmal.",
+    "caption": "Ein Wort für diesen Ort"
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Dieser Ort gehört dir. Mit deinem Wort und ein paar langsamen Atemzügen findest du jederzeit hierher zurück. [pause 4s] Komm jetzt langsam zurück in den Raum. Öffne die Augen.",
+    "caption": "Dein Wort + ein paar langsame Atemzüge = wieder hier"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Therapeutinnen und Therapeuten nutzen die Übung „Ruheort“ oder „sicherer Ort“, um Menschen vor und nach schwieriger Arbeit einen verlässlichen Weg zur Ruhe zu geben, zum Beispiel in der EMDR-Therapie (Shapiro 2001)."
+   },
+   {
+    "title": "Wenn es unangenehm wird",
+    "text": "Taucht eine unangenehme Erinnerung oder ein unangenehmes Gefühl auf, öffne die Augen, spür deine Füße und wähl einen anderen Ort – ein vorgestellter funktioniert genauso gut."
+   },
+   {
+    "title": "Das Wort nutzen",
+    "text": "Übe es ein paar Mal, wenn du schon ruhig bist. Später, wenn du angespannt bist, sag das Wort und atme dreimal langsam – der Ort kommt jedes Mal schneller zurück."
+   }
+  ]
+ },
+ {
+  "practice_id": "nsdr-10",
+  "kind": "body_scan",
+  "title": "NSDR · 10 Minuten Tiefenruhe",
+  "subtitle": "10 Min. · im Liegen, dann sanft aufwachen",
+  "text": "Non-Sleep Deep Rest – tiefe Ruhe ohne Schlaf: Leg dich hin, verlängere das Ausatmen, wandere mit der Aufmerksamkeit durch den Körper und ruh tief – dann wach sanft auf. Zehn Minuten tiefe Ruhe können neue Energie geben, ohne die Benommenheit nach einem langen Mittagsschlaf.",
+  "collection": "Quick Resets",
+  "segments": [
+   {
+    "title": "Hinlegen",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Leg dich auf den Rücken, die Arme neben dem Körper. [pause 3s] Lass die Augen zufallen. [pause 3s] In den nächsten zehn Minuten gibt es nichts zu tun. Ruh dich aus, ohne zu schlafen. Bleib gerade so wach, dass du die Stimme hörst.",
+    "caption": "Auf dem Rücken · nichts zu tun · ruhen, ohne zu schlafen"
+   },
+   {
+    "title": "Langes Ausatmen",
+    "kind": "speak",
+    "seconds": 55,
+    "breath": "",
+    "text": "Atme durch die Nase ein… und atme lang und langsam aus. [pause 5s] Noch einmal. Ein… und lang aus. [pause 6s] Lass jedes Ausatmen länger sein als das Einatmen.",
+    "caption": "Langes, langsames Ausatmen"
+   },
+   {
+    "title": "Rechte Seite",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Bring deine Aufmerksamkeit zur rechten Hand. [pause 2s] Der Daumen… die Finger… die Handfläche. [pause 3s] Das Handgelenk… der Unterarm… der Ellbogen. [pause 2s] Der Oberarm… die Schulter. [pause 2s] Die rechte Seite der Brust. Die rechte Hüfte. [pause 2s] Der Oberschenkel… das Knie… die Wade. [pause 2s] Der rechte Fuß.",
+    "caption": "Rechte Hand, Arm, Seite, Bein, Fuß"
+   },
+   {
+    "title": "Linke Seite",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Jetzt die linke Hand. [pause 2s] Der Daumen… die Finger… die Handfläche. [pause 3s] Das Handgelenk… der Unterarm… der Ellbogen. [pause 2s] Der Oberarm… die Schulter. [pause 2s] Die linke Seite der Brust. Die linke Hüfte. [pause 2s] Der Oberschenkel… das Knie… die Wade. [pause 2s] Der linke Fuß.",
+    "caption": "Linke Hand, Arm, Seite, Bein, Fuß"
+   },
+   {
+    "title": "Rücken und Gesicht",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Der Hinterkopf. Die Wirbelsäule. [pause 2s] Die Schulterblätter… der untere Rücken. [pause 3s] Der Bauch… die Brust… der Hals. [pause 3s] Der Kiefer, locker. Die Augen, schwer. Die Stirn, glatt.",
+    "caption": "Rücken · Bauch · Brust · Gesicht"
+   },
+   {
+    "title": "Der ganze Körper",
+    "kind": "speak",
+    "seconds": 70,
+    "breath": "",
+    "text": "Spür jetzt den ganzen Körper auf einmal. [pause 4s] Schwer… warm… vom Boden getragen. [pause 6s] Lass den Atem von selbst geschehen. [pause 6s] Wenn Gedanken kommen, lass sie vorbeiziehen.",
+    "caption": "Der ganze Körper auf einmal · schwer, warm"
+   },
+   {
+    "title": "Tiefe Ruhe",
+    "kind": "rest",
+    "seconds": 130,
+    "breath": "",
+    "text": "Einfach ruhen.",
+    "caption": "Tiefe Ruhe"
+   },
+   {
+    "title": "Aufwachen",
+    "kind": "speak",
+    "seconds": 65,
+    "breath": "",
+    "text": "Komm ganz langsam zurück. [pause 3s] Atme einmal tiefer ein. [pause 4s] Beweg deine Finger und Zehen. [pause 4s] Streck dich, so wie dein Körper es möchte. [pause 6s] Roll dich auf die Seite und ruh dort einen Moment.",
+    "caption": "Tiefer atmen · Finger und Zehen · strecken · auf die Seite rollen"
+   },
+   {
+    "title": "Aufsetzen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Wenn du bereit bist, setz dich langsam auf und öffne die Augen. [pause 3s] Lass dir Zeit, bevor du aufstehst. Willkommen zurück.",
+    "caption": "Langsam aufsetzen · willkommen zurück"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Was NSDR ist",
+    "text": "Non-Sleep Deep Rest ist eine nüchterne Bezeichnung für Übungen wie Yoga Nidra: still liegen, langsam atmen und eine geführte Reise durch den Körper. In einer Bildgebungsstudie mit erfahrenen Praktizierenden ging Yoga Nidra mit einer erhöhten Dopaminausschüttung einher (Kjaer et al. 2002)."
+   },
+   {
+    "title": "Für die Mittagspause",
+    "text": "Zehn Minuten passen in eine Mittagspause. In einer Schlaflaborstudie machte ein zehnminütiges Nickerchen am Nachmittag sofort wacher, während längere Nickerchen zunächst eine Phase der Benommenheit mit sich brachten (Brooks & Lack 2006). Wenn du hier einschläfst, ist das in Ordnung – dein Körper hat es gebraucht."
+   }
+  ]
+ }
+]

@@ -1,0 +1,57 @@
+[
+ {
+  "title": "Zwischen Arbeitsblöcken",
+  "detail": "Alle 50 Minuten: eine kurze Ultra-Rest-Pause. Alle 100 Minuten: die lange.",
+  "practice_ids": "ultra-rest-short;ultra-rest-long"
+ },
+ {
+  "title": "Überfordert bei der Arbeit",
+  "detail": "Zu viele Tabs, zu viele Aufgaben, Enge in der Brust.",
+  "practice_ids": "overwhelm-calm;overwhelm-motivational;physiological-sigh"
+ },
+ {
+  "title": "Vor einem schwierigen Gespräch",
+  "detail": "Ein Kritikgespräch, ein Konflikt, ein schwieriges Telefonat.",
+  "practice_ids": "hard-conversation;box-breathing"
+ },
+ {
+  "title": "Kann nicht einschlafen",
+  "detail": "Wach im Bett, der Kopf rattert weiter.",
+  "practice_ids": "relax-478;body-scan-sleep"
+ },
+ {
+  "title": "Wut kocht hoch",
+  "detail": "Etwas oder jemand hat einen Nerv getroffen.",
+  "practice_ids": "anger-cool;physiological-sigh"
+ },
+ {
+  "title": "Gedankenkarussell",
+  "detail": "Grübelschleifen, Sorgen, keine Ruhe finden.",
+  "practice_ids": "racing-thoughts;three-minute-space"
+ },
+ {
+  "title": "Nachmittagstief",
+  "detail": "Schwerer Kopf, wenig Energie, schon zu viel Kaffee.",
+  "practice_ids": "afternoon-lift;micro-break"
+ },
+ {
+  "title": "Wach werden",
+  "detail": "Nebel im Kopf, träge – Energie ohne Kaffee.",
+  "practice_ids": "kapalabhati;zhan-zhuang"
+ },
+ {
+  "title": "Verlangen",
+  "detail": "Der Drang nach einer Zigarette, dem Handy, etwas zum Naschen.",
+  "practice_ids": "urge-surfing;physiological-sigh"
+ },
+ {
+  "title": "Vor einem großen Moment",
+  "detail": "Ein Spiel, eine Präsentation, eine Prüfung, ein wichtiges Telefonat.",
+  "practice_ids": "performance-rehearsal;box-breathing"
+ },
+ {
+  "title": "Zu streng mit mir",
+  "detail": "Harter innerer Kritiker nach einem Fehler.",
+  "practice_ids": "self-compassion-break;rain"
+ }
+]

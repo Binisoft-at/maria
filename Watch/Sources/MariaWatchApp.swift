@@ -24,7 +24,16 @@ struct MariaWatchApp: App {
 
 /// Built-in practices straight from the seed – available even before iCloud has synced.
 enum WatchLibrary {
-    static let builtIns: [PracticeSpec] = MariaCSV.parse(SeedLibrary.csv).bundle.practices
+    private static var cache: (language: AppLanguage, practices: [PracticeSpec])?
+
+    /// The built-in library in the iPhone's language.
+    static var builtIns: [PracticeSpec] {
+        let language = AppLanguage.current
+        if let cache, cache.language == language { return cache.practices }
+        let practices = SeedLibrary.bundle(for: language).practices
+        cache = (language, practices)
+        return practices
+    }
 
     static func builtIn(_ id: String) -> PracticeSpec? {
         builtIns.first { $0.id == id }

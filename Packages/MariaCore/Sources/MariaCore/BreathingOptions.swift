@@ -53,8 +53,19 @@ public struct BreathingOptions: Codable, Hashable, Sendable {
 
     /// Spoken in the quick intro: "In for four, hold for seven, out for eight. Follow the circle."
     public static func introText(for pattern: BreathPattern) -> String {
+        let german = AppLanguage.current == .de
         if pattern.topUp > 0 {
-            return "Breathe in through the nose, sip in a little more, then one long, slow breath out. Follow the circle."
+            return german
+                ? "Atme durch die Nase ein, nimm noch einen kleinen Schluck Luft dazu, dann lang und langsam aus. Folge dem Kreis."
+                : "Breathe in through the nose, sip in a little more, then one long, slow breath out. Follow the circle."
+        }
+        if german {
+            var parts = ["\(spokenNumber(pattern.inhale, german: true)) ein"]
+            if pattern.holdIn > 0 { parts.append("\(spokenNumber(pattern.holdIn, german: true)) halten") }
+            parts.append("\(spokenNumber(pattern.exhale, german: true)) aus")
+            if pattern.holdOut > 0 { parts.append("\(spokenNumber(pattern.holdOut, german: true)) halten") }
+            let sentence = parts.joined(separator: ", ")
+            return sentence.prefix(1).uppercased() + sentence.dropFirst() + ". Folge dem Kreis."
         }
         var parts = ["In for \(spokenNumber(pattern.inhale))"]
         if pattern.holdIn > 0 { parts.append("hold for \(spokenNumber(pattern.holdIn))") }
@@ -63,14 +74,17 @@ public struct BreathingOptions: Codable, Hashable, Sendable {
         return parts.joined(separator: ", ") + ". Follow the circle."
     }
 
-    static func spokenNumber(_ value: Double) -> String {
-        let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-                     "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+    static func spokenNumber(_ value: Double, german: Bool = false) -> String {
+        let language: AppLanguage = german ? .de : .en
         let whole = Int(value)
         let fraction = value - Double(whole)
-        guard whole >= 0, whole < words.count else { return String(format: "%g", value) }
-        if abs(fraction) < 0.01 { return words[whole] }
-        if abs(fraction - 0.5) < 0.01 { return whole == 0 ? "half a second" : "\(words[whole]) and a half" }
+        guard whole >= 0, whole <= 20 else { return String(format: "%g", value) }
+        let word = language.numberWord(whole)
+        if abs(fraction) < 0.01 { return word }
+        if abs(fraction - 0.5) < 0.01 {
+            if german { return whole == 0 ? "eine halbe Sekunde" : word + "einhalb" }
+            return whole == 0 ? "half a second" : "\(word) and a half"
+        }
         return String(format: "%g", value)
     }
 
@@ -137,7 +151,7 @@ extension PracticeSpec {
             let text = BreathingOptions.introText(for: pattern)
             let spoken = SpeechScript.estimatedDuration(text, style: first.style ?? style)
             let introLength = (Timeline.bellToVoiceGap + spoken + 1.5).rounded(.up)
-            kept.append((nil, Segment(id: BreathingOptions.introID, kind: .speak, title: "Ready", duration: introLength, text: text, caption: pattern.summary, bell: BellPlan(atStart: true))))
+            kept.append((nil, Segment(id: BreathingOptions.introID, kind: .speak, title: tr("Ready", "Bereit"), duration: introLength, text: text, caption: pattern.summary, bell: BellPlan(atStart: true))))
             for (ordinal, index) in breathing.enumerated() {
                 var segment = resized[index]
                 // The intro already explained the rhythm; later parts only get a bell to mark the change.

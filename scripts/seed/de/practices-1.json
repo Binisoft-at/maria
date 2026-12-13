@@ -1,0 +1,988 @@
+[
+ {
+  "practice_id": "ultra-rest-short",
+  "kind": "break",
+  "title": "Ultra-Rest · Kurze Pause",
+  "subtitle": "8 Min. · nach 50 Min. Arbeit",
+  "text": "Pausenablauf zwischen zwei Arbeitsblöcken: den Körper entspannen, den Geist schweifen lassen – keine Geschichte, kein „Ich“ – dann in Bewegung kommen. 3 Min. Ultra-Rest + 5 Min. Bewegung.",
+  "collection": "Ultra-Rest",
+  "segments": [
+   {
+    "title": "Nächster Schritt auf Papier",
+    "kind": "speak",
+    "seconds": 15,
+    "breath": "",
+    "text": "Schreib deinen nächsten Arbeitsschritt auf. [pause 6s] Handy umdrehen. Blick weg vom Bildschirm.",
+    "caption": "Schreib den nächsten Schritt auf Papier – dann kann dein Kopf ihn loslassen."
+   },
+   {
+    "title": "Loslassen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Loslassen: zweimal kurz durch die Nase einatmen… und lang ausatmen. [pause 4s] Noch einmal. [pause 4s] Schultern sinken lassen. Kiefer locker, Augen und Zunge weich. Der Körper darf schwer werden.",
+    "caption": "2–3 langsame Seufzer · Schultern sinken lassen · Kiefer lösen · Augen und Zunge weich"
+   },
+   {
+    "title": "Absichtslos wahrnehmen",
+    "kind": "rest",
+    "seconds": 120,
+    "breath": "",
+    "text": "Schau mit weichem Blick aus dem Fenster. Der Himmel… die Bäume… die Ferne. Oder schließ einfach die Augen. [pause 3s] Hör auf, den Atem zu lenken. Hör auf, die Aufmerksamkeit zu lenken. [pause 2s] Lass Gedanken, Bilder und Geräusche von selbst kommen und gehen. [pause 3s] Wenn dich etwas hineinzieht, benenne es mit einem Wort. Planen. Sorgen. Erinnern. Und lass es vorbeiziehen.",
+    "caption": "Weicher Blick oder Augen zu · zieht dich ein Gedanke hinein, benenne ihn mit einem Wort"
+   },
+   {
+    "title": "Einfach ruhen",
+    "kind": "rest",
+    "seconds": 30,
+    "breath": "",
+    "text": "Lass auch das Benennen los. [pause 2s] Spür das Gewicht deines Körpers. Deine Füße auf dem Boden. [pause 6s] Öffne langsam die Augen… und steh auf.",
+    "caption": "Spür dein Gewicht und deine Füße · Augen langsam öffnen · aufstehen"
+   },
+   {
+    "title": "Bewegung",
+    "kind": "activity",
+    "seconds": 300,
+    "breath": "",
+    "text": "Zeit für Bewegung. Fünf Minuten. Leg direkt los.",
+    "caption": "Leg direkt los. Danach zurück an die Arbeit."
+   }
+  ],
+  "cues": [
+   {
+    "at": 105,
+    "text": "Schau dem Fluss zu… spring nicht hinein."
+   },
+   {
+    "at": 140,
+    "text": "Nichts zu tun. Nichts zu lösen. Nichts zu kontrollieren."
+   },
+   {
+    "at": 345,
+    "text": "Halbzeit. Bleib in Bewegung."
+   },
+   {
+    "at": 465,
+    "text": "Noch dreißig Sekunden."
+   },
+   {
+    "at": 483,
+    "text": "Und fertig. Zurück an die Arbeit."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Nichts zu tun",
+    "text": "Nichts zu tun · Nichts zu lösen · Nichts zu kontrollieren · Nichts zu beweisen."
+   },
+   {
+    "title": "Vor jeder Pause (10 Sek.)",
+    "text": "Schreib den nächsten Schritt deiner Aufgabe auf Papier – dann kann dein Kopf ihn loslassen. Handy umdrehen, Blick weg vom Bildschirm."
+   },
+   {
+    "title": "Kein „Ich“",
+    "text": "Ändere die Grammatik, um aus der Geschichte auszusteigen:\n„Ich bin gestresst“ → „Stress ist da.“\n„Mein Problem“ → „Ein Problem.“\n„Ich denke“ → „Denken geschieht.“"
+   },
+   {
+    "title": "Benennen statt folgen",
+    "text": "Ein Wort, nur wenn dich ein Gedanke hineinzieht.\n„Noch so viel Arbeit.“ → Planen\n„Was, wenn es schiefgeht?“ → Sorgen\n„Das hätte ich anders machen sollen.“ → Erinnern\n„Ich bin nicht produktiv genug.“ → Urteilen\n„Wie wird meine Zukunft aussehen?“ → Ausmalen\n„Mache ich das richtig?“ → Bewerten\n„Ich muss aufhören zu denken.“ → Kontrollieren\nJede Geschichte über mich → Geschichte"
+   },
+   {
+    "title": "Schweifen statt grübeln",
+    "text": "Schau dem Fluss zu – spring nicht hinein.\nZulassen: Assoziationen, Bilder · zufällige Erinnerungen · Ideen, die einfach auftauchen · Stille, Leere · Gefühle, Empfindungen.\nNicht verfolgen: Probleme lösen · Planen · Selbstbewertung · innere Diskussionen · Gespräche nachspielen · Stille erzwingen."
+   },
+   {
+    "title": "Im mentalen Teil weglassen",
+    "text": "Atemzählen oder starke Konzentration (das ist Aufmerksamkeitsarbeit, keine Erholung), Handy, Podcasts, Musik mit Text."
+   },
+   {
+    "title": "Erlaubnis",
+    "text": "Ausruhen ist keine Leistungsaufgabe. Du musst darin nicht besser werden – du hast einfach die Erlaubnis, nichts zu tun."
+   }
+  ]
+ },
+ {
+  "practice_id": "open-awareness-timer",
+  "kind": "timer",
+  "title": "Timer für offenes Gewahrsein",
+  "subtitle": "20 Min. · in Stille · Glocke alle 5 Min.",
+  "text": "Stilles Sitzen ohne Anleitung, wie bei Insight Timer. Zu Beginn eine Klangschale, alle fünf Minuten eine leise Glocke, am Ende drei Glockenschläge.",
+  "collection": "",
+  "segments": [
+   {
+    "title": "Stilles Sitzen",
+    "kind": "timer",
+    "seconds": 1200,
+    "breath": "",
+    "text": "",
+    "caption": "Einfach sitzen. Kehr zurück, sobald du merkst, dass du abgeschweift bist."
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "serenity-prayer",
+  "kind": "prayer",
+  "title": "Gelassenheitsgebet",
+  "subtitle": "3 Min. · hinnehmen, ändern, unterscheiden",
+  "text": "Das klassische Gebet, langsam gesprochen, mit Raum, um zu benennen, was du heute ändern kannst und was nicht.",
+  "collection": "Evenings & Sleep",
+  "segments": [
+   {
+    "title": "Still werden",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Lass uns einen Moment still werden. [pause 3s] Atme Frieden ein… atme Sorgen aus.",
+    "caption": ""
+   },
+   {
+    "title": "Gebet",
+    "kind": "prayer",
+    "seconds": 60,
+    "breath": "",
+    "text": "Gott, gib mir die Gelassenheit, Dinge hinzunehmen, die ich nicht ändern kann… [pause 3s] den Mut, Dinge zu ändern, die ich ändern kann… [pause 3s] und die Weisheit, das eine vom anderen zu unterscheiden.",
+    "caption": "Gott, gib mir die Gelassenheit, Dinge hinzunehmen, die ich nicht ändern kann, den Mut, Dinge zu ändern, die ich ändern kann, und die Weisheit, das eine vom anderen zu unterscheiden."
+   },
+   {
+    "title": "Besinnung",
+    "kind": "rest",
+    "seconds": 60,
+    "breath": "",
+    "text": "Nenne eine Sache, die du heute nicht ändern kannst. [pause 6s] Und jetzt eine, die du ändern kannst.",
+    "caption": ""
+   },
+   {
+    "title": "Amen",
+    "kind": "rest",
+    "seconds": 30,
+    "breath": "",
+    "text": "Lass es in guten Händen ruhen. [pause 2s] Amen.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "overwhelm-motivational",
+  "kind": "anchor",
+  "title": "Überforderung · Wieder am Steuer",
+  "subtitle": "3 Min. · Energie statt Panik",
+  "text": "Das motivierende Gegenstück: Steh auf, atme kräftig, erinnere dich daran, dass du schon Schweres geschafft hast, und nimm dir einen Arbeitsblock fest vor.",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Aufstehen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Steh auf. Schüttle die Hände aus. Jetzt sofort.",
+    "caption": ""
+   },
+   {
+    "title": "Kräftiger Atem",
+    "kind": "breathe",
+    "seconds": 36,
+    "breath": "4-0-2-0",
+    "text": "Kräftig durch die Nase einatmen… und schnell aus.",
+    "caption": "Ein 4 · aus 2"
+   },
+   {
+    "title": "Die Wahrheit",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Die Wahrheit ist: Du hast schon schwere Tage gemeistert. Das hier ist nur eine weitere Liste. [pause 2s] Und Listen schafft man Zeile für Zeile.",
+    "caption": ""
+   },
+   {
+    "title": "Festlegen",
+    "kind": "speak",
+    "seconds": 54,
+    "breath": "",
+    "text": "Sprich deinen nächsten Schritt laut aus. [pause 4s] Gib ihm fünfundzwanzig konzentrierte Minuten. Nichts anderes zählt.",
+    "caption": ""
+   }
+  ],
+  "cues": [
+   {
+    "at": 152,
+    "text": "Los."
+   }
+  ],
+  "notes": []
+ },
+ {
+  "practice_id": "afternoon-lift",
+  "kind": "anchor",
+  "title": "Schwung am Nachmittag",
+  "subtitle": "3 Min. · gegen das Nachmittagstief",
+  "text": "Belebender Atem, ein wenig Bewegung und ein klares Ziel für den Rest des Tages.",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Auf die Beine",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Auf die Beine. Steh aufrecht. Roll die Schultern nach hinten.",
+    "caption": ""
+   },
+   {
+    "title": "Energie tanken",
+    "kind": "breathe",
+    "seconds": 48,
+    "breath": "4-0-2-0",
+    "text": "Atme tief ein, vier Sekunden lang… und in zwei wieder aus.",
+    "caption": "Ein 4 · aus 2"
+   },
+   {
+    "title": "Bewegen",
+    "kind": "activity",
+    "seconds": 60,
+    "breath": "",
+    "text": "Dreißig Sekunden zügig auf der Stelle marschieren. Dann reck und streck dich, so hoch du kannst.",
+    "caption": "Marschieren · hoch recken · strecken"
+   },
+   {
+    "title": "Ziel",
+    "kind": "speak",
+    "seconds": 52,
+    "breath": "",
+    "text": "Schau, was heute noch ansteht. Wähl die eine Sache, mit der es ein guter Tag wird. [pause 3s] Pack sie an.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "kinhin",
+  "kind": "movement",
+  "title": "Kinhin · Gehmeditation im Zen",
+  "subtitle": "6 Min. · ein halber Schritt pro Atemzug",
+  "text": "Die Gehmeditation der Zen-Hallen, geübt zwischen den Zazen-Perioden: die Hände vor der Brust, ein halber Schritt mit jedem vollen Atemzug, die Aufmerksamkeit ungebrochen vom Sitzen bis ins Gehen.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Aufstehen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Steh langsam auf. Such dir einen freien Weg von ein paar Metern oder eine ruhige Runde durch den Raum. [pause 3s] Mach mit der linken Hand eine lockere Faust, den Daumen innen, und leg sie knapp unter das Brustbein. Leg die rechte Hand darüber. Die Ellbogen entspannt, etwas vom Körper weg.",
+    "caption": "Ein kurzer Weg oder eine ruhige Runde · linke Faust an der Brust, rechte Hand darüber"
+   },
+   {
+    "title": "Der Schritt",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Senke die Augen, der Blick ruht etwa zwei Meter vor dir. [pause 2s] Einatmen… ausatmen… dann setz einen Fuß nach vorn, etwa eine halbe Fußlänge. [pause 3s] Lass das Gewicht wandern. [pause 2s] Einatmen… ausatmen… und der andere Fuß. [pause 3s] Ein halber Schritt pro vollem Atemzug.",
+    "caption": "Ein halber Schritt pro vollem Atemzug · Blick gesenkt"
+   },
+   {
+    "title": "Gehen",
+    "kind": "activity",
+    "seconds": 210,
+    "breath": "",
+    "text": "Geh jetzt für dich weiter. Atem und Schritt, im Einklang.",
+    "caption": "Ein, aus, ein halber Schritt · langsam und aufrecht"
+   },
+   {
+    "title": "Anhalten",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Komm zum Stehen und stell die Füße zusammen. [pause 3s] Steh einen Moment still und aufrecht und spür den ganzen Körper. [pause 6s] Lass die Hände sinken. [pause 2s] Nimm diese Ruhe mit in alles, was als Nächstes kommt.",
+    "caption": "Füße zusammen · still stehen · nimm die Ruhe mit"
+   }
+  ],
+  "cues": [
+   {
+    "at": 150,
+    "text": "Spür, wie das Gewicht von einem Fuß auf den anderen wandert."
+   },
+   {
+    "at": 215,
+    "text": "Wenn der Geist vorauseilt, komm zurück zu diesem Schritt, diesem Atemzug."
+   },
+   {
+    "at": 270,
+    "text": "Aufrecht und ohne Eile. Du musst nirgendwo ankommen."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Kinhin (経行) übt man zwischen den Zazen-Runden, um die Beine zu entlasten, ohne die Sammlung zu unterbrechen. Im Sōtō-Stil macht man einen halben Schritt pro Atemzug; in Rinzai-Hallen geht man oft zügig. Die Handhaltung heißt Shashu."
+   },
+   {
+    "title": "Wo du gehen kannst",
+    "text": "Ein Flur oder ein Wohnzimmer genügt. Geh eine kurze Strecke und wende an jedem Ende langsam, oder geh ruhig im Kreis."
+   }
+  ]
+ },
+ {
+  "practice_id": "tonglen",
+  "kind": "meditation",
+  "title": "Tonglen · Geben und Nehmen",
+  "subtitle": "8 Min. · Schmerz einatmen, Erleichterung ausatmen",
+  "text": "Eine Mitgefühlsübung des tibetischen Buddhismus aus den Lojong-Lehren der Geistesschulung, durch Pema Chödrön weithin bekannt: das Leid anderer einatmen, Erleichterung ausatmen – und so die Gewohnheit umkehren, Schmerz von sich wegzuschieben.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Setz dich bequem hin und schließ die Augen. [pause 3s] Lass den Atem seinen eigenen Rhythmus finden. [pause 4s] Tonglen heißt Senden und Nehmen. Du atmest ein, was wehtut… und atmest aus, was hilft.",
+    "caption": "Senden und Nehmen"
+   },
+   {
+    "title": "Offenheit",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Beginne mit einem Moment der Offenheit. [pause 2s] Lass den Geist weit sein, wie ein klarer Himmel. Nichts, woran du festhalten musst. [pause 10s]",
+    "caption": "Ein Moment der Offenheit, wie ein klarer Himmel"
+   },
+   {
+    "title": "Textur",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Arbeite jetzt mit der Textur. [pause 2s] Atme ein Gefühl von Hitze, Dunkelheit und Schwere ein, wie durch jede Pore deines Körpers. [pause 4s] Atme Kühle, Helligkeit und Leichtigkeit aus, in alle Richtungen. [pause 5s] Einatmen: heiß, dunkel, schwer. [pause 4s] Ausatmen: kühl, hell, leicht. [pause 5s] Mach weiter, bis sich Ein- und Ausatmen im Gleichgewicht anfühlen.",
+    "caption": "Ein: heiß, dunkel, schwer · aus: kühl, hell, leicht"
+   },
+   {
+    "title": "Ein Mensch, der leidet",
+    "kind": "speak",
+    "seconds": 105,
+    "breath": "",
+    "text": "Denk jetzt an einen Menschen, der dir am Herzen liegt und der leidet. Sieh ihn deutlich vor dir. [pause 4s] Mit dem Einatmen nimmst du seinen Schmerz auf, und er löst sich im weiten Raum deines Herzens auf. [pause 5s] Mit dem Ausatmen schickst du ihm Erleichterung, Wärme, was immer ihm hilft. [pause 5s] Wenn dir das zu schwer ist, beginne stattdessen mit deinem eigenen Schmerz. Atme für dich selbst ein… und atme Leichtigkeit aus.",
+    "caption": "Den Schmerz einatmen · Erleichterung ausatmen"
+   },
+   {
+    "title": "Den Kreis weiten",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Weite jetzt den Kreis. Denk an alle Menschen, überall, die genau diesen Schmerz fühlen. [pause 4s] Atme für sie alle ein. [pause 5s] Atme für sie alle aus. [pause 5s] Der Schmerz eines Menschen wird zur Tür zu allen, denen es genauso geht.",
+    "caption": "Einatmen für alle, die das fühlen · ausatmen für sie alle"
+   },
+   {
+    "title": "Ruhen",
+    "kind": "rest",
+    "seconds": 60,
+    "breath": "",
+    "text": "Lass jetzt die Bilder und die Technik los. Und ruhe einfach.",
+    "caption": "Loslassen · ruhen"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Spür, wie sich dein Herz jetzt anfühlt. Weich, zart, vielleicht ein wenig wund. Das ist in Ordnung. [pause 5s] Nimm einen tieferen Atemzug… und wenn du so weit bist, öffne die Augen.",
+    "caption": "Spür dein Herz · Augen öffnen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 160,
+    "text": "Einatmen: schwer. Ausatmen: leicht."
+   },
+   {
+    "at": 262,
+    "text": "Den Schmerz einatmen… Erleichterung ausatmen."
+   },
+   {
+    "at": 350,
+    "text": "Einatmen für alle… ausatmen für alle."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Tonglen gehört zur tibetischen Lojong-Tradition (Geistesschulung). Sie geht auf den indischen Meister Atiśa (11. Jahrhundert) zurück und wurde von Geshe Chekawa (12. Jahrhundert) als „Die sieben Punkte der Geistesschulung“ niedergeschrieben. Pema Chödröns „Start Where You Are“ (1994; deutsch „Beginne, wo du bist“) machte Tonglen im Westen weithin bekannt."
+   },
+   {
+    "title": "Wenn es zu viel wird",
+    "text": "Du speicherst den Schmerz nicht – in der Übung löst er sich in einem offenen Herzen auf. Wenn es dich überwältigt, besonders bei frischer Trauer oder einem Trauma, wechsle zur Übung der liebenden Güte oder einfach zum Atem, und kehre an einem anderen Tag zu Tonglen zurück."
+   }
+  ]
+ },
+ {
+  "practice_id": "kapalabhati",
+  "kind": "breathing",
+  "title": "Kapalabhati · Schädelleuchten",
+  "subtitle": "4 Min. · drei Runden, hellwach",
+  "text": "Eine der sechs Reinigungsübungen der Haṭha Yoga Pradīpikā, geatmet „wie der Blasebalg eines Schmieds“: kurze, kräftige Ausatmungen aus dem Bauch, passive Einatmungen – ein Atem, der dich wach macht.",
+  "collection": "World Traditions;Breathwork;Mornings",
+  "segments": [
+   {
+    "title": "So geht’s",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Setz dich aufrecht hin, auf ein Kissen oder einen Stuhl, die Hände auf den Knien. [pause 2s] Atme kräftig durch die Nase aus, indem du den Bauch ruckartig einziehst. Dann lass den Bauch los, und die Einatmung geschieht von selbst. [pause 2s] Kurz und kräftig aus. Weich und passiv ein. Etwa einmal pro Sekunde. Mund geschlossen, Schultern ruhig. Wenn dir schwindlig wird, hör auf und atme normal.",
+    "caption": "Kräftig aus: Bauch schnellt nach innen · passiv ein · etwa einmal pro Sekunde"
+   },
+   {
+    "title": "Erste Runde",
+    "kind": "activity",
+    "seconds": 30,
+    "breath": "",
+    "text": "Erste Runde. Und los.",
+    "caption": "Etwa 30 schnelle Ausatmungen · die Einatmung kommt von selbst"
+   },
+   {
+    "title": "Pause",
+    "kind": "rest",
+    "seconds": 30,
+    "breath": "",
+    "text": "Und stopp. Atme tief ein… und lass die Luft langsam ausströmen. [pause 3s] Atme jetzt normal weiter und spür die Wirkung.",
+    "caption": "Tief ein · langsam aus · dann natürlich atmen"
+   },
+   {
+    "title": "Zweite Runde",
+    "kind": "activity",
+    "seconds": 30,
+    "breath": "",
+    "text": "Zweite Runde. Und los.",
+    "caption": "Etwa 30 schnelle Ausatmungen · die Einatmung kommt von selbst"
+   },
+   {
+    "title": "Pause",
+    "kind": "rest",
+    "seconds": 30,
+    "breath": "",
+    "text": "Und stopp. Einmal tief einatmen… und langsam aus. [pause 3s] Atme ganz natürlich.",
+    "caption": "Tief ein · langsam aus · dann natürlich atmen"
+   },
+   {
+    "title": "Dritte Runde",
+    "kind": "activity",
+    "seconds": 30,
+    "breath": "",
+    "text": "Letzte Runde. Und los.",
+    "caption": "Etwa 30 schnelle Ausatmungen · die Einatmung kommt von selbst"
+   },
+   {
+    "title": "Stille",
+    "kind": "rest",
+    "seconds": 45,
+    "breath": "",
+    "text": "Und stopp. Tief einatmen… und langsam aus. [pause 4s] Sitz still und lass den Atem seinen eigenen Rhythmus finden. Spür die Wachheit… das Kribbeln… die Ruhe.",
+    "caption": "Still sitzen · wahrnehmen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 60,
+    "text": "Bauch rein… loslassen… leicht und gleichmäßig bleiben."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Kapāla bedeutet Schädel, bhāti bedeutet Leuchten. Die Haṭha Yoga Pradīpikā (15. Jahrhundert) zählt Kapalabhati zu den sechs Reinigungsübungen (ṣaṭkarma) und beschreibt schnelles Atmen „wie der Blasebalg eines Schmieds“."
+   },
+   {
+    "title": "Sicherheit",
+    "text": "Übe im Sitzen, mit leerem Magen und nicht direkt vor dem Schlafen. Lass die Übung aus, wenn du schwanger bist, Bluthochdruck, eine Herzerkrankung, Epilepsie oder einen Bruch (Hernie) hast oder kürzlich operiert wurdest – besonders an Bauch, Brust oder Augen. Hör sofort auf, wenn dir schwindlig oder benommen wird, und atme normal."
+   }
+  ]
+ },
+ {
+  "practice_id": "autogenic-training",
+  "kind": "body_scan",
+  "title": "Autogenes Training",
+  "subtitle": "10 Min. · schwer, warm, ruhig",
+  "text": "Der Entspannungsklassiker des Psychiaters Johannes Heinrich Schultz (1932): sechs kurze Formeln – Schwere, Wärme, Herzschlag, Atem, Bauchwärme, kühle Stirn –, still wiederholt, bis der Körper folgt.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Haltung",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Leg dich auf den Rücken, die Arme neben dem Körper. Oder setz dich in die Droschkenkutscherhaltung: auf einen Stuhl, die Beine etwas auseinander, die Unterarme auf den Oberschenkeln, der Kopf hängt locker nach vorn. [pause 4s] Schließ die Augen. [pause 3s] Du hörst jede Formel und wiederholst sie dann still und langsam, ein paar Mal. Versuch nicht, etwas zu erzwingen. Lass einfach die Worte wirken.",
+    "caption": "Im Liegen oder in der Droschkenkutscherhaltung · jede Formel still wiederholen"
+   },
+   {
+    "title": "Ruhe",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Ich bin ganz ruhig. [pause 8s] Ich bin ganz ruhig.",
+    "caption": "„Ich bin ganz ruhig.“"
+   },
+   {
+    "title": "Schwere",
+    "kind": "speak",
+    "seconds": 100,
+    "breath": "",
+    "text": "Mein rechter Arm ist ganz schwer. [pause 8s] Mein rechter Arm ist ganz schwer. [pause 10s] Beide Arme sind ganz schwer. [pause 8s] Beide Beine sind ganz schwer. [pause 8s] Mein ganzer Körper ist schwer. [pause 8s] Ich bin ganz ruhig.",
+    "caption": "„Mein rechter Arm ist ganz schwer“ · beide Arme · beide Beine · ganzer Körper"
+   },
+   {
+    "title": "Wärme",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Mein rechter Arm ist ganz warm. [pause 8s] Mein rechter Arm ist ganz warm. [pause 10s] Beide Arme sind ganz warm. [pause 8s] Beide Beine sind ganz warm. [pause 8s] Mein ganzer Körper ist angenehm warm. [pause 8s] Ich bin ganz ruhig.",
+    "caption": "„Mein rechter Arm ist ganz warm“ · beide Arme · beide Beine · ganzer Körper"
+   },
+   {
+    "title": "Herzschlag",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Mein Herz schlägt ruhig und gleichmäßig. [pause 8s] Mein Herz schlägt ruhig und gleichmäßig.",
+    "caption": "„Mein Herz schlägt ruhig und gleichmäßig.“"
+   },
+   {
+    "title": "Atem",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Mein Atem geht ruhig und leicht. [pause 8s] Es atmet mich.",
+    "caption": "„Mein Atem geht ruhig und leicht … es atmet mich.“"
+   },
+   {
+    "title": "Sonnengeflecht",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Jetzt der Oberbauch, zwischen Nabel und Brustbein. [pause 3s] Mein Sonnengeflecht ist strömend warm. [pause 8s] Mein Sonnengeflecht ist strömend warm.",
+    "caption": "„Mein Sonnengeflecht ist strömend warm.“"
+   },
+   {
+    "title": "Stirn",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Meine Stirn ist angenehm kühl. [pause 8s] Meine Stirn ist angenehm kühl.",
+    "caption": "„Meine Stirn ist angenehm kühl.“"
+   },
+   {
+    "title": "Nachspüren",
+    "kind": "rest",
+    "seconds": 85,
+    "breath": "",
+    "text": "Verweile jetzt in diesem ganzen Gefühl. Ruhig… schwer… warm. [pause 3s] Die Stirn kühl.",
+    "caption": "Ruhig · schwer · warm · Stirn kühl"
+   },
+   {
+    "title": "Zurücknehmen",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Jetzt nimm die Übung kräftig zurück. [pause 1s] Mach Fäuste. Beuge und strecke die Arme kräftig, dreimal. [pause 6s] Atme tief ein. [pause 2s] Und öffne die Augen.",
+    "caption": "Fäuste · Arme kräftig beugen und strecken · tief atmen · Augen auf"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Johannes Heinrich Schultz entwickelte das autogene Training aus seiner Arbeit mit Hypnose und veröffentlichte es 1932 („Das autogene Training“). Im deutschsprachigen Raum wird es bis heute in Kursen gelehrt, traditionell eine Formel alle ein bis zwei Wochen. Du bist linkshändig? Dann beginne mit dem linken Arm."
+   },
+   {
+    "title": "Immer zurücknehmen",
+    "text": "Der Abschluss – Fäuste, Arme beugen und strecken, tief atmen, Augen auf (klassisch: „Arme fest, tief atmen, Augen auf“) – löst die Schwere. Lass ihn nur weg, wenn du zum Einschlafen übst."
+   },
+   {
+    "title": "Sicherheit und Forschung",
+    "text": "Wenn dich die Herz- oder Atemformel beunruhigt, lass sie weg. Bei einer Herzerkrankung oder einer schweren psychischen Erkrankung lerne es bei einer qualifizierten Lehrkraft. Eine Metaanalyse von Stetter & Kupper (2002) fand unter anderem positive Wirkungen bei Spannungskopfschmerz, Angst und Schlafproblemen."
+   }
+  ]
+ },
+ {
+  "practice_id": "woop",
+  "kind": "visualization",
+  "title": "WOOP · Wunsch, Ergebnis, Hindernis, Plan",
+  "subtitle": "8 Min. · vom Wunsch zum Wenn-dann-Plan",
+  "text": "Benenne einen Wunsch, stell dir das beste Ergebnis vor, dann schau dem inneren Hindernis ins Auge und mach dafür einen Wenn-dann-Plan. Den Traum mit seinem Hindernis und einem Plan zu verbinden, hilft beim Dranbleiben mehr als positives Denken allein (Oettingen 2014; Gollwitzer & Sheeran 2006).",
+  "collection": "Visualize",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Mach es dir bequem und lass die Augen zufallen. [pause 2s] Drei langsame Atemzüge. [pause 12s] WOOP heißt: Wunsch, Ergebnis, Hindernis, Plan. Wir gehen sie nacheinander durch.",
+    "caption": "Wunsch · Ergebnis · Hindernis · Plan"
+   },
+   {
+    "title": "Wunsch",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Der Wunsch. Denk an etwas, das du dir für die nächsten Wochen wünschst. Wichtig für dich, ein wenig herausfordernd, aber machbar. [pause 6s] Fass es in drei bis sechs Worten zusammen.",
+    "caption": "W · ein Wunsch für die nächsten Wochen, in 3–6 Worten"
+   },
+   {
+    "title": "Ergebnis",
+    "kind": "speak",
+    "seconds": 100,
+    "breath": "",
+    "text": "Das Ergebnis. Stell dir das Schönste daran vor, wenn sich dieser Wunsch erfüllt. Wie würde es sich anfühlen? Was würde sich ändern? [pause 5s] Mal es dir so lebendig aus, wie du kannst. Erlaube dir, es zu genießen.",
+    "caption": "O · das beste Ergebnis, so lebendig wie möglich"
+   },
+   {
+    "title": "Hindernis",
+    "kind": "speak",
+    "seconds": 110,
+    "breath": "",
+    "text": "Das Hindernis. Frag dich jetzt: Was in mir hält mich zurück? Nicht der Chef, nicht das Wetter. Etwas in dir. Eine Gewohnheit, ein Gefühl, eine Ausrede, eine Überzeugung. [pause 6s] Finde das wichtigste. [pause 6s] Stell dir den Moment vor, in dem es auftaucht. Wo bist du? Wie fühlt es sich an?",
+    "caption": "O · das wichtigste innere Hindernis · stell dir den Moment vor"
+   },
+   {
+    "title": "Plan",
+    "kind": "speak",
+    "seconds": 80,
+    "breath": "",
+    "text": "Der Plan. Was kannst du tun, wenn dieses Hindernis auftaucht? Eine Handlung oder ein Gedanke. [pause 6s] Fass es in einen Satz. Wenn dieses Hindernis auftaucht… dann werde ich… und setz deine Handlung ein.",
+    "caption": "P · Wenn [Hindernis], dann werde ich [Handlung]."
+   },
+   {
+    "title": "Dreimal",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Sag dir deinen Plan jetzt still vor, dreimal. [pause 2s] Einmal. [pause 8s] Zweimal. [pause 8s] Und ein drittes Mal.",
+    "caption": "Sag ihn dir still vor, dreimal"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Stell dir vor, wie das Hindernis auftaucht… und wie du deinen Plan umsetzt. [pause 6s] Öffne die Augen, wenn du so weit bist.",
+    "caption": "Hindernis taucht auf → du setzt deinen Plan um"
+   }
+  ],
+  "cues": [
+   {
+    "at": 160,
+    "text": "Bleib dabei. Was siehst du… was fühlst du?"
+   }
+  ],
+  "notes": [
+   {
+    "title": "Warum das Hindernis zählt",
+    "text": "Wer sich nur das gute Ende ausmalt, fühlt sich womöglich schon am Ziel – und das raubt die Energie zum Handeln (Oettingen & Mayer 2002; Kappes & Oettingen 2011). Den Wunsch dem gegenüberzustellen, was ihm im Weg steht – mentales Kontrastieren –, verbindet beides und bringt dich in Bewegung."
+   },
+   {
+    "title": "Wenn-dann-Pläne",
+    "text": "„Wenn X passiert, dann tue ich Y“ überlässt die Entscheidung der Situation – so musst du im Moment selbst keine Willenskraft aufbringen. In vielen Studien hatten solche Vorsätze eine mittlere bis große Wirkung darauf, Ziele zu erreichen (Gollwitzer & Sheeran 2006)."
+   },
+   {
+    "title": "Wähle einen erreichbaren Wunsch",
+    "text": "Mentales Kontrastieren stärkt die Bindung an ein Ziel, wenn Erfolg wahrscheinlich scheint – und hilft dir loszulassen, wenn nicht (Oettingen, Pak & Schnetter 2001). Wähle also einen Wunsch, der herausfordernd, aber erreichbar ist."
+   }
+  ]
+ },
+ {
+  "practice_id": "mountain-meditation",
+  "kind": "visualization",
+  "title": "Bergmeditation",
+  "subtitle": "10 Min. · standfest bei jedem Wetter",
+  "text": "Sitz wie ein Berg, während Licht, Wetter und Jahreszeiten über dich hinwegziehen. Ein klassisches Bild aus Jon Kabat-Zinns Achtsamkeitslehre: Stimmungen ziehen vorüber wie Wetter, und darunter kannst du standfest bleiben.",
+  "collection": "Visualize",
+  "segments": [
+   {
+    "title": "Sitzen wie ein Berg",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Sitz aufrecht, mit einem Gefühl von Würde. Die Füße geerdet, die Wirbelsäule aufgerichtet, die Schultern weich. [pause 4s] Die Hände ruhen. Die Augen geschlossen. [pause 4s] Lass den Atem von selbst fließen.",
+    "caption": "Aufrecht · geerdet · würdevoll"
+   },
+   {
+    "title": "Den Berg sehen",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Stell dir einen Berg vor. Einen, den du kennst, oder einen aus deiner Vorstellung. [pause 4s] Sieh seinen Gipfel… seine Hänge… seinen breiten Fuß, tief in der Erde verwurzelt. [pause 6s] Vielleicht Schnee auf dem Gipfel. Weiter unten Wälder. Bäche.",
+    "caption": "Gipfel · Hänge · ein breiter, verwurzelter Fuß"
+   },
+   {
+    "title": "Zum Berg werden",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Lass den Berg jetzt in deinen Körper kommen. Dein Kopf ist der Gipfel. Deine Schultern und Arme sind die Hänge. Dein Becken und deine Beine sind der Fuß, verwurzelt im Boden. [pause 6s] Sitz da wie der Berg. Still. Einfach hier.",
+    "caption": "Kopf: Gipfel · Schultern: Hänge · Becken: Fuß"
+   },
+   {
+    "title": "Tag und Nacht",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Die Sonne wandert über den Himmel. Licht und Schatten wechseln auf den Hängen, Moment für Moment. [pause 6s] Die Nacht bricht herein. Dunkelheit, Sterne, der Mond. [pause 6s] Dann dämmert wieder der Morgen. Und der Berg sitzt einfach da.",
+    "caption": "Licht und Schatten · Nacht · Morgengrauen"
+   },
+   {
+    "title": "Wetter",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Wetter zieht auf. Wolken, Regen, Stürme. Nebel, so dicht, dass du den Berg gar nicht mehr siehst. [pause 6s] Wind zerrt an den Bäumen. [pause 4s] Und der Berg bleibt.",
+    "caption": "Stürme und Nebel · der Berg bleibt"
+   },
+   {
+    "title": "Jahreszeiten",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Die Jahreszeiten ziehen vorüber. Schnee im Winter. Grün im Frühling. Sommerhitze. Die Farben des Herbstes. [pause 6s] Menschen kommen und gehen. Manche bewundern ihn, manche bemerken ihn gar nicht. [pause 4s] Der Berg bleibt, was er ist.",
+    "caption": "Winter · Frühling · Sommer · Herbst"
+   },
+   {
+    "title": "Dein Wetter",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Auch deine Gedanken und Gefühle sind Wetter. Stimmungen, Sorgen, Freuden. [pause 4s] Sie sind echt. Sie ziehen über dich hinweg. [pause 4s] Und darunter kannst du bleiben, wie der Berg.",
+    "caption": "Stimmungen sind Wetter · du kannst bleiben"
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Lass das Bild los. Spür deinen Körper, wie er hier sitzt. [pause 4s] Nimm den Berg mit. Öffne die Augen.",
+    "caption": "Nimm den Berg mit"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Die Bergmeditation ist ein Klassiker aus Jon Kabat-Zinns Achtsamkeitslehre (Kabat-Zinn 1994, „Wherever You Go, There You Are“; deutsch „Im Alltag Ruhe finden“). Sie macht Gleichmut zu einem Bild, das man sich merken kann."
+   },
+   {
+    "title": "Wetter, nicht Klima",
+    "text": "Stimmungen sind wie Wetter: echt, manchmal heftig, immer vorübergehend. Es geht nicht darum, nichts zu fühlen – sondern darum, standzuhalten, während sich alles bewegt."
+   }
+  ]
+ },
+ {
+  "practice_id": "cyclic-sighing",
+  "kind": "breathing",
+  "title": "Zyklisches Seufzen",
+  "subtitle": "5 Min. · doppelt einatmen, lang ausatmen",
+  "text": "Fünf Minuten seufzendes Atmen: zweimal durch die Nase einatmen, lang durch den Mund ausatmen. Täglich geübt, hob es die Stimmung stärker als dieselbe Zeit Achtsamkeitsmeditation (Balban et al. 2023).",
+  "collection": "Breathwork;Quick Resets",
+  "segments": [
+   {
+    "title": "So geht’s",
+    "kind": "speak",
+    "seconds": 18,
+    "breath": "",
+    "text": "Atme durch die Nase ein… dann noch ein kurzer Schluck Luft, bis die Lunge voll ist. [pause 1s] Dann atme langsam und vollständig durch den Mund aus.",
+    "caption": "Zweimal durch die Nase ein · lang durch den Mund aus"
+   },
+   {
+    "title": "Zyklisches Seufzen",
+    "kind": "breathe",
+    "seconds": 270,
+    "breath": "2+1-0-6",
+    "text": "",
+    "caption": "Ein · Schluck dazu · lang und langsam aus"
+   },
+   {
+    "title": "Fertig",
+    "kind": "rest",
+    "seconds": 12,
+    "breath": "",
+    "text": "Lass den Atem in seinen eigenen Rhythmus zurückfinden. [pause 2s] Spür, wie es dir jetzt geht.",
+    "caption": "Spür nach, wie es dir geht"
+   }
+  ],
+  "cues": [
+   {
+    "at": 150,
+    "text": "Halte die Ausatmung lang und mühelos."
+   },
+   {
+    "at": 260,
+    "text": "Noch ein paar Atemzüge."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Die Studie",
+    "text": "In einer einmonatigen Studie verbesserten fünf Minuten zyklisches Seufzen am Tag die Stimmung stärker als fünf Minuten Achtsamkeitsmeditation und gingen mit einer niedrigeren Atemfrequenz in Ruhe einher (Balban et al. 2023, Cell Reports Medicine)."
+   },
+   {
+    "title": "So geht’s",
+    "text": "Atme durch die Nase ein und nimm dann einen zweiten kurzen Schluck Luft, bis die Lunge ganz voll ist. Atme langsam durch den Mund aus, bis sie leer ist. Wenn sich sechs Sekunden zu lang anfühlen, mach die Ausatmung einfach deutlich länger als die Einatmung. Hör auf, wenn dir schwindlig wird."
+   }
+  ]
+ },
+ {
+  "practice_id": "self-compassion-break",
+  "kind": "mindfulness",
+  "title": "Pause für Selbstmitgefühl",
+  "subtitle": "5 Min. · wenn du streng mit dir bist",
+  "text": "Benenne den Schmerz, erinnere dich, dass andere ihn auch kennen, und schenk dir die Freundlichkeit, die du einem Freund schenken würdest. Nach einem Misserfolg strengten sich Menschen mit Selbstmitgefühl mehr an, besser zu werden – nicht weniger (Breines & Chen 2012).",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Setz dich bequem hin und lass die Augen zufallen. [pause 3s] Denk an das, was dich gerade belastet. Ein Fehler. Ein harter Gedanke über dich selbst.",
+    "caption": "Was belastet dich?"
+   },
+   {
+    "title": "Spüren",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Erlaube dir, es ein wenig zu fühlen. Wo sitzt es in deinem Körper? Brust… Bauch… Hals? [pause 8s] Nimm es einfach wahr.",
+    "caption": "Wo sitzt es in deinem Körper?"
+   },
+   {
+    "title": "Ein Moment des Leidens",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Sag dir langsam: Das ist ein Moment des Leidens. [pause 4s] Oder mit deinen eigenen Worten: Das tut weh. Das ist Stress.",
+    "caption": "„Das ist ein Moment des Leidens.“"
+   },
+   {
+    "title": "Teil des Lebens",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Und jetzt: Leiden gehört zum Leben. [pause 4s] Andere Menschen fühlen das auch. Gerade jetzt ringen viele mit etwas Ähnlichem. Du bist damit nicht allein.",
+    "caption": "„Leiden gehört zum Leben.“ · du bist nicht allein"
+   },
+   {
+    "title": "Hand aufs Herz",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Leg eine oder beide Hände aufs Herz, oder dorthin, wo es dir guttut. Spür die Wärme und den sanften Druck. [pause 8s] Atme unter deinen Händen.",
+    "caption": "Hände aufs Herz · spür die Wärme"
+   },
+   {
+    "title": "Freundlich zu mir",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Sag jetzt: Möge ich freundlich zu mir sein. [pause 5s] Und wenn es passt: Möge ich mir geben, was ich brauche. [pause 4s] Möge ich mich annehmen, wie ich bin.",
+    "caption": "„Möge ich freundlich zu mir sein.“"
+   },
+   {
+    "title": "Wie zu einem Freund",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Wenn es einem guten Freund so ginge, was würdest du ihm sagen? [pause 6s] Sag es dir selbst. [pause 10s] Atme einmal durch und öffne die Augen.",
+    "caption": "Was würdest du einem Freund sagen?"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Drei Teile",
+    "text": "Kristin Neff beschreibt Selbstmitgefühl als Achtsamkeit (das ist gerade schwer), gemeinsames Menschsein (andere fühlen das auch) und Selbstfreundlichkeit (dich so behandeln, wie du einen Freund behandeln würdest) (Neff 2003). Die Pause führt in wenigen Minuten durch alle drei."
+   },
+   {
+    "title": "Kein Freifahrtschein",
+    "text": "Selbstmitgefühl senkt deine Ansprüche nicht. Nachdem sie einen schweren Test nicht bestanden hatten, lernten Menschen, die zu Selbstmitgefühl ermutigt wurden, länger für die Wiederholung als jene, deren Selbstwertgefühl gestärkt wurde (Breines & Chen 2012)."
+   },
+   {
+    "title": "Berührung",
+    "text": "Eine Hand auf dem Herzen – oder jede warme, unterstützende Berührung – gehört zu Neffs Übung. Wenn es sich seltsam anfühlt, tut es auch eine Hand auf dem Arm oder einfach gefaltete Hände."
+   }
+  ]
+ },
+ {
+  "practice_id": "leaves-on-a-stream",
+  "kind": "mindfulness",
+  "title": "Blätter auf dem Fluss",
+  "subtitle": "6 Min. · Gedanken vorbeiziehen lassen",
+  "text": "Leg jeden Gedanken auf ein Blatt und sieh zu, wie er flussabwärts treibt – eine Kernübung der Akzeptanz- und Commitment-Therapie. Gedanken als vorüberziehende Worte und Bilder zu sehen, nicht als Fakten oder Befehle, lockert ihren Griff (Hayes et al. 1999).",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Setz dich bequem hin und schließ die Augen, oder schau mit weichem Blick auf den Boden. [pause 3s] Ein paar langsame Atemzüge.",
+    "caption": "Ein paar langsame Atemzüge"
+   },
+   {
+    "title": "Der Fluss",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Stell dir vor, du sitzt an einem ruhigen Fluss. [pause 3s] Wasser fließt vorbei. Blätter treiben auf der Oberfläche vorüber. [pause 6s] Nimm das Plätschern des Wassers wahr. Das Licht.",
+    "caption": "Sitz an einem ruhigen Fluss"
+   },
+   {
+    "title": "Blätter",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Jedes Mal, wenn jetzt ein Gedanke kommt – ein Wort, ein Bild, eine Sorge, ein Plan –, leg ihn auf ein Blatt. [pause 3s] Sieh zu, wie er flussabwärts treibt, in seinem eigenen Tempo. [pause 6s] Dann warte auf den nächsten.",
+    "caption": "Jeden Gedanken auf ein Blatt · lass ihn davontreiben"
+   },
+   {
+    "title": "Weitermachen",
+    "kind": "rest",
+    "seconds": 150,
+    "breath": "",
+    "text": "Mach weiter. Angenehme Gedanken, schmerzliche, sogar „Das ist langweilig“ oder „Ich mache es falsch“. Jeden auf ein Blatt.",
+    "caption": "Jeden Gedanken auf ein Blatt · auch „Ich mache es falsch“"
+   },
+   {
+    "title": "Am Ufer",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Bemerke, dass du deine Gedanken beobachten kannst, ohne auf sie aufzuspringen. [pause 4s] Sie kommen. Sie gehen. Du bleibst am Ufer.",
+    "caption": "Du bleibst am Ufer"
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Lass den Fluss verblassen. Spür deinen Körper hier. [pause 3s] Öffne die Augen.",
+    "caption": "Öffne die Augen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 200,
+    "text": "Wenn es dich mitgerissen hat, ist das normal. Bemerke es… und tritt zurück ans Ufer."
+   },
+   {
+    "at": 255,
+    "text": "Du musst den Fluss nicht beschleunigen. Lass die Blätter in ihrem eigenen Tempo treiben."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Was die Übung trainiert",
+    "text": "„Blätter auf dem Fluss“ ist eine Übung zur kognitiven Defusion aus der Akzeptanz- und Commitment-Therapie (Hayes, Strosahl & Wilson 1999). Ziel ist nicht, Gedanken loszuwerden, sondern sie als Gedanken zu sehen – als vorüberziehende Worte und Bilder –, damit sie dich weniger steuern."
+   },
+   {
+    "title": "Hängenbleiben gehört dazu",
+    "text": "Du wirst von einem Gedanken mitgerissen werden. Das zu bemerken und zurück ans Ufer zu treten, ist die Übung – kein Scheitern."
+   }
+  ]
+ }
+]

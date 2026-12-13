@@ -72,6 +72,7 @@ struct SettingsForm: View {
                 Text("Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria.")
             }
             #endif
+            languageSection
             Section("Goal & look") {
                 Stepper(value: $dailyGoal, in: 1...180) { Text("Daily goal: \(dailyGoal) min") }
                 Picker("Appearance", selection: $appearance) {
@@ -110,6 +111,30 @@ struct SettingsForm: View {
             Button("Restore") { restoreBuiltIns() }
         } message: {
             Text("Hidden built-ins come back. Practices you edited stay as they are.")
+        }
+    }
+
+    // MARK: Language
+
+    @State private var language = AppLanguage.chosen?.rawValue ?? "auto"
+
+    private var languageSection: some View {
+        Section {
+            Picker("Language", selection: $language) {
+                Text("Automatic").tag("auto")
+                ForEach(AppLanguage.allCases) { Text($0.name).tag($0.rawValue) }
+            }
+            .onChange(of: language) { _, value in
+                AppLanguage.chosen = AppLanguage(rawValue: value)
+                LanguageSync.apply(userChoice: true)
+                LibraryService.seedIfNeeded(context)
+                app.voice.syncToWatch()
+                Task { await app.voice.prepareWatchPhrases() }
+            }
+        } header: {
+            Text("Language · Sprache")
+        } footer: {
+            Text("Practices, voice and the watch switch right away; the rest of the app after the next start. Practices you edited stay as they are.")
         }
     }
 

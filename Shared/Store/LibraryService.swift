@@ -29,6 +29,7 @@ struct ImportSummary: Equatable {
 @MainActor
 enum LibraryService {
     private static let seedVersionKey = "maria.seed.version"
+    private static let seedLanguageKey = "maria.seed.language"
 
     // MARK: Lookup
 
@@ -68,22 +69,52 @@ enum LibraryService {
     /// Inserts or refreshes the built-in library. Never overwrites practices you edited.
     static func seedIfNeeded(_ context: ModelContext, force: Bool = false) {
         let defaults = UserDefaults.standard
-        guard force || defaults.string(forKey: seedVersionKey) != SeedLibrary.version else {
+        let language = AppLanguage.current
+        let previous = defaults.string(forKey: seedLanguageKey).flatMap(AppLanguage.init(rawValue:)) ?? .en
+        guard force || defaults.string(forKey: seedVersionKey) != SeedLibrary.version || previous != language else {
             deduplicate(context)
             return
         }
-        let result = MariaCSV.parse(SeedLibrary.csv)
-        _ = apply(result.bundle, source: .builtIn, in: context, respectUserEdits: true)
+        if previous != language {
+            relabelBuiltIns(context, from: previous, to: language)
+        }
+        _ = apply(SeedLibrary.bundle(for: language), source: .builtIn, in: context, respectUserEdits: true)
         deduplicate(context)
         try? context.save()
         defaults.set(SeedLibrary.version, forKey: seedVersionKey)
+        defaults.set(language.rawValue, forKey: seedLanguageKey)
+    }
+
+    /// After a language switch the built-in collections get their names and the built-in situations their texts
+    /// in the new language (practices follow through the normal re-seed; your own edits stay).
+    private static func relabelBuiltIns(_ context: ModelContext, from old: AppLanguage, to new: AppLanguage) {
+        let germanNames = SeedLibrary.collectionNames(for: .de)
+        func name(_ english: String, in language: AppLanguage) -> String {
+            language == .en ? english : (SeedLibrary.collectionNames(for: language)[english] ?? english)
+        }
+        var rename: [String: String] = [:]
+        for english in germanNames.keys {
+            rename[name(english, in: old).lowercased()] = name(english, in: new)
+        }
+        for collection in (try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? [] {
+            if let target = rename[collection.name.lowercased()], target != collection.name {
+                collection.name = target
+            }
+        }
+        let specs = SeedLibrary.bundle(for: new).situations
+        for situation in (try? context.fetch(FetchDescriptor<Situation>())) ?? [] where situation.sourceRaw == PracticeSource.builtIn.rawValue {
+            guard let spec = specs.first(where: { $0.id == situation.externalID }) else { continue }
+            situation.title = spec.title
+            situation.detail = spec.detail
+        }
     }
 
     // MARK: Import
 
-    /// Names of the collections that come with the built-in library.
+    /// Names of the collections that come with the built-in library (both languages).
     static let builtInCollectionNames: Set<String> = Set(
-        MariaCSV.parse(SeedLibrary.csv).bundle.practices.flatMap(\.collections).map { $0.lowercased() }
+        (MariaCSV.parse(SeedLibrary.csv).bundle.practices + MariaCSV.parse(SeedLibrary.csvDE).bundle.practices)
+            .flatMap(\.collections).map { $0.lowercased() }
     )
 
     /// Re-seeding (`source == .builtIn`) only adds what is missing: it never revives hidden

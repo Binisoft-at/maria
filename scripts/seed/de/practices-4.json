@@ -1,0 +1,902 @@
+[
+ {
+  "practice_id": "walk-reset",
+  "kind": "movement",
+  "title": "Gehen & Neustart",
+  "subtitle": "10 Min. · Gehpause",
+  "text": "Geh ohne Ziel. Der Körper bewegt sich, die Gedanken dürfen schweifen.",
+  "collection": "Quick Resets",
+  "segments": [
+   {
+    "title": "Aufstehen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Steh auf. Das Handy bleibt in der Tasche. Geh los, ganz langsam.",
+    "caption": "Das Handy bleibt in der Tasche"
+   },
+   {
+    "title": "Gehen",
+    "kind": "activity",
+    "seconds": 480,
+    "breath": "",
+    "text": "Acht Minuten gehen. Du musst nirgendwo hin.",
+    "caption": "Du musst nirgendwo hin"
+   },
+   {
+    "title": "Ankommen",
+    "kind": "rest",
+    "seconds": 100,
+    "breath": "",
+    "text": "Bleib stehen. Drei langsame Atemzüge. [pause 12s] Was ist dein nächster Schritt? Nur einer. [pause 4s] Fang an.",
+    "caption": "Drei langsame Atemzüge · ein nächster Schritt"
+   }
+  ],
+  "cues": [
+   {
+    "at": 140,
+    "text": "Spür deine Füße. Ferse… abrollen… Zehen."
+   },
+   {
+    "at": 260,
+    "text": "Lass die Schultern sinken und die Arme schwingen."
+   },
+   {
+    "at": 380,
+    "text": "Nimm die Geräusche um dich herum wahr, nah und fern."
+   },
+   {
+    "at": 470,
+    "text": "Noch dreißig Sekunden. Mach dich auf den Rückweg."
+   }
+  ],
+  "notes": []
+ },
+ {
+  "practice_id": "box-breathing",
+  "kind": "breathing",
+  "title": "Box-Atmung",
+  "subtitle": "4 Min. · ein 4 · halten 4 · aus 4 · halten 4",
+  "text": "Piloten und Sportler nutzen sie, um unter Druck ruhig zu bleiben. Vier gleich lange Seiten.",
+  "collection": "Breathwork;Quick Resets",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Sitz aufrecht und locker. Wir atmen im Quadrat: vier Sekunden einatmen, vier halten, vier ausatmen, vier halten.",
+    "caption": ""
+   },
+   {
+    "title": "Box-Atmung",
+    "kind": "breathe",
+    "seconds": 192,
+    "breath": "4-4-4-4",
+    "text": "",
+    "caption": "Folge dem Kreis"
+   },
+   {
+    "title": "Nachspüren",
+    "kind": "rest",
+    "seconds": 28,
+    "breath": "",
+    "text": "Lass den Atem in seinen eigenen Rhythmus zurückfinden. [pause 2s] Spür nach, wie du dich fühlst.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "physiological-sigh",
+  "kind": "breathing",
+  "title": "Physiologischer Seufzer",
+  "subtitle": "2 Min. · der schnellste Weg zur Ruhe",
+  "text": "Doppeltes Einatmen öffnet die Lunge wieder, langes Ausatmen verlangsamt den Herzschlag. Der schnellste bekannte Weg, ruhig zu werden.",
+  "collection": "Breathwork;Quick Resets",
+  "segments": [
+   {
+    "title": "So geht's",
+    "kind": "speak",
+    "seconds": 12,
+    "breath": "",
+    "text": "Zweimal durch die Nase einatmen… dann lang und langsam durch den Mund ausatmen.",
+    "caption": ""
+   },
+   {
+    "title": "Seufzer",
+    "kind": "breathe",
+    "seconds": 99,
+    "breath": "2+1-0-6",
+    "text": "",
+    "caption": "Zweimal ein · lang aus"
+   },
+   {
+    "title": "Fertig",
+    "kind": "rest",
+    "seconds": 9,
+    "breath": "",
+    "text": "Gut. Das ist der schnellste Weg zurück zur Ruhe.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "morning-arrival",
+  "kind": "mindfulness",
+  "title": "Ankommen am Morgen",
+  "subtitle": "10 Min. · geerdet in den Tag",
+  "text": "Komm im Atem, im Körper und bei den Geräuschen an – und lass dann ein Wort für den Tag auftauchen.",
+  "collection": "Mornings",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Guten Morgen. Setz dich bequem hin… und schließ die Augen. [pause 3s] Noch musst du nichts in Ordnung bringen. Komm einfach an.",
+    "caption": ""
+   },
+   {
+    "title": "Atem",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Nimm deinen Atem wahr, ohne ihn zu verändern. [pause 3s] Die kühle Luft, die hereinströmt… die warme Luft, die hinausströmt.",
+    "caption": ""
+   },
+   {
+    "title": "Körper",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Spür jetzt den ganzen Körper auf einmal. Sein Gewicht. Seine Wärme. [pause 3s] Lass das Gesicht weich werden.",
+    "caption": ""
+   },
+   {
+    "title": "Geräusche",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Öffne deine Aufmerksamkeit für die Geräusche. Nah… und fern. [pause 3s] Lass sie kommen und gehen, wie das Wetter.",
+    "caption": ""
+   },
+   {
+    "title": "Ausrichtung",
+    "kind": "speak",
+    "seconds": 105,
+    "breath": "",
+    "text": "Frag dich leise: Wie möchte ich diesem Tag begegnen? [pause 4s] Lass ein Wort auftauchen. Such nicht danach.",
+    "caption": ""
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Halte dieses Wort ganz leicht. [pause 3s] Nimm einen tieferen Atemzug… und wenn du so weit bist, öffne die Augen.",
+    "caption": ""
+   }
+  ],
+  "cues": [
+   {
+    "at": 115,
+    "text": "Wenn die Gedanken wandern, ist das in Ordnung. Komm sanft zurück."
+   }
+  ],
+  "notes": []
+ },
+ {
+  "practice_id": "body-scan-sleep",
+  "kind": "sleep",
+  "title": "Body-Scan zum Einschlafen",
+  "subtitle": "15 Min. · im Liegen",
+  "text": "Wandere langsam von den Füßen bis zum Kopf. Jeder Teil wird schwer und warm. Schlaf ein, wann immer du magst.",
+  "collection": "Evenings & Sleep",
+  "segments": [
+   {
+    "title": "Zur Ruhe kommen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Leg dich hin oder lehn dich zurück. Lass dich vom Bett tragen. [pause 3s] Du musst nirgendwo anders sein. [pause 3s] Lass den Atem von selbst langsamer werden… länger beim Ausatmen.",
+    "caption": ""
+   },
+   {
+    "title": "Füße & Beine",
+    "kind": "speak",
+    "seconds": 150,
+    "breath": "",
+    "text": "Bring deine Aufmerksamkeit zu den Füßen. [pause 3s] Die Fersen… die Sohlen… die Zehen. [pause 4s] Lass sie schwer sein. [pause 5s] Jetzt die Waden… die Knie… die Oberschenkel. [pause 4s] Mit jedem Ausatmen sinken die Beine ein wenig tiefer.",
+    "caption": ""
+   },
+   {
+    "title": "Hüften & Bauch",
+    "kind": "speak",
+    "seconds": 150,
+    "breath": "",
+    "text": "Wandere hinauf zu den Hüften und zum unteren Rücken. [pause 4s] Lass das Becken ruhen. [pause 4s] Spür, wie sich der Bauch hebt… und senkt. [pause 5s] Du musst nichts einziehen. Lass ihn weich sein.",
+    "caption": ""
+   },
+   {
+    "title": "Brust & Rücken",
+    "kind": "speak",
+    "seconds": 150,
+    "breath": "",
+    "text": "Jetzt die Brust. Spür, wie sich die Rippen beim Einatmen weiten. [pause 4s] Der obere Rücken auf dem Bett. [pause 4s] Das Herz, das von selbst schlägt. Du musst nichts tun.",
+    "caption": ""
+   },
+   {
+    "title": "Arme & Hände",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Lass deine Aufmerksamkeit die Arme hinunterfließen. [pause 3s] Schultern… Ellbogen… Handgelenke. [pause 4s] Die Handflächen. Die Finger. Warm, schwer, still.",
+    "caption": ""
+   },
+   {
+    "title": "Nacken & Gesicht",
+    "kind": "speak",
+    "seconds": 150,
+    "breath": "",
+    "text": "Der Nacken darf jetzt loslassen. [pause 4s] Der Kiefer, locker. Die Zunge ruht. [pause 4s] Die Augen sinken zurück. Die Stirn wird glatt. [pause 5s] Sogar die Kopfhaut darf weich werden.",
+    "caption": ""
+   },
+   {
+    "title": "Ganzer Körper",
+    "kind": "speak",
+    "seconds": 120,
+    "breath": "",
+    "text": "Spür jetzt den ganzen Körper auf einmal, ein schweres, warmes Ganzes. [pause 5s] Wenn Gedanken kommen, lass sie wie Wolken vorüberziehen. [pause 5s] Auch diese Stimme darfst du jetzt loslassen. Schlaf gut.",
+    "caption": ""
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "racing-thoughts",
+  "kind": "anchor",
+  "title": "Erdung mit 5-4-3-2-1",
+  "subtitle": "4 Min. · bei Gedankenkarussell und Angst",
+  "text": "Hol die Aufmerksamkeit aus dem Kopf in die Sinne, einen nach dem anderen.",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Sehen",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Nenne fünf Dinge, die du sehen kannst. Langsam. [pause 15s]",
+    "caption": ""
+   },
+   {
+    "title": "Spüren",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Vier Dinge, die du spüren kannst. Der Stuhl. Deine Kleidung. Die Luft. [pause 12s]",
+    "caption": ""
+   },
+   {
+    "title": "Hören",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Drei Dinge, die du hören kannst. [pause 12s]",
+    "caption": ""
+   },
+   {
+    "title": "Riechen",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Zwei Dinge, die du riechen kannst… oder gern riechen würdest.",
+    "caption": ""
+   },
+   {
+    "title": "Schmecken",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Eine Sache, die du schmecken kannst.",
+    "caption": ""
+   },
+   {
+    "title": "Langes Ausatmen",
+    "kind": "breathe",
+    "seconds": 60,
+    "breath": "4-0-6-0",
+    "text": "Atme jetzt ein paar Mal lang aus.",
+    "caption": "Ein 4 · aus 6"
+   }
+  ],
+  "cues": [],
+  "notes": []
+ },
+ {
+  "practice_id": "zazen",
+  "kind": "meditation",
+  "title": "Zazen · Atemzüge zählen",
+  "subtitle": "12 Min. · Haltung, dann Stille",
+  "text": "Sitzmeditation, das Herz des Zen: eine aufrechte Haltung, der Atem tief im Bauch, und du zählst jedes Ausatmen von eins bis zehn – eine klassische erste Übung in Zen-Klöstern.",
+  "collection": "World Traditions",
+  "segments": [
+   {
+    "title": "Haltung",
+    "kind": "speak",
+    "seconds": 100,
+    "breath": "",
+    "text": "Setz dich auf die vordere Hälfte eines Kissens, eines Bänkchens oder eines Stuhls, die Knie möglichst tiefer als die Hüften. [pause 3s] Richte den Rücken auf, als würde dein Scheitel sanft zum Himmel streben. Zieh das Kinn etwas ein. [pause 2s] Die Ohren über den Schultern, die Nase über dem Nabel. [pause 3s] Leg die linke Hand auf die rechte, die Handflächen nach oben, die Daumenspitzen berühren sich leicht. Lass dieses Oval am Bauch ruhen. [pause 3s] Lippen und Zähne geschlossen, die Zunge ruht am Gaumen. [pause 2s] Die Augen halb offen, der Blick etwa einen Meter vor dir auf den Boden gesenkt, ohne zu fixieren.",
+    "caption": "Knie tiefer als die Hüften · Rücken aufrecht, Kinn eingezogen · linke Hand auf der rechten, Daumen berühren sich · Augen halb offen, Blick gesenkt"
+   },
+   {
+    "title": "Ankommen und zählen",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Pendle sanft hin und her, immer kleiner, bis du in der Mitte zur Ruhe kommst. [pause 4s] Atme einmal tief ein… und lass alles hinaus. [pause 3s] Atme jetzt natürlich und zähl jedes Ausatmen. Eins… zwei… bis zehn. Dann wieder bei eins. Wenn du dich verzählst oder bei vierzehn landest, fang einfach wieder bei eins an.",
+    "caption": "Ausatmen zählen, 1 bis 10 · verzählt? Wieder bei eins"
+   },
+   {
+    "title": "Zazen",
+    "kind": "timer",
+    "seconds": 540,
+    "breath": "",
+    "text": "",
+    "caption": "Jedes Ausatmen zählen, 1 bis 10 · verzählt? Wieder bei eins"
+   },
+   {
+    "title": "Ende des Sitzens",
+    "kind": "speak",
+    "seconds": 30,
+    "breath": "",
+    "text": "Lass das Zählen los. [pause 3s] Pendle sanft hin und her und streck langsam die Beine. Wenn du magst, leg die Handflächen aneinander und verneige dich.",
+    "caption": "Zählen loslassen · pendeln, langsam strecken · eine Verneigung (Gasshō), wenn du magst"
+   }
+  ],
+  "cues": [
+   {
+    "at": 240,
+    "text": "Verzählt? Fang wieder bei eins an."
+   },
+   {
+    "at": 420,
+    "text": "Rücken gerade… der Atem tief und leicht."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Zazen bedeutet „Sitzmeditation“. Die Anleitung zur Haltung folgt Dōgens Fukanzazengi (1227), das in Sōtō-Tempeln bis heute rezitiert wird. Das Zählen der Atemzüge (Susokukan) ist ein klassischer Einstieg; viele sitzen später ganz ohne Technik – Shikantaza, „nur sitzen“."
+   },
+   {
+    "title": "Wenn das Sitzen schmerzt",
+    "text": "Nimm lieber einen Stuhl oder ein Meditationsbänkchen, statt dich in den Lotussitz zu zwingen. Es ist in Ordnung, dich leise zu bewegen, um echten Schmerz zu lindern – es geht darum, aufrecht und wach zu sein, nicht darum, zu leiden."
+   },
+   {
+    "title": "Zum Weiterlesen",
+    "text": "Shunryu Suzuki, Zen-Geist Anfänger-Geist (Original: Zen Mind, Beginner’s Mind, 1970)."
+   }
+  ]
+ },
+ {
+  "practice_id": "yoga-nidra",
+  "kind": "body_scan",
+  "title": "Yoga Nidra · Yogischer Schlaf",
+  "subtitle": "20 Min. · tiefe Ruhe, waches Bewusstsein",
+  "text": "Yogischer Schlaf, in den 1960er-Jahren von Swami Satyananda Saraswati aus älteren tantrischen Praktiken systematisiert: Lieg still und folge der Stimme durch Vorsatz, Körper, Atem, Empfindungen und Bilder – der Körper ruht tief, während das Bewusstsein wach bleibt.",
+  "collection": "World Traditions;Evenings & Sleep",
+  "segments": [
+   {
+    "title": "Hinlegen",
+    "kind": "speak",
+    "seconds": 90,
+    "breath": "",
+    "text": "Leg dich auf den Rücken, die Beine leicht auseinander, die Arme etwas vom Körper entfernt, die Handflächen nach oben. [pause 3s] Nimm ein Kissen oder eine Decke, wenn du magst. Rück dich zurecht, bis du ganz still liegen kannst. [pause 4s] Schließ die Augen. [pause 3s] Sag dir innerlich: Ich übe Yoga Nidra. Ich bleibe wach und höre zu. [pause 3s] Von jetzt an folgst du nur noch der Stimme.",
+    "caption": "Auf dem Rücken, Handflächen nach oben · ganz still · „Ich bleibe wach und höre zu“"
+   },
+   {
+    "title": "Geräusche",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Werde dir der Geräusche bewusst. Die entferntesten Geräusche, die du hören kannst. [pause 5s] Geräusche, die etwas näher sind. [pause 5s] Geräusche in diesem Raum. [pause 4s] Spür jetzt den Körper auf dem Boden und alle Stellen, an denen er aufliegt.",
+    "caption": "Ferne Geräusche · nahe Geräusche · der Körper auf dem Boden"
+   },
+   {
+    "title": "Sankalpa",
+    "kind": "speak",
+    "seconds": 80,
+    "breath": "",
+    "text": "Fasse jetzt dein Sankalpa, deinen Vorsatz. [pause 2s] Ein kurzer, positiver Satz in der Gegenwartsform, über etwas, das dir wirklich wichtig ist. Zum Beispiel: Ich bin ruhig und gelassen. [pause 4s] Sprich ihn dreimal innerlich, mit Gefühl.",
+    "caption": "Sankalpa: ein kurzer, positiver Vorsatz · dreimal innerlich sprechen"
+   },
+   {
+    "title": "Rechte Seite",
+    "kind": "speak",
+    "seconds": 85,
+    "breath": "",
+    "text": "Jetzt wandert die Aufmerksamkeit durch den Körper. Hör den Namen, spür die Stelle, und beweg dich nicht. [pause 2s] Rechter Daumen. [pause 1s] Zeigefinger. [pause 1s] Mittelfinger. [pause 1s] Ringfinger. [pause 1s] Kleiner Finger. [pause 1s] Handfläche. [pause 1s] Handrücken. [pause 1s] Handgelenk. [pause 1s] Unterarm. [pause 1s] Ellbogen. [pause 1s] Oberarm. [pause 1s] Schulter. [pause 1s] Achselhöhle. [pause 1s] Rechte Taille. [pause 1s] Rechte Hüfte. [pause 1s] Oberschenkel. [pause 1s] Knie. [pause 1s] Wade. [pause 1s] Knöchel. [pause 1s] Ferse. [pause 1s] Fußsohle. [pause 1s] Fußrücken. [pause 1s] Große Zehe. [pause 1s] Zweite Zehe. [pause 1s] Dritte Zehe. [pause 1s] Vierte Zehe. [pause 1s] Kleine Zehe.",
+    "caption": "Den Namen hören · die Stelle spüren · nicht bewegen"
+   },
+   {
+    "title": "Linke Seite",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Linker Daumen. [pause 1s] Zeigefinger. [pause 1s] Mittelfinger. [pause 1s] Ringfinger. [pause 1s] Kleiner Finger. [pause 1s] Handfläche. [pause 1s] Handrücken. [pause 1s] Handgelenk. [pause 1s] Unterarm. [pause 1s] Ellbogen. [pause 1s] Oberarm. [pause 1s] Schulter. [pause 1s] Achselhöhle. [pause 1s] Linke Taille. [pause 1s] Linke Hüfte. [pause 1s] Oberschenkel. [pause 1s] Knie. [pause 1s] Wade. [pause 1s] Knöchel. [pause 1s] Ferse. [pause 1s] Fußsohle. [pause 1s] Fußrücken. [pause 1s] Große Zehe. [pause 1s] Zweite Zehe. [pause 1s] Dritte Zehe. [pause 1s] Vierte Zehe. [pause 1s] Kleine Zehe.",
+    "caption": "Den Namen hören · die Stelle spüren"
+   },
+   {
+    "title": "Rücken und Vorderseite",
+    "kind": "speak",
+    "seconds": 95,
+    "breath": "",
+    "text": "Jetzt der Rücken. [pause 1s] Rechtes Schulterblatt. [pause 1s] Linkes Schulterblatt. [pause 1s] Rechte Gesäßhälfte. [pause 1s] Linke Gesäßhälfte. [pause 1s] Die Wirbelsäule. [pause 1s] Der ganze Rücken. [pause 2s] Jetzt die Vorderseite. [pause 1s] Scheitel. [pause 1s] Stirn. [pause 1s] Rechte Augenbraue. [pause 1s] Linke Augenbraue. [pause 1s] Der Raum zwischen den Augenbrauen. [pause 1s] Rechtes Auge. [pause 1s] Linkes Auge. [pause 1s] Rechtes Ohr. [pause 1s] Linkes Ohr. [pause 1s] Rechte Wange. [pause 1s] Linke Wange. [pause 1s] Nase. [pause 1s] Nasenspitze. [pause 1s] Oberlippe. [pause 1s] Unterlippe. [pause 1s] Kinn. [pause 1s] Kehle. [pause 1s] Rechte Brustseite. [pause 1s] Linke Brustseite. [pause 1s] Brustmitte. [pause 1s] Nabel. [pause 1s] Bauch. [pause 1s] Unterbauch.",
+    "caption": "Der Rücken · das Gesicht · die Vorderseite des Körpers"
+   },
+   {
+    "title": "Ganzer Körper",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Das ganze rechte Bein. [pause 1s] Das ganze linke Bein. [pause 1s] Beide Beine. [pause 1s] Der ganze rechte Arm. [pause 1s] Der ganze linke Arm. [pause 1s] Beide Arme. [pause 1s] Der ganze Rücken. [pause 1s] Die ganze Vorderseite. [pause 1s] Der Kopf. [pause 2s] Der ganze Körper. [pause 2s] Der ganze Körper. [pause 2s] Der ganze Körper.",
+    "caption": "Der ganze Körper"
+   },
+   {
+    "title": "Atem",
+    "kind": "speak",
+    "seconds": 235,
+    "breath": "",
+    "text": "Nimm jetzt deinen natürlichen Atem wahr. Verändere ihn nicht. [pause 4s] Spür, wie sich der Bauch hebt und senkt. [pause 4s] Zähl jetzt die Atemzüge still rückwärts, von siebenundzwanzig bis eins. Siebenundzwanzig, einatmen. Siebenundzwanzig, ausatmen. Sechsundzwanzig, einatmen. Sechsundzwanzig, ausatmen. Und so weiter. [pause 3s] Wenn du dich verzählst, beginne wieder bei siebenundzwanzig.",
+    "caption": "Rückwärts zählen: „27 einatmen, 27 ausatmen, 26 …“"
+   },
+   {
+    "title": "Gegensätze",
+    "kind": "speak",
+    "seconds": 150,
+    "breath": "",
+    "text": "Lass jetzt das Zählen los. [pause 2s] Wecke das Gefühl von Schwere. Der Körper ist schwer, er sinkt in den Boden. [pause 10s] Schwere Arme… schwere Beine… ein schwerer Kopf. [pause 12s] Jetzt Leichtigkeit. Der Körper ist leicht, als könnte er vom Boden aufschweben. [pause 14s] Jetzt Kälte. Erinnere dich an das Gefühl von Kälte, an einen Winterwind auf deiner Haut. [pause 14s] Und jetzt Wärme. Die Wärme der Sonne oder eines warmen Bades. [pause 14s]",
+    "caption": "Schwere · Leichtigkeit · Kälte · Wärme"
+   },
+   {
+    "title": "Bilder",
+    "kind": "speak",
+    "seconds": 165,
+    "breath": "",
+    "text": "Jetzt werden nacheinander Bilder genannt. Lass jedes, so gut es geht, mühelos entstehen. [pause 4s] Eine Kerzenflamme. [pause 4s] Ein hoher Baum im Wind. [pause 4s] Ein sternklarer Nachthimmel. [pause 4s] Wellen an einem langen Strand. [pause 4s] Ein schneebedeckter Berg. [pause 4s] Eine Lotusblüte auf einem stillen See. [pause 4s] Regen an einer Fensterscheibe. [pause 4s] Ein Tempel bei Sonnenaufgang. [pause 4s] Ein Vollmond. [pause 4s] Dein eigener Körper, wie er hier liegt, ganz in Ruhe. [pause 6s] Lass die Bilder jetzt los. Betrachte den dunklen Raum vor deinen geschlossenen Augen.",
+    "caption": "Jedes Bild mühelos entstehen lassen"
+   },
+   {
+    "title": "Noch einmal Sankalpa",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Erinnere dich jetzt an dein Sankalpa, denselben Vorsatz wie am Anfang. [pause 2s] Wiederhole ihn dreimal, mit ganzem Gefühl.",
+    "caption": "Dein Sankalpa dreimal wiederholen"
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Hol deine Aufmerksamkeit langsam zurück. [pause 2s] Nimm den natürlichen Atem wahr. [pause 3s] Spür den Körper auf dem Boden. [pause 3s] Hör die Geräusche, stell dir den Raum vor. [pause 4s] Beweg langsam Finger und Zehen. [pause 3s] Streck dich, wie du magst. [pause 4s] Wenn du so weit bist, roll dich zur Seite und setz dich langsam auf. [pause 3s] Yoga Nidra ist jetzt beendet. [pause 2s] Hari Om Tat Sat.",
+    "caption": "Atem · Körper · Raum · bewegen, strecken, zur Seite rollen · langsam aufsetzen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 690,
+    "text": "Zähl langsam weiter. Wenn du bei eins ankommst, ruh einfach im Atem."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Swami Satyananda Saraswati von der Bihar School of Yoga entwickelte Yoga Nidra in den 1960er-Jahren aus tantrischen Praktiken wie Nyāsa und beschrieb es in seinem Buch Yoga Nidra (1976). Die Abfolge – Sankalpa, Rotation durch den Körper, Atem, gegensätzliche Empfindungen, Bilder, wieder Sankalpa – stammt von ihm, ebenso der Abschluss „Hari Om Tat Sat“."
+   },
+   {
+    "title": "Auch NSDR genannt",
+    "text": "Angeleitete Tiefenentspannung wie diese heißt auch NSDR, „non-sleep deep rest“ (tiefe Ruhe ohne Schlaf) – ein Begriff, den Andrew Huberman bekannt gemacht hat. Eine kleine PET-Studie (Kjaer et al. 2002) fand während Yoga Nidra eine erhöhte Dopaminausschüttung im Striatum."
+   },
+   {
+    "title": "Am Abend",
+    "text": "Ziel der Übung ist, wach zu bleiben, während der Körper ruht. Abends im Bett darfst du aber ruhig einschlafen – du kannst vor dem Zurückkommen aufhören. Behalte dasselbe Sankalpa über Wochen bei; in der Tradition schlägt es durch Wiederholung Wurzeln."
+   }
+  ]
+ },
+ {
+  "practice_id": "zhan-zhuang",
+  "kind": "movement",
+  "title": "Zhan Zhuang · Stehen wie ein Baum",
+  "subtitle": "8 Min. · still stehen, Arme gerundet",
+  "text": "Die Stehübung, auf der Chinas innere Kampfkünste und das Qigong aufbauen – Zhan Zhuang heißt „Stehen wie ein Pfahl“: Bleib in einer stillen, runden Haltung, als würdest du einen Baum umarmen, und lass den Körper sinken und sich entspannen, während die Beine arbeiten.",
+  "collection": "World Traditions;Mornings",
+  "segments": [
+   {
+    "title": "Stehen",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Stell die Füße parallel, schulterbreit auseinander. [pause 3s] Lass die Knie locker und leicht gebeugt. [pause 3s] Lass das Steißbein sinken, als würdest du dich gleich auf einen hohen Hocker setzen. [pause 3s] Stell dir einen Faden vor, der deinen Scheitel sanft nach oben zieht: der Nacken lang, das Kinn leicht eingezogen. Die Arme hängen locker an den Seiten.",
+    "caption": "Füße schulterbreit · Knie weich · Steißbein sinkt · Scheitel nach oben · Arme locker"
+   },
+   {
+    "title": "Sinken lassen",
+    "kind": "rest",
+    "seconds": 45,
+    "breath": "",
+    "text": "Atme natürlich durch die Nase. Lass dein Gewicht durch die Fußsohlen in den Boden sinken.",
+    "caption": "Durch die Nase atmen · das Gewicht sinkt in den Boden"
+   },
+   {
+    "title": "Den Baum umarmen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Heb jetzt langsam die Arme vor dir, als würdest du einen großen Baum umarmen. [pause 3s] Die Hände auf Brusthöhe, die Handflächen zu dir, die Finger leicht gespreizt. [pause 3s] Die Ellbogen etwas tiefer als die Handgelenke. Die Schultern unten. Lass Raum unter den Armen, als läge in jeder Achsel ein kleiner Ballon.",
+    "caption": "Arme rund, als würdest du einen Baum umarmen · Hände auf Brusthöhe · Schultern unten"
+   },
+   {
+    "title": "Still stehen",
+    "kind": "activity",
+    "seconds": 240,
+    "breath": "",
+    "text": "Bleib jetzt so. [pause 2s] Außen still, innen entspannt.",
+    "caption": "Außen still, innen entspannt · Arme jederzeit senken"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Senk langsam die Arme. [pause 3s] Leg beide Hände übereinander auf den Unterbauch. [pause 3s] Steh ruhig da und spür den Körper. [pause 8s] Wärme, Kribbeln, Schwere… was auch immer da ist.",
+    "caption": "Arme sinken · Hände auf den Unterbauch · den Körper spüren"
+   },
+   {
+    "title": "Ausschütteln",
+    "kind": "rest",
+    "seconds": 40,
+    "breath": "",
+    "text": "Schüttle jetzt sanft Beine und Arme aus und geh ein paar Schritte.",
+    "caption": "Ausschütteln · ein paar Schritte gehen"
+   }
+  ],
+  "cues": [
+   {
+    "at": 200,
+    "text": "Lass die Schultern sinken. Die Ellbogen schwer."
+   },
+   {
+    "at": 265,
+    "text": "Wenn die Beine zittern, ist das normal. Atme weiter. Streck die Knie ein wenig, wenn du es brauchst."
+   },
+   {
+    "at": 330,
+    "text": "Entspann das Gesicht. Lass den Atem bis in den Bauch sinken."
+   }
+  ],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "Zhan Zhuang (站桩) ist die Grundlage des Yiquan, das Wang Xiangzhai im 20. Jahrhundert begründete, und vieler Tai-Chi- und Kung-Fu-Stile. Im Westen bekannt wurde es vor allem durch Lam Kam Chuens Buch The Way of Energy (1991)."
+   },
+   {
+    "title": "Sicherheit",
+    "text": "Fang kurz an und steigere dich langsam. Zitternde Beine und warme Hände sind normal, stechender Schmerz nicht. Halte die Knie hinter den Zehenspitzen. Wenn dir schwindlig wird, senk die Arme oder setz dich hin. Bei Knieproblemen oder hohem Blutdruck: steh etwas höher, halte die Arme tiefer und übe kürzer."
+   }
+  ]
+ },
+ {
+  "practice_id": "performance-rehearsal",
+  "kind": "visualization",
+  "title": "Mentale Generalprobe",
+  "subtitle": "6 Min. · vor Wettkampf, Präsentation oder Prüfung",
+  "text": "Spiel das Ereignis im Kopf durch, als würde es gerade passieren – aus der Ich-Perspektive, in echtem Tempo, mit allen Sinnen –, auch einen Fehler und wie du dich wieder fängst. Mentales Training verbessert die Leistung, am meisten, wenn es der Wirklichkeit nahekommt (Driskell et al. 1994; Holmes & Collins 2001).",
+  "collection": "Visualize",
+  "segments": [
+   {
+    "title": "Position einnehmen",
+    "kind": "speak",
+    "seconds": 35,
+    "breath": "",
+    "text": "Nimm, wenn möglich, schon die echte Haltung ein. Stehend, am Tisch sitzend, mit Schläger oder Notizen in der Hand. [pause 3s] Augen geschlossen oder der Blick weich. [pause 2s] Ein langsamer Atemzug.",
+    "caption": "Die echte Haltung einnehmen · in die Hand nehmen, was du halten wirst"
+   },
+   {
+    "title": "Dein Neustart",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Leg zuerst deinen Neustart fest: ein Atemzug, ein Stichwort, nächster Punkt. [pause 2s] Wähl ein kurzes Stichwort. Ruhig… jetzt… weiter… oder dein eigenes.",
+    "caption": "Neustart = ein Atemzug · ein Stichwort · nächster Punkt"
+   },
+   {
+    "title": "Der Ort",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Sieh den Ort, an dem es passieren wird, mit deinen eigenen Augen. [pause 3s] Das Licht. Die Geräusche. Die Temperatur. Wer da ist. [pause 8s] Spür dort deine Füße auf dem Boden.",
+    "caption": "Mit deinen eigenen Augen · Licht, Geräusche, Menschen"
+   },
+   {
+    "title": "Vor dem Start",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Noch eine Minute bis zum Beginn. Spür die Aufregung. Ein schnellerer Herzschlag, vielleicht angespannte Hände. [pause 4s] Das ist Energie. Sie zeigt: Es ist dir wichtig.",
+    "caption": "Aufregung ist Energie"
+   },
+   {
+    "title": "Beginn",
+    "kind": "speak",
+    "seconds": 80,
+    "breath": "",
+    "text": "Jetzt geht es los. In echtem Tempo, nicht in Zeitlupe. [pause 2s] Der erste Punkt, der erste Satz, die erste Frage. [pause 4s] Sieh es, hör es, spür, wie dein Körper es gut macht.",
+    "caption": "Echtes Tempo · sehen, hören, spüren"
+   },
+   {
+    "title": "Ein Fehler",
+    "kind": "speak",
+    "seconds": 55,
+    "breath": "",
+    "text": "Etwas geht schief. Ein Fehlschuss, ein fehlendes Wort, ein Aussetzer. [pause 4s] Spür den Schreck. [pause 3s] Jetzt dein Neustart. Ein Atemzug… dein Stichwort… nächster Punkt.",
+    "caption": "Fehler → ein Atemzug · Stichwort · nächster Punkt"
+   },
+   {
+    "title": "Zurück im Rhythmus",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Sieh dich wieder im Rhythmus. Der nächste Teil gelingt. [pause 3s] Mach weiter bis zum Ende, in echtem Tempo.",
+    "caption": "Wieder im Rhythmus · bis zum Ende"
+   },
+   {
+    "title": "Abschluss",
+    "kind": "speak",
+    "seconds": 25,
+    "breath": "",
+    "text": "Geschafft. Nimm wahr, was du gut gemacht hast und wie du nach dem Fehler zurückgefunden hast. [pause 5s] Öffne die Augen. Du bist bereit.",
+    "caption": "Du bist bereit"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "PETTLEP",
+    "text": "Sportpsychologen nutzen die PETTLEP-Checkliste für Vorstellungstraining, das sich auf den Ernstfall überträgt: Physical (deine echte Haltung), Environment (Umgebung), Task (Aufgabe), Timing (echtes Tempo), Learning (anpassen, während du besser wirst), Emotion (die Aufregung einbeziehen) und Perspective (mit deinen eigenen Augen) (Holmes & Collins 2001)."
+   },
+   {
+    "title": "Den Neustart üben",
+    "text": "Wer sich nur einen perfekten Ablauf vorstellt, ist schlecht vorbereitet. Wenn du einen Fehler und einen schnellen Neustart probst – ein Atemzug, ein Stichwort, nächster Punkt –, hast du etwas Geübtes, auf das du zurückgreifen kannst."
+   },
+   {
+    "title": "Wirkt das?",
+    "text": "Eine Metaanalyse zeigte, dass mentales Training die Leistung zuverlässig verbessert – etwas weniger als körperliches Training und am besten in Kombination damit (Driskell, Copper & Moran 1994)."
+   }
+  ]
+ },
+ {
+  "practice_id": "confidence-anchor",
+  "kind": "visualization",
+  "title": "Erinnere dich an einen Erfolg",
+  "subtitle": "5 Min. · einen Erfolg nacherleben, das Gefühl behalten",
+  "text": "Erlebe einen Moment noch einmal, in dem du etwas Schweres gut gemeistert hast, spür ihn im Körper und verbinde ihn mit einer kleinen Geste. Deine eigenen früheren Erfolge sind die stärkste Quelle für Selbstvertrauen (Bandura 1997).",
+  "collection": "Visualize",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 25,
+    "breath": "",
+    "text": "Sitz aufrecht und schließ die Augen. [pause 2s] Ein etwas langsamerer Atemzug.",
+    "caption": "Aufrecht sitzen · ein langsamer Atemzug"
+   },
+   {
+    "title": "Einen Erfolg wählen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Erinnere dich an einen Moment, in dem du etwas Schweres gut gemeistert hast. Groß oder klein. Ein Vortrag, ein gelöstes Problem, ein Tag, an dem du durchgehalten hast. [pause 10s] Wähl einen aus.",
+    "caption": "Etwas Schweres, das du gut gemeistert hast"
+   },
+   {
+    "title": "Wieder dort sein",
+    "kind": "speak",
+    "seconds": 60,
+    "breath": "",
+    "text": "Geh dorthin zurück. Sieh es mit deinen eigenen Augen. [pause 3s] Wo bist du? Wer ist da? Was hörst du?",
+    "caption": "Mit deinen eigenen Augen · wo, wer, was du hörst"
+   },
+   {
+    "title": "Was du getan hast",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Achte darauf, was du wirklich getan hast. Die Anstrengung. Die Entscheidungen. Der Moment, in dem du drangeblieben bist.",
+    "caption": "Deine Anstrengung · deine Entscheidungen"
+   },
+   {
+    "title": "Das Gefühl",
+    "kind": "speak",
+    "seconds": 50,
+    "breath": "",
+    "text": "Spür jetzt das Gefühl. Wo sitzt es in deinem Körper? Vielleicht in der Brust, in den Schultern, in deiner Haltung. [pause 6s] Lass es ein wenig wachsen.",
+    "caption": "Wo ist das Gefühl? · lass es wachsen"
+   },
+   {
+    "title": "Verankern",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Wenn das Gefühl am stärksten ist, drück Daumen und Zeigefinger zusammen. [pause 3s] Halten… und spüren. [pause 8s] Loslassen. [pause 3s] Noch einmal. Daumen und Zeigefinger… spüren… [pause 8s] und lösen.",
+    "caption": "Daumen und Zeigefinger drücken · spüren · lösen"
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 25,
+    "breath": "",
+    "text": "Atme einmal durch. Öffne die Augen. [pause 2s] Wenn du es das nächste Mal brauchst, drück Daumen und Zeigefinger zusammen und erinnere dich.",
+    "caption": "Daumen und Zeigefinger = erinnern"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Warum an einen Erfolg erinnern",
+    "text": "Albert Bandura fand heraus, dass eigene Erfolgserfahrungen (mastery experiences) die stärkste Quelle für die Überzeugung sind, etwas schaffen zu können (Bandura 1977; Bandura 1997). Wenn du eine davon im Detail nacherlebst, holst du dir diesen Beweis zurück ins Gedächtnis."
+   },
+   {
+    "title": "Die Geste",
+    "text": "Das Drücken von Daumen und Zeigefinger hat keine eigene Kraft. Es ist eine Erinnerungshilfe: Ein paarmal zusammen mit dem Gefühl geübt, wird es zu einem schnellen Weg, die Erinnerung vor einem schwierigen Moment wachzurufen."
+   }
+  ]
+ },
+ {
+  "practice_id": "focus-primer",
+  "kind": "focus",
+  "title": "Fokus-Einstimmung",
+  "subtitle": "3 Min. · vor konzentrierter Arbeit",
+  "text": "Räum den Tisch frei, setz dich aufrecht hin, zähl zehn Atemzüge, benenne die eine Aufgabe und ihren ersten Schritt – dann leg los. Schon eine einzige kurze Meditation verbesserte bei Anfängern die Aufmerksamkeit (Norris et al. 2018).",
+  "collection": "Focus;Quick Resets",
+  "segments": [
+   {
+    "title": "Freiräumen",
+    "kind": "activity",
+    "seconds": 25,
+    "breath": "",
+    "text": "Schließ alles, was du für diesen Arbeitsblock nicht brauchst. Das Handy außer Sichtweite.",
+    "caption": "Andere Tabs schließen · Handy außer Sicht · Mitteilungen aus"
+   },
+   {
+    "title": "Haltung",
+    "kind": "speak",
+    "seconds": 15,
+    "breath": "",
+    "text": "Sitz aufrecht. Die Füße auf dem Boden. Schließ die Augen oder lass den Blick auf dem Tisch ruhen.",
+    "caption": "Aufrecht sitzen · Füße auf dem Boden"
+   },
+   {
+    "title": "Zehn Atemzüge",
+    "kind": "rest",
+    "seconds": 80,
+    "breath": "",
+    "text": "Zähl jetzt zehn Atemzüge. Einatmen… ausatmen… eins. Einatmen… ausatmen… zwei. Bis zehn. Wenn du dich verzählst, fang wieder bei eins an.",
+    "caption": "Zehn Atemzüge zählen · verzählt? Wieder bei eins"
+   },
+   {
+    "title": "Eine Aufgabe",
+    "kind": "speak",
+    "seconds": 40,
+    "breath": "",
+    "text": "Öffne die Augen. Benenne die eine Aufgabe für diesen Block. Nur eine. [pause 5s] Jetzt ihren allerersten Schritt. Klein und greifbar. Die Datei öffnen. Die Überschrift schreiben.",
+    "caption": "Eine Aufgabe · ihr erster greifbarer Schritt"
+   },
+   {
+    "title": "Loslegen",
+    "kind": "speak",
+    "seconds": 20,
+    "breath": "",
+    "text": "Öffne sie jetzt. [pause 3s] Fang mit diesem ersten Schritt an. Alles andere kann warten.",
+    "caption": "Öffnen · loslegen"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Warum eine Einstimmung",
+    "text": "Schon eine einzige kurze angeleitete Meditation verbesserte die Aufmerksamkeit bei Menschen, die noch nie meditiert hatten (Norris et al. 2018). Das Zählen der Atemzüge gibt dem Geist eine einfache Aufgabe, bevor die eigentliche beginnt."
+   },
+   {
+    "title": "Eine Aufgabe, ein erster Schritt",
+    "text": "Wer direkt aus einer anderen Aufgabe einsteigt, nimmt einen „Aufmerksamkeitsrückstand“ mit, der der nächsten Aufgabe schadet (Leroy 2009). Alles andere zu schließen und eine Aufgabe samt erstem Schritt zu benennen, gibt der Aufmerksamkeit ein einziges Ziel."
+   }
+  ]
+ },
+ {
+  "practice_id": "rain",
+  "kind": "mindfulness",
+  "title": "RAIN für schwere Gefühle",
+  "subtitle": "8 Min. · erkennen, annehmen, erforschen, nähren",
+  "text": "Begegne einem schweren Gefühl in vier Schritten: Recognize (erkennen), Allow (annehmen), Investigate (freundlich erforschen), Nurture (nähren). Wenn du dich einem Gefühl fürsorglich zuwendest, lockert es seinen Griff – und schon das Benennen beruhigt die Alarmreaktion des Gehirns (Lieberman et al. 2007).",
+  "collection": "Anchors",
+  "segments": [
+   {
+    "title": "Ankommen",
+    "kind": "speak",
+    "seconds": 45,
+    "breath": "",
+    "text": "Setz dich bequem hin und schließ die Augen. [pause 3s] Atme ein paar Mal langsam ein und aus. [pause 8s] Ruf dir eine Situation in Erinnerung, die dich in letzter Zeit belastet. Nicht die schwerste.",
+    "caption": "Eine Situation, die dich belastet · nicht die schwerste"
+   },
+   {
+    "title": "Erkennen",
+    "kind": "speak",
+    "seconds": 75,
+    "breath": "",
+    "text": "Erkennen. Was geschieht gerade in dir? [pause 5s] Benenne es sanft. Angst… Schmerz… Wut… Scham… Traurigkeit. [pause 6s] Nur ein Wort. Es ist in Ordnung, wenn es mehr als eins ist.",
+    "caption": "R · Erkennen · benennen"
+   },
+   {
+    "title": "Annehmen",
+    "kind": "speak",
+    "seconds": 80,
+    "breath": "",
+    "text": "Annehmen. Lass es da sein, genau so, wie es ist. Du musst es weder mögen noch ändern. [pause 5s] Vielleicht flüsterst du: Das gehört dazu… oder einfach: Ja. [pause 6s] Atme, und lass es da sein.",
+    "caption": "A · Annehmen · da sein lassen"
+   },
+   {
+    "title": "Erforschen",
+    "kind": "speak",
+    "seconds": 100,
+    "breath": "",
+    "text": "Erforschen, mit Freundlichkeit. Wo spürst du es in deinem Körper? [pause 8s] Wie fühlt es sich an? Eng, schwer, heiß, leer? [pause 8s] Frag das Gefühl: Was glaubst du gerade? Was brauchst du von mir?",
+    "caption": "I · Freundlich erforschen · was braucht es?"
+   },
+   {
+    "title": "Nähren",
+    "kind": "speak",
+    "seconds": 100,
+    "breath": "",
+    "text": "Nähren. Spür, was dieser verletzte Teil in dir braucht. Zuspruch? Vergebung? Nähe? [pause 6s] Schenk es ihm. Eine Hand auf dem Herzen. Ein paar freundliche Worte. Ich bin da. Es ist in Ordnung. [pause 8s] Oder stell dir vor, jemand, der dich liebt, schenkt es dir.",
+    "caption": "N · Nähren · schenken, was gebraucht wird"
+   },
+   {
+    "title": "Nach dem Regen",
+    "kind": "speak",
+    "seconds": 65,
+    "breath": "",
+    "text": "Lass jetzt alles Tun los. [pause 4s] Ruh in dem Raum, der bleibt. [pause 6s] Spür, wer du bist, wenn du nicht im Gefühl gefangen bist.",
+    "caption": "Im Raum ruhen, der bleibt"
+   },
+   {
+    "title": "Zurückkommen",
+    "kind": "speak",
+    "seconds": 15,
+    "breath": "",
+    "text": "Wenn du so weit bist, öffne die Augen.",
+    "caption": "Öffne die Augen"
+   }
+  ],
+  "cues": [],
+  "notes": [
+   {
+    "title": "Herkunft",
+    "text": "RAIN wurde zuerst von der Meditationslehrerin Michele McDonald gelehrt und von Tara Brach weiterentwickelt (Brach 2019, Radical Compassion). Die vier Schritte helfen dir, nicht länger gegen ein Gefühl anzukämpfen, sondern ihm mit Fürsorge zu begegnen."
+   },
+   {
+    "title": "Benennen hilft",
+    "text": "Ein Gefühl in Worte zu fassen – „das ist Angst“ – verringerte in einer Studie mit Hirnscans die Aktivität der Amygdala, der Alarmzentrale des Gehirns (Lieberman et al. 2007)."
+   },
+   {
+    "title": "Behutsam vorgehen",
+    "text": "Fang mit einer mittelgroßen Schwierigkeit an, nicht mit der schwersten. Wenn ein Gefühl überwältigend wird, öffne die Augen, spür deine Füße und atme ein paar Mal lang aus."
+   }
+  ]
+ }
+]

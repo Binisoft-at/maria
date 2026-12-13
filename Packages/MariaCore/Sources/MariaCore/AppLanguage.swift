@@ -44,7 +44,14 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    public var locale: Locale { Locale(identifier: rawValue) }
+    /// The language with the device's region ("de_AT", "en_US") so dates and numbers stay local.
+    public var locale: Locale {
+        let parts = Locale.current.identifier.split(whereSeparator: { $0 == "_" || $0 == "-" })
+        if parts.count > 1, let region = parts.last, region.count == 2 {
+            return Locale(identifier: "\(rawValue)_\(region.uppercased())")
+        }
+        return Locale(identifier: rawValue)
+    }
 
     /// Spoken German takes longer per word than English (timing estimates).
     public var paceFactor: Double {
@@ -121,5 +128,36 @@ enum NumberWords {
         guard !cleaned.isEmpty else { return false }
         if cleaned.allSatisfy({ $0.isASCII && $0.isNumber }) { return true }
         return recognized.contains(cleaned)
+    }
+}
+
+extension SeedLibrary {
+    /// The built-in library in a language.
+    public static func csv(for language: AppLanguage) -> String {
+        language == .de ? csvDE : csv
+    }
+
+    /// The built-in library in a language, with ids that stay the same across languages
+    /// (situations are named by their English title, so a language switch updates them instead of adding new ones).
+    public static func bundle(for language: AppLanguage) -> ImportBundle {
+        var bundle = MariaCSV.parse(csv(for: language)).bundle
+        guard language != .en else { return bundle }
+        let english = MariaCSV.parse(csv).bundle
+        for index in bundle.situations.indices where index < english.situations.count {
+            bundle.situations[index].id = english.situations[index].id
+        }
+        return bundle
+    }
+
+    /// Built-in collection names: English name → name in the language (same practices, same order).
+    public static func collectionNames(for language: AppLanguage) -> [String: String] {
+        guard language != .en else { return [:] }
+        let english = MariaCSV.parse(csv).bundle.practices
+        let localized = MariaCSV.parse(csv(for: language)).bundle.practices
+        var map: [String: String] = [:]
+        for (a, b) in zip(english, localized) where a.id == b.id {
+            for (en, other) in zip(a.collections, b.collections) { map[en] = other }
+        }
+        return map
     }
 }

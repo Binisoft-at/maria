@@ -42,10 +42,10 @@ add(practice("ultra-rest-short", "Ultra-Rest · Short Break", "8 min · after 50
              symbol="cup.and.saucer", color="stillwater", priority="3"),
     [
         seg("Next step on paper", "speak", 15,
-            "Write down the next step of your task. [pause 6s] Phone face down. Eyes off the screen.",
+            "Write down your next step. [pause 6s] Phone face down. Eyes off the screen.",
             "Write the next step on paper – then your mind can drop it."),
         seg("Release", "speak", 30,
-            "Release. Two short inhales through the nose… and one long exhale. [pause 4s] Once more. [pause 4s] Drop the shoulders. Unclench the jaw. Soften the eyes and the tongue. Let the body feel heavy.",
+            "Release. Two short inhales through the nose… one long exhale. [pause 4s] Once more. [pause 4s] Shoulders down. Jaw loose. Soften eyes and tongue. Let the body feel heavy.",
             "2–3 slow sighs · drop shoulders · unclench jaw · soften eyes and tongue", bell="start"),
         seg("Passive awareness", "rest", 120,
             "Let your gaze rest softly out the window. The sky… the trees… the distance. Or simply close your eyes. [pause 3s] Stop steering the breath. Stop steering attention. [pause 2s] Let thoughts, images and sounds come and go on their own. [pause 3s] If one pulls you in, give it one word. Planning. Worry. Remembering. And let it pass.",
@@ -70,7 +70,7 @@ add(practice("ultra-rest-long", "Ultra-Rest · Long Break", "16 min · after 100
              symbol="cup.and.saucer.fill", color="stillwater", priority="3"),
     [
         seg("Next step on paper", "speak", 15,
-            "Write down the next step of your task. [pause 6s] Phone face down. Eyes off the screen.",
+            "Write down your next step. [pause 6s] Phone face down. Eyes off the screen.",
             "Write the next step on paper – then your mind can drop it."),
         seg("Release", "speak", 30,
             "Release. Two short inhales through the nose… and one long exhale. [pause 4s] Again. [pause 4s] Now breathe normally, with slightly longer exhales. [pause 2s] Let go of muscle tension.",

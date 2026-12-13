@@ -1,0 +1,881 @@
+[
+  {
+    "practice_id": "ultra-rest-long",
+    "kind": "break",
+    "title": "Ultra-Rest · Lange Pause",
+    "subtitle": "16 Min. · nach 100 Min. Arbeit",
+    "text": "Die lange Version: 6 Min. Ultra-Rest mit Body-Scan, Nichtstun und Abstand zum Problem – danach 10 Min. Bewegung.",
+    "collection": "Ultra-Rest",
+    "segments": [
+      {
+        "title": "Nächster Schritt auf Papier",
+        "kind": "speak",
+        "seconds": 15,
+        "breath": "",
+        "text": "Schreib deinen nächsten Schritt auf. [pause 6s] Handy umdrehen. Blick weg vom Bildschirm.",
+        "caption": "Schreib den nächsten Schritt auf Papier – dann kann dein Kopf ihn loslassen."
+      },
+      {
+        "title": "Loslassen",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Loslassen. Zweimal kurz durch die Nase einatmen… und lang ausatmen. [pause 4s] Noch einmal. [pause 4s] Jetzt atme normal, mit etwas längerem Ausatmen. [pause 2s] Lass die Muskeln locker.",
+        "caption": "Dieselben Seufzer · dann normal atmen, etwas länger aus"
+      },
+      {
+        "title": "Body-Scan",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Eine sanfte Reise durch den Körper, vom Kopf bis zu den Füßen. [pause 2s] Die Stirn… die Augen… der Kiefer. [pause 4s] Nacken und Schultern. [pause 4s] Arme und Hände. [pause 4s] Brust und Bauch. [pause 4s] Hüften, Beine… und Füße. [pause 2s] Lass mit jedem Ausatmen einen Bereich schwer werden. Erzwinge nichts.",
+        "caption": "Vom Kopf bis zu den Füßen · mit jedem Ausatmen einen Bereich schwer werden lassen"
+      },
+      {
+        "title": "Nichts tun",
+        "kind": "rest",
+        "seconds": 180,
+        "breath": "",
+        "text": "Tu jetzt einfach nichts. Keine Aufgabe. Kein Ziel. [pause 2s] Die Gedanken dürfen wandern. [pause 3s] Wenn du merkst, dass du steuerst, Probleme löst oder grübelst… lass die Anstrengung los. Das ist die einzige Regel.",
+        "caption": "Keine Aufgabe, kein Ziel · merkst du, dass du steuerst, lass die Anstrengung los"
+      },
+      {
+        "title": "Abstand nehmen",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Nimm das Problem, das dich gerade beschäftigt. [pause 2s] „Ich hänge bei X fest“ wird zu: Da ist ein Problem mit X. [pause 3s] Leg es auf einen Tisch am anderen Ende des Raums. [pause 3s] Gesehen… nicht festgehalten.",
+        "caption": "„Ich hänge bei X fest“ → „Da ist ein Problem mit X“ · gesehen, nicht festgehalten"
+      },
+      {
+        "title": "Ruhen & zurückkommen",
+        "kind": "rest",
+        "seconds": 30,
+        "breath": "",
+        "text": "Keine Technik. Einfach sein. [pause 12s] Ein Atemzug. [pause 3s] Öffne die Augen und steh auf.",
+        "caption": "Einfach sein · ein Atemzug · Augen öffnen · aufstehen"
+      },
+      {
+        "title": "Bewegung",
+        "kind": "activity",
+        "seconds": 600,
+        "breath": "",
+        "text": "Bewegung. Zehn Minuten. Leg direkt los.",
+        "caption": "Leg direkt los. Danach zurück an die Arbeit."
+      }
+    ],
+    "cues": [
+      {
+        "at": 195,
+        "text": "Nichts zu tun. Nichts zu beweisen."
+      },
+      {
+        "at": 255,
+        "text": "Schau dem Fluss zu… spring nicht hinein."
+      },
+      {
+        "at": 323,
+        "text": "„Ich bin gestresst“ wird zu: Stress ist da."
+      },
+      {
+        "at": 675,
+        "text": "Halbzeit. Bleib dran."
+      },
+      {
+        "at": 945,
+        "text": "Noch dreißig Sekunden."
+      },
+      {
+        "at": 963,
+        "text": "Geschafft. Zurück an die Arbeit."
+      }
+    ],
+    "notes": [
+      {
+        "title": "Nichts zu tun",
+        "text": "Nichts zu tun · Nichts zu lösen · Nichts zu kontrollieren · Nichts zu beweisen."
+      },
+      {
+        "title": "Vor jeder Pause (10 Sek.)",
+        "text": "Schreib den nächsten Schritt deiner Aufgabe auf Papier – dann kann dein Kopf ihn loslassen. Handy umdrehen, Blick weg vom Bildschirm."
+      },
+      {
+        "title": "Kein „Ich“",
+        "text": "Ändere die Grammatik, um aus der Geschichte auszusteigen:\n„Ich bin gestresst“ → „Stress ist da.“\n„Mein Problem“ → „Ein Problem.“\n„Ich denke“ → „Denken geschieht.“"
+      },
+      {
+        "title": "Benennen statt folgen",
+        "text": "Ein Wort – nur wenn ein Gedanke dich hineinzieht.\n„Noch so viel Arbeit.“ → Planen\n„Was, wenn es schiefgeht?“ → Sorgen\n„Hätte ich es nur anders gemacht.“ → Erinnern\n„Ich bin nicht produktiv genug.“ → Urteilen\n„Wie wird meine Zukunft aussehen?“ → Ausmalen\n„Mache ich das richtig?“ → Bewerten\n„Ich muss aufhören zu denken.“ → Kontrollieren\nJede Geschichte über mich → Geschichte"
+      },
+      {
+        "title": "Abschweifen statt grübeln",
+        "text": "Schau dem Fluss zu – spring nicht hinein.\nErlaubt: Assoziationen, Bilder · zufällige Erinnerungen · Einfälle, die einfach auftauchen · Stille, Leere · Gefühle, Empfindungen.\nNicht verfolgen: Probleme lösen · Planen · Selbstbewertung · innere Debatten · Gespräche nachspielen · Stille erzwingen."
+      },
+      {
+        "title": "Im mentalen Teil weglassen",
+        "text": "Atemzüge zählen oder starke Konzentration (das ist Aufmerksamkeitsarbeit, keine Erholung), Handy, Podcasts, Musik mit Text."
+      },
+      {
+        "title": "Erlaubnis",
+        "text": "Ausruhen ist keine Leistungsaufgabe. Du musst darin nicht besser werden – du darfst einfach nichts tun."
+      }
+    ]
+  },
+  {
+    "practice_id": "evening-gratitude",
+    "kind": "prayer",
+    "title": "Dankbarkeit am Abend",
+    "subtitle": "5 Min. · den Tag mit Dank beschließen",
+    "text": "Drei kleine Geschenke, ein Mensch – und den Tag aus der Hand legen.",
+    "collection": "Evenings & Sleep",
+    "segments": [
+      {
+        "title": "Ankommen",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Lass den Tag zur Ruhe kommen. Die Hände ruhen, der Blick ist weich oder die Augen geschlossen. [pause 3s] Atme die Hektik des Tages aus.",
+        "caption": ""
+      },
+      {
+        "title": "Drei Geschenke",
+        "kind": "speak",
+        "seconds": 120,
+        "breath": "",
+        "text": "Erinnere dich an drei kleine Geschenke von heute. Ein Geschmack, ein Wort, ein Moment voller Licht. [pause 6s] Verweile bei jedem einen Atemzug lang. [pause 6s] Lass den Dank aufsteigen, in deinen eigenen Worten.",
+        "caption": ""
+      },
+      {
+        "title": "Ein Mensch",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Nun ein Mensch, für den du dankbar bist. [pause 3s] Halte ihn in deinem Herzen und segne ihn im Stillen.",
+        "caption": ""
+      },
+      {
+        "title": "Loslassen",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Was heute nicht gut gelaufen ist… das darfst du für diese Nacht ablegen. [pause 4s] Es ist genug. Amen.",
+        "caption": ""
+      }
+    ],
+    "cues": [],
+    "notes": []
+  },
+  {
+    "practice_id": "hard-conversation",
+    "kind": "anchor",
+    "title": "Gefasst ins Gespräch",
+    "subtitle": "3 Min. · vor einem schwierigen Gespräch",
+    "text": "Erde deinen Körper, verlängere das Ausatmen und werde dir klar, was du sagen willst – und was du hören möchtest.",
+    "collection": "Anchors",
+    "segments": [
+      {
+        "title": "Erden",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Spür deine Füße auf dem Boden. Den Sitz unter dir. Deine Hände. [pause 3s] Du bist hier, und du bist in Ordnung.",
+        "caption": ""
+      },
+      {
+        "title": "Langes Ausatmen",
+        "kind": "breathe",
+        "seconds": 60,
+        "breath": "4-0-6-0",
+        "text": "Vier Sekunden einatmen… sechs Sekunden ausatmen.",
+        "caption": "Ein 4 · aus 6"
+      },
+      {
+        "title": "Absicht",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Was soll dein Gegenüber verstehen? In einem Satz. [pause 5s] Und was möchtest du an deinem Gegenüber verstehen?",
+        "caption": ""
+      },
+      {
+        "title": "Behutsam angehen",
+        "kind": "rest",
+        "seconds": 30,
+        "breath": "",
+        "text": "Sprich langsam. Du darfst jederzeit innehalten. [pause 2s] Geh es behutsam an.",
+        "caption": ""
+      }
+    ],
+    "cues": [],
+    "notes": []
+  },
+  {
+    "practice_id": "anapanasati",
+    "kind": "meditation",
+    "title": "Ānāpānasati · Achtsamkeit auf den Atem",
+    "subtitle": "10 Min. · jeden Atemzug erkennen, wie er ist",
+    "text": "Buddhas eigene Lehre zur Atemmeditation, bis heute das Herzstück der Theravāda-Praxis: jeden Atemzug erkennen, wie er ist, lang oder kurz – und Körper und Geist zur Ruhe kommen lassen.",
+    "collection": "World Traditions",
+    "segments": [
+      {
+        "title": "Hinsetzen",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Such dir einen Platz, an dem du aufrecht und entspannt sitzen kannst. Ein Kissen, ein Meditationsbänkchen oder ein Stuhl. [pause 3s] Leg die Hände in den Schoß. Schließ die Augen, oder lass den Blick vor dir auf dem Boden ruhen. [pause 5s] Die alte Anleitung beginnt ganz einfach: Wenn du sitzt, richte die Achtsamkeit vor dir aus. Achtsam einatmen. Achtsam ausatmen.",
+        "caption": "Aufrecht und entspannt · Hände im Schoß · Augen geschlossen oder gesenkt"
+      },
+      {
+        "title": "Den Atem finden",
+        "kind": "speak",
+        "seconds": 90,
+        "breath": "",
+        "text": "Kontrolliere den Atem nicht. Finde einfach die Stelle, an der du ihn am deutlichsten spürst. [pause 3s] Vielleicht die Berührung der Luft an den Nasenlöchern… oder an der Oberlippe. [pause 5s] Lass deine Aufmerksamkeit dort ruhen, wie ein Torwächter am Stadttor. Der Torwächter folgt nicht jedem Reisenden in die Stadt. Er bemerkt nur, wer hereinkommt… und wer hinausgeht.",
+        "caption": "Luft an Nasenlöchern oder Oberlippe · wie ein Torwächter: bemerken, nicht folgen"
+      },
+      {
+        "title": "Lang und kurz",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Nimm jetzt einfach jeden Atemzug wahr. [pause 2s] Atmest du lang ein, weißt du: Ich atme lang ein. [pause 3s] Atmest du lang aus, weißt du: Ich atme lang aus. [pause 4s] Atmest du kurz ein, weißt du: Ich atme kurz ein. [pause 3s] Nichts zu verbessern. Lang ist gut. Kurz ist gut. Nimm es einfach wahr.",
+        "caption": "Langer Atemzug: wissen, dass er lang ist · kurzer Atemzug: wissen, dass er kurz ist"
+      },
+      {
+        "title": "Der ganze Atemzug",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Spüre nun jeden Atemzug vom Anfang bis zum Ende. [pause 3s] Wo das Einatmen beginnt… wie es dich füllt… wo es umkehrt. [pause 4s] Wo das Ausatmen beginnt… wie es dich leert… die kleine Pause vor dem nächsten. [pause 4s] Der ganze Atemzug. Der ganze Körper, der atmet.",
+        "caption": "Jeder Atemzug vom Anfang bis zum Ende"
+      },
+      {
+        "title": "Beruhigen",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Und jetzt: den Körper beruhigend, einatmen. [pause 4s] Den Körper beruhigend, ausatmen. [pause 5s] Lass jeden Atemzug den Körper ein wenig mehr zur Ruhe bringen. Vielleicht wird der Atem fein und still. Lass es zu.",
+        "caption": "Den Körper beruhigend einatmen · den Körper beruhigend ausatmen"
+      },
+      {
+        "title": "Üben",
+        "kind": "rest",
+        "seconds": 180,
+        "breath": "",
+        "text": "Übe jetzt eine Weile für dich allein. [pause 3s] Wenn der Geist abschweift, und das wird er, bemerke, wohin er gewandert ist. Dann kehr zum nächsten Atemzug zurück.",
+        "caption": "Den Atem erkennen · wenn du abschweifst, kehr zurück"
+      },
+      {
+        "title": "Abschluss",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Lass die Übung jetzt los. [pause 3s] Spür, wie sich der Körper anfühlt… und wie sich der Geist anfühlt. [pause 5s] Was an Ruhe oder Klarheit da ist, nimm es mit. [pause 3s] Wenn du bereit bist, öffne die Augen.",
+        "caption": "Körper und Geist wahrnehmen · Augen öffnen, wenn du bereit bist"
+      }
+    ],
+    "cues": [
+      {
+        "at": 425,
+        "text": "Einatmen… ausatmen… wissen."
+      },
+      {
+        "at": 485,
+        "text": "Wenn du abgeschweift bist, ist das in Ordnung. Beginne neu mit diesem Atemzug."
+      }
+    ],
+    "notes": [
+      {
+        "title": "Herkunft",
+        "text": "Das Ānāpānasati-Sutta (Majjhima Nikāya 118) lehrt sechzehn Schritte in vier Gruppen zu je vier: Körper, Gefühle, Geist und Einsicht. Diese Übung folgt den ersten vier – langer Atem, kurzer Atem, der ganze Körper, den Körper beruhigen. Das Bild vom Torwächter stammt aus Buddhaghosas Visuddhimagga (5. Jahrhundert)."
+      },
+      {
+        "title": "„Der ganze Körper“",
+        "text": "Lehrende verstehen den dritten Schritt auf zwei Arten: als die ganze Länge jedes Atemzugs oder als den ganzen physischen Körper, der atmet. Beide Lesarten sind überliefert – nimm die, die dich gegenwärtig hält."
+      },
+      {
+        "title": "Zum Weiterlesen",
+        "text": "Bhikkhu Anālayo, Mindfulness of Breathing: A Practice Guide and Translations (2019, englisch)."
+      }
+    ]
+  },
+  {
+    "practice_id": "trataka",
+    "kind": "focus",
+    "title": "Trāṭaka · Kerzenmeditation",
+    "subtitle": "6 Min. · ruhiger Blick, inneres Bild",
+    "text": "Eine der sechs Reinigungsübungen der Haṭha Yoga Pradīpikā: ruhig auf einen kleinen Punkt blicken – meist eine Kerzenflamme – und dann mit geschlossenen Augen sein Nachbild halten. Das schult stetige Aufmerksamkeit.",
+    "collection": "World Traditions;Focus",
+    "segments": [
+      {
+        "title": "Vorbereiten",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Stell eine Kerze etwa eine Armlänge entfernt auf, die Flamme auf Augenhöhe, in einem Raum ohne Zugluft. [pause 2s] Keine Kerze? Zeichne einen kleinen schwarzen Punkt auf weißes Papier und bring es auf dieselbe Höhe. [pause 3s] Setz dich aufrecht und bequem hin. Wenn du Kontaktlinsen trägst, nimm sie heraus.",
+        "caption": "Kerze eine Armlänge entfernt, Flamme auf Augenhöhe · oder ein schwarzer Punkt auf Papier"
+      },
+      {
+        "title": "Zur Ruhe kommen",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Schließ für einen Moment die Augen. Entspanne das Gesicht, den Kiefer, die Augen. [pause 3s] Lass den Körper still werden.",
+        "caption": "Augen zu · Körper still"
+      },
+      {
+        "title": "Schauen",
+        "kind": "rest",
+        "seconds": 60,
+        "breath": "",
+        "text": "Öffne die Augen und schau in die Flamme, knapp über der Dochtspitze. [pause 3s] Halte den Blick weich und ruhig. Versuch, nicht zu blinzeln – brennen die Augen aber, blinzle sanft und mach weiter.",
+        "caption": "Weicher, ruhiger Blick · blinzeln, wenn nötig"
+      },
+      {
+        "title": "Inneres Bild",
+        "kind": "rest",
+        "seconds": 45,
+        "breath": "",
+        "text": "Schließ die Augen. Betrachte das Nachbild der Flamme vor dir. [pause 3s] Wenn es wandert, lass es sanft zur Mitte zurückkehren. Wenn es verblasst, verweile einfach in der Stille.",
+        "caption": "Augen zu · das Nachbild betrachten"
+      },
+      {
+        "title": "Noch einmal schauen",
+        "kind": "rest",
+        "seconds": 75,
+        "breath": "",
+        "text": "Öffne die Augen wieder und schau in die Flamme. [pause 3s] Der Körper still. Der Atem ruhig.",
+        "caption": "Weicher, ruhiger Blick · blinzeln, wenn nötig"
+      },
+      {
+        "title": "Inneres Bild",
+        "kind": "rest",
+        "seconds": 45,
+        "breath": "",
+        "text": "Schließ die Augen. Betrachte die innere Flamme… [pause 3s] und verweile in der Stille, wenn sie verschwunden ist.",
+        "caption": "Augen zu · das Nachbild betrachten"
+      },
+      {
+        "title": "Abschluss",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Reib die Handflächen aneinander, bis sie warm sind, und leg sie sanft über die geschlossenen Augen. [pause 8s] Lass die Augen in der Wärme und im Dunkeln ruhen. [pause 8s] Nimm die Hände herunter und öffne langsam die Augen. [pause 3s] Denk daran, die Kerze auszublasen.",
+        "caption": "Warme Handflächen über die Augen · langsam öffnen · Kerze ausblasen"
+      }
+    ],
+    "cues": [
+      {
+        "at": 225,
+        "text": "Weicher Blick. Keine Anstrengung."
+      }
+    ],
+    "notes": [
+      {
+        "title": "Herkunft",
+        "text": "Die Haṭha Yoga Pradīpikā (15. Jahrhundert) beschreibt Trāṭaka als das Schauen auf einen kleinen Punkt, ohne zu blinzeln, bis Tränen kommen, und zählt es zu den sechs Reinigungsübungen (Ṣaṭkarma). Heute dient es vor allem dazu, die Konzentration zu schulen."
+      },
+      {
+        "title": "Sicherheit",
+        "text": "Blinzle, wann immer du musst – tränende Augen sind in Ordnung, Schmerzen nicht. Verzichte auf den Blick in die Kerze, wenn du Epilepsie hast oder empfindlich auf flackerndes Licht reagierst, ein Glaukom (grüner Star) oder andere Augenprobleme hast oder vor Kurzem am Auge operiert wurdest; ein Punkt auf Papier ist schonender. Lass eine brennende Kerze nie unbeaufsichtigt."
+      }
+    ]
+  },
+  {
+    "practice_id": "progressive-relaxation",
+    "kind": "body_scan",
+    "title": "Progressive Muskelentspannung",
+    "subtitle": "12 Min. · anspannen, dann loslassen",
+    "text": "Entwickelt vom amerikanischen Arzt Edmund Jacobson in den 1920er- und 30er-Jahren: Spanne nacheinander einzelne Muskelgruppen kurz an, lass wieder los – und lerne, den Unterschied zwischen Anspannung und Entspannung zu spüren.",
+    "collection": "World Traditions;Evenings & Sleep",
+    "segments": [
+      {
+        "title": "Zur Ruhe kommen",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Leg dich hin oder lehn dich bequem zurück und schließ die Augen. [pause 3s] Du spannst jeweils eine Muskelgruppe etwa fünf Sekunden lang an und lässt sie dann ganz los. [pause 2s] Spanne kräftig an, aber nie bis zum Schmerz. [pause 3s] Atme langsam ein… und lang aus.",
+        "caption": "Etwa 5 Sek. anspannen – kräftig, nie schmerzhaft · dann loslassen"
+      },
+      {
+        "title": "Füße",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Füße. Krall die Zehen ein und spanne die Fußsohlen an. Halten. [pause 5s] Und loslassen. [pause 3s] Spür, wie die Spannung abfließt. [pause 8s] Nimm den Unterschied wahr.",
+        "caption": "Zehen einkrallen · halten · loslassen"
+      },
+      {
+        "title": "Waden",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Waden. Zieh die Zehen Richtung Gesicht und spür, wie sich Schienbeine und Waden anspannen. Halten. [pause 5s] Und lösen. [pause 10s] Lass die Unterschenkel schwer werden.",
+        "caption": "Zehen zu dir ziehen · halten · lösen"
+      },
+      {
+        "title": "Oberschenkel",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Oberschenkel. Drück die Knie aneinander und spanne die Oberschenkel an. Halten. [pause 5s] Und loslassen. [pause 10s] Spür, wie sie weich werden.",
+        "caption": "Knie zusammendrücken · halten · loslassen"
+      },
+      {
+        "title": "Gesäß",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Gesäß. Spanne die Gesäßmuskeln fest an. Halten. [pause 5s] Und lösen. [pause 10s] Lass das Becken nach unten sinken.",
+        "caption": "Anspannen · halten · lösen"
+      },
+      {
+        "title": "Bauch",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Bauch. Zieh den Bauch fest ein. Halten. [pause 5s] Und loslassen. [pause 3s] Lass den Atem den Bauch frei bewegen. [pause 8s]",
+        "caption": "Bauch fest einziehen · halten · loslassen"
+      },
+      {
+        "title": "Hände",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Hände. Ball sie fest zu Fäusten. Halten. [pause 5s] Und öffnen. [pause 10s] Spür die Wärme in den Fingern.",
+        "caption": "Feste Fäuste · halten · öffnen"
+      },
+      {
+        "title": "Arme",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Oberarme. Beuge die Ellbogen und spanne die Muskeln der Oberarme an. Halten. [pause 5s] Und lass die Arme locker fallen. [pause 10s]",
+        "caption": "Ellbogen beugen, Oberarme anspannen · halten · loslassen"
+      },
+      {
+        "title": "Schultern",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Schultern. Zieh sie hoch zu den Ohren. Halten. [pause 5s] Und lass sie fallen. [pause 10s] Spür, wie der Nacken länger wird.",
+        "caption": "Schultern zu den Ohren · halten · fallen lassen"
+      },
+      {
+        "title": "Nacken",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Nacken. Zieh das Kinn sanft Richtung Brust, ohne sie zu berühren. Halten. [pause 5s] Und lösen. [pause 10s]",
+        "caption": "Kinn Richtung Brust · halten · lösen"
+      },
+      {
+        "title": "Kiefer",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Kiefer und Mund. Press die Lippen aufeinander und beiß die Zähne leicht zusammen. Halten. [pause 5s] Und lass den Kiefer locker hängen. [pause 10s]",
+        "caption": "Lippen aufeinander, Zähne leicht zusammen · halten · loslassen"
+      },
+      {
+        "title": "Augen",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Augen und Wangen. Kneif die Augen fest zu und rümpf die Nase. Halten. [pause 5s] Und lösen. [pause 10s] Lass die Augen ruhen.",
+        "caption": "Augen zukneifen · halten · lösen"
+      },
+      {
+        "title": "Stirn",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Stirn. Zieh die Augenbrauen hoch, als wärst du überrascht. Halten. [pause 5s] Und lass die Stirn glatt werden. [pause 10s]",
+        "caption": "Augenbrauen hoch · halten · loslassen"
+      },
+      {
+        "title": "Ganzer Körper",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Wandere jetzt mit der Aufmerksamkeit durch den ganzen Körper, von den Füßen bis zum Gesicht. [pause 3s] Wo du noch Spannung findest, atme hinein und lass sie mit dem Ausatmen los. [pause 8s] Der ganze Körper: schwer, warm und locker.",
+        "caption": "Von den Füßen bis zum Gesicht · restliche Spannung loslassen"
+      },
+      {
+        "title": "Abschluss",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Wenn du einschlafen möchtest, bleib einfach so, wie du bist. [pause 3s] Sonst atme tiefer ein, bewege Finger und Zehen, streck dich und öffne die Augen.",
+        "caption": "Einschlafen? Bleib, wie du bist · sonst streck dich und öffne die Augen"
+      }
+    ],
+    "cues": [],
+    "notes": [
+      {
+        "title": "Herkunft",
+        "text": "Edmund Jacobson veröffentlichte 1929 „Progressive Relaxation“. Die heute übliche Kurzform mit 16 oder weniger Muskelgruppen geht auf das Trainingshandbuch von Bernstein und Borkovec (1973) zurück. Entspannungstraining verringert in vielen Studien Angst – siehe die Metaanalyse von Manzoni et al. (2008)."
+      },
+      {
+        "title": "Sicherheit",
+        "text": "Spanne mit etwa der Hälfte bis zwei Dritteln deiner Kraft an. Sei behutsam mit Nacken und Rücken, und lass verletzte oder schmerzende Stellen aus. Wenn ein Fuß oder eine Wade zu krampfen beginnt, lass sofort los und dehne den Muskel."
+      }
+    ]
+  },
+  {
+    "practice_id": "best-possible-self",
+    "kind": "visualization",
+    "title": "Dein bestmögliches Selbst",
+    "subtitle": "10 Min. · ein gutes Jahr und der Weg dorthin",
+    "text": "Stell dir vor, wie du in einem Jahr lebst – nachdem alles so gut gelaufen ist, wie es realistisch möglich war. Dann geh den Weg zurück bis heute und wähle einen Schritt für diese Woche. Sich das bestmögliche Selbst vorzustellen, steigerte in Studien Optimismus und Stimmung (King 2001; Peters et al. 2010).",
+    "collection": "Visualize",
+    "segments": [
+      {
+        "title": "Ankommen",
+        "kind": "speak",
+        "seconds": 45,
+        "breath": "",
+        "text": "Setz dich bequem hin und schließ die Augen, oder lass sie auf einem Punkt vor dir ruhen. [pause 3s] Atme etwas langsamer ein… und lang aus. [pause 4s] Du wirst dir eine gute Zukunft vorstellen. Eine realistische. Und dann den Weg, der dorthin führt.",
+        "caption": "Augen geschlossen oder auf einem Punkt ruhend"
+      },
+      {
+        "title": "In einem Jahr",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Stell dir vor, es ist genau ein Jahr später. Alles ist so gut gelaufen, wie es realistisch möglich war. [pause 2s] Kein Märchen. Einfach du, in deiner besten Form, mit einem Jahr voller Einsatz hinter dir. [pause 5s] Wo bist du? Welche Tageszeit ist es? Was siehst du um dich herum?",
+        "caption": "In einem Jahr · so gut, wie es realistisch möglich ist"
+      },
+      {
+        "title": "Arbeit",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Beginne mit deiner Arbeit – oder mit dem, was deine Tage füllt. [pause 2s] Was ist in diesem Jahr gut gelaufen? Was tust du, worüber du froh bist? [pause 10s] Spür, wie es sich anfühlt, dieser Mensch zu sein.",
+        "caption": "Arbeit · was gut lief, worüber du froh bist"
+      },
+      {
+        "title": "Gesundheit",
+        "kind": "speak",
+        "seconds": 70,
+        "breath": "",
+        "text": "Jetzt dein Körper und deine Gesundheit. [pause 2s] Wie schläfst du… wie bewegst du dich… wie isst du? [pause 4s] Wie fühlst du dich, wenn du morgens aufwachst?",
+        "caption": "Gesundheit · Schlaf, Bewegung, Energie"
+      },
+      {
+        "title": "Menschen",
+        "kind": "speak",
+        "seconds": 80,
+        "breath": "",
+        "text": "Jetzt die Menschen in deinem Leben. [pause 2s] Wer steht dir in einem Jahr nahe? Wie gehst du mit ihnen um… und wie gehen sie mit dir um? [pause 10s] Lass eine Szene auftauchen. Ein Essen, ein Spaziergang, ein Gespräch.",
+        "caption": "Beziehungen · lass eine Szene auftauchen"
+      },
+      {
+        "title": "Wirken lassen",
+        "kind": "rest",
+        "seconds": 45,
+        "breath": "",
+        "text": "Bleib bei diesem Bild deines bestmöglichen Selbst. Mal es dir in allen Einzelheiten aus. Lass es warm sein.",
+        "caption": "Bleib bei dem Bild"
+      },
+      {
+        "title": "Der Weg dorthin",
+        "kind": "speak",
+        "seconds": 100,
+        "breath": "",
+        "text": "Geh jetzt langsam von dort zurück bis heute. [pause 3s] Was hast du unterwegs getan? Welche Gewohnheiten hast du aufgebaut? Welche schwierigen Gespräche hast du geführt? Wo bist du drangeblieben, auch als es zäh war? [pause 12s] Und was stand dir im Weg… und wie bist du damit umgegangen?",
+        "caption": "Zurück bis heute · die Schritte · was im Weg stand"
+      },
+      {
+        "title": "Ein Schritt für diese Woche",
+        "kind": "speak",
+        "seconds": 70,
+        "breath": "",
+        "text": "Wähle aus all diesen Schritten einen, den du diese Woche gehen kannst. Klein und konkret. [pause 6s] Wann machst du das? Und wo? [pause 8s] Sag es dir in einem Satz.",
+        "caption": "Ein kleiner Schritt diese Woche · wann und wo"
+      },
+      {
+        "title": "Zurückkommen",
+        "kind": "speak",
+        "seconds": 40,
+        "breath": "",
+        "text": "Atme tiefer ein. [pause 3s] Spür deine Füße, den Sitz unter dir, den Raum um dich herum. [pause 3s] Wenn du bereit bist, öffne die Augen. Wenn du magst, schreib den Schritt auf.",
+        "caption": "Augen öffnen · den Schritt aufschreiben"
+      }
+    ],
+    "cues": [],
+    "notes": [
+      {
+        "title": "Warum es wirkt",
+        "text": "Ein paar Minuten über dein bestmögliches Selbst zu schreiben oder es dir vorzustellen, hebt Optimismus und Stimmung (King 2001; Peters et al. 2010). Bleib realistisch – „so gut, wie es vernünftigerweise laufen könnte“ –, damit es erreichbar wirkt."
+      },
+      {
+        "title": "Ein Traum ist kein Plan",
+        "text": "Tagträume von einem perfekten Ergebnis können sich so gut anfühlen, dass sie die Energie zum Handeln rauben (Kappes & Oettingen 2011). Deshalb endet diese Übung mit dem Weg dorthin, den Hindernissen und einem Schritt für diese Woche."
+      }
+    ]
+  },
+  {
+    "practice_id": "future-self",
+    "kind": "visualization",
+    "title": "Begegne deinem zukünftigen Ich",
+    "subtitle": "10 Min. · ein Besuch fünf Jahre voraus",
+    "text": "Geh durch eine Tür und begegne dir selbst in fünf Jahren: wie du dann lebst, eine Frage, ein Satz als Rat. Sich dem zukünftigen Ich nahe zu fühlen, geht mit weitsichtigeren Entscheidungen einher (Hershfield 2011).",
+    "collection": "Visualize",
+    "segments": [
+      {
+        "title": "Ankommen",
+        "kind": "speak",
+        "seconds": 40,
+        "breath": "",
+        "text": "Setz oder leg dich bequem hin und schließ die Augen. [pause 3s] Lass den Atem von selbst langsamer werden. [pause 6s] Spür das Gewicht deines Körpers. Du wirst getragen.",
+        "caption": "Lass den Atem langsamer werden"
+      },
+      {
+        "title": "Der Weg",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Stell dir vor, du gehst einen stillen Weg entlang. Spür, was unter deinen Füßen ist. [pause 5s] Die Luft… das Licht… die Geräusche um dich herum. [pause 8s] Ein Stück weiter vorn ist eine Tür. Geh in Ruhe auf sie zu.",
+        "caption": "Ein stiller Weg · vorn eine Tür"
+      },
+      {
+        "title": "Die Tür",
+        "kind": "speak",
+        "seconds": 50,
+        "breath": "",
+        "text": "Du erreichst die Tür. Dahinter lebt der Mensch, zu dem du gerade wirst: du in fünf Jahren. [pause 4s] Spür den Griff unter deiner Hand. [pause 3s] Öffne die Tür und tritt hindurch.",
+        "caption": "Du in fünf Jahren · tritt hindurch"
+      },
+      {
+        "title": "Das Zuhause",
+        "kind": "speak",
+        "seconds": 80,
+        "breath": "",
+        "text": "Schau dich um. Hier lebt dein zukünftiges Ich. [pause 4s] Was siehst du? Wie riecht es hier? Ist es still oder voller Leben? [pause 12s] Achte auf die kleinen Dinge. Was auf dem Tisch liegt. Was an den Wänden hängt.",
+        "caption": "Das Zuhause · die kleinen Dinge"
+      },
+      {
+        "title": "Begegnung",
+        "kind": "speak",
+        "seconds": 80,
+        "breath": "",
+        "text": "Jetzt kommt dein zukünftiges Ich auf dich zu. Fünf Jahre älter. [pause 4s] Wie bewegt es sich? Wie sieht es dich an? [pause 8s] Achte auf das Gesicht, die Stimme, die Art, wie es dich begrüßt.",
+        "caption": "Gesicht · Stimme · wie es dich begrüßt"
+      },
+      {
+        "title": "Ein gewöhnlicher Tag",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Lass dir einen ganz gewöhnlichen Tag zeigen. Womit verbringt dein zukünftiges Ich seine Zeit? Wer ist an seiner Seite?",
+        "caption": "Ein gewöhnlicher Tag in diesem Leben"
+      },
+      {
+        "title": "Eine Frage",
+        "kind": "speak",
+        "seconds": 90,
+        "breath": "",
+        "text": "Stell deinem zukünftigen Ich eine Frage. Die, die dir gerade am wichtigsten ist. [pause 6s] Warte auf die Antwort. Vielleicht sind es Worte, ein Bild oder nur ein Gefühl.",
+        "caption": "Stell eine Frage · warte auf die Antwort"
+      },
+      {
+        "title": "Ein Rat",
+        "kind": "speak",
+        "seconds": 50,
+        "breath": "",
+        "text": "Bevor du gehst, bekommst du einen Satz als Rat mit auf den Weg. Hör zu.",
+        "caption": "Ein Satz als Rat"
+      },
+      {
+        "title": "Danke sagen",
+        "kind": "speak",
+        "seconds": 40,
+        "breath": "",
+        "text": "Bedank dich. Ein Nicken, eine Umarmung, ein Händedruck. [pause 6s] Dann dreh dich um und geh zurück durch die Tür.",
+        "caption": "Bedank dich · geh zurück durch die Tür"
+      },
+      {
+        "title": "Zurückkommen",
+        "kind": "speak",
+        "seconds": 35,
+        "breath": "",
+        "text": "Zurück auf dem Weg… und zurück in diesem Raum. [pause 3s] Spür deinen Körper, deinen Atem. [pause 4s] Merk dir den Satz. Wenn du bereit bist, öffne die Augen. Vielleicht schreibst du ihn auf.",
+        "caption": "Merk dir den Satz · schreib ihn auf"
+      }
+    ],
+    "cues": [],
+    "notes": [
+      {
+        "title": "Warum dem zukünftigen Ich begegnen",
+        "text": "Viele Menschen denken an ihr zukünftiges Ich fast wie an einen Fremden – und behandeln es auch so. Wer sich ihm näher fühlt, spart tendenziell mehr und entscheidet langfristiger. In Experimenten legten Menschen mehr Geld fürs Alter zurück, nachdem sie ein künstlich gealtertes Bild von sich gesehen hatten (Hershfield 2011; Hershfield et al. 2011)."
+      },
+      {
+        "title": "Menschlich bleiben",
+        "text": "Dein zukünftiges Ich ist nicht perfekt – nur jemand, der drangeblieben ist. Wenn kein klares Bild kommt, reicht ein Gefühl oder ein Gespür für seine Gegenwart."
+      }
+    ]
+  },
+  {
+    "practice_id": "tomorrow-rehearsal",
+    "kind": "visualization",
+    "title": "Gut gerüstet für morgen",
+    "subtitle": "6 Min. · Rückblick und Plan am Abend",
+    "text": "Schließ den Tag mit einer Sache ab, die gut gelaufen ist. Geh dann den nächsten Morgen und deinen ersten Arbeitsblock durch, mit einem Wenn-dann-Plan. Ein konkreter Plan lässt den Kopf Unerledigtes für die Nacht ablegen (Masicampo & Baumeister 2011).",
+    "collection": "Visualize;Evenings & Sleep",
+    "segments": [
+      {
+        "title": "Zur Ruhe kommen",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Lass den Tag ausklingen. Lehn dich zurück und schließ die Augen. [pause 3s] Atme lang aus.",
+        "caption": "Zurücklehnen · lang ausatmen"
+      },
+      {
+        "title": "Eine gute Sache",
+        "kind": "speak",
+        "seconds": 60,
+        "breath": "",
+        "text": "Schau auf den heutigen Tag zurück. Finde eine Sache, die gut gelaufen ist. Es darf etwas Kleines sein. [pause 8s] Warum ist sie gut gelaufen? Was war dein Anteil daran?",
+        "caption": "Eine Sache, die gut lief · warum"
+      },
+      {
+        "title": "Ablegen",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Was noch unerledigt ist… hat morgen seinen Platz. Für heute Abend darfst du es ablegen.",
+        "caption": "Unerledigtes wartet auf morgen"
+      },
+      {
+        "title": "Morgen früh",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Stell dir jetzt vor, es ist morgen früh. Du wachst auf. Was tust du als Erstes? [pause 6s] Sieh dich aufstehen. Das Licht im Zimmer. Der erste Schluck. [pause 8s] Geh durch den Morgen, so wie du ihn dir wünschst, in ruhigem Tempo.",
+        "caption": "Morgen früh – so, wie du es dir wünschst"
+      },
+      {
+        "title": "Erster Arbeitsblock",
+        "kind": "speak",
+        "seconds": 75,
+        "breath": "",
+        "text": "Jetzt der erste Arbeitsblock. Wo setzt du dich hin? Womit fängst du an? [pause 6s] Sieh den ersten Handgriff. Deine Hände sind schon dabei. [pause 8s] Sieh, wie du dranbleibst.",
+        "caption": "Erster Arbeitsblock · erster Handgriff"
+      },
+      {
+        "title": "Wenn-dann",
+        "kind": "speak",
+        "seconds": 55,
+        "breath": "",
+        "text": "Was könnte dich aus der Spur bringen? Das Handy, eine Nachricht, eine Laune. [pause 6s] Mach dir einen Plan. Wenn das passiert… dann werde ich… [pause 10s] Sag ihn dir noch einmal.",
+        "caption": "Wenn [Ablenkung], dann werde ich …"
+      },
+      {
+        "title": "Ruhen",
+        "kind": "speak",
+        "seconds": 35,
+        "breath": "",
+        "text": "So ist morgen schon gut vorbereitet. [pause 3s] Lass es jetzt los. Der Plan wartet morgen früh auf dich. [pause 4s] Ruh dich aus.",
+        "caption": "Der Plan wartet morgen früh auf dich"
+      }
+    ],
+    "cues": [],
+    "notes": [
+      {
+        "title": "Pläne beruhigen den Kopf",
+        "text": "Unerledigte Aufgaben zerren immer wieder an der Aufmerksamkeit. Ein konkreter Plan dafür verringerte diese aufdringlichen Gedanken in Experimenten (Masicampo & Baumeister 2011). Wer vor dem Schlafen fünf Minuten lang die To-do-Liste für morgen aufschrieb, schlief sogar schneller ein (Scullin et al. 2018) – notier dir den Plan also gern."
+      },
+      {
+        "title": "Eine gute Sache",
+        "text": "Zu bemerken, was gut gelaufen ist und warum, ist eine Kurzform der Übung „Drei gute Dinge“. Sie steigerte in einer randomisierten Studie das Wohlbefinden (Seligman et al. 2005)."
+      }
+    ]
+  },
+  {
+    "practice_id": "urge-surfing",
+    "kind": "anchor",
+    "title": "Urge Surfing",
+    "subtitle": "5 Min. · die Welle des Verlangens reiten",
+    "text": "Statt gegen ein Verlangen anzukämpfen oder ihm nachzugeben, beobachtest du, wie es ansteigt, seinen Höhepunkt erreicht und abebbt – wie eine Welle, unter der du ruhig weiteratmest. Rauchende, die eine kurze Anleitung zum Urge Surfing erhielten, rauchten in der Woche darauf weniger Zigaretten (Bowen & Marlatt 2009).",
+    "collection": "Anchors",
+    "segments": [
+      {
+        "title": "Innehalten",
+        "kind": "speak",
+        "seconds": 25,
+        "breath": "",
+        "text": "Halt inne. Du musst diesem Drang jetzt nicht folgen. [pause 3s] Fünf Minuten lang schauen wir ihn uns einfach an.",
+        "caption": "Du musst ihm jetzt nicht folgen"
+      },
+      {
+        "title": "Aufspüren",
+        "kind": "speak",
+        "seconds": 40,
+        "breath": "",
+        "text": "Wo spürst du den Drang in deinem Körper? Mund, Hals, Brust, Hände, Bauch? [pause 8s] Wie fühlt er sich an? Eng, kribbelnd, heiß, unruhig?",
+        "caption": "Wo ist er? · wie fühlt er sich an?"
+      },
+      {
+        "title": "Einschätzen",
+        "kind": "speak",
+        "seconds": 25,
+        "breath": "",
+        "text": "Wie stark ist er, von eins bis zehn? [pause 5s] Nimm die Zahl einfach wahr.",
+        "caption": "Stärke: 1–10"
+      },
+      {
+        "title": "Die Welle reiten",
+        "kind": "speak",
+        "seconds": 65,
+        "breath": "",
+        "text": "Ein Drang ist wie eine Welle. Er steigt an… erreicht seinen Höhepunkt… und fällt wieder ab. [pause 4s] Stell dir vor, du stehst auf einem Surfbrett und reitest diese Welle. Ohne gegen sie zu kämpfen. Ohne nachzugeben. [pause 6s] Beobachte weiter die Empfindung. Bemerke, wie sie sich verändert.",
+        "caption": "Ansteigen · Höhepunkt · Abfallen · reite die Welle"
+      },
+      {
+        "title": "Darunter atmen",
+        "kind": "breathe",
+        "seconds": 60,
+        "breath": "4-0-6-0",
+        "text": "Atme ruhig unter der Welle. Vier Sekunden einatmen… sechs Sekunden ausatmen.",
+        "caption": "Ein 4 · aus 6"
+      },
+      {
+        "title": "Der Höhepunkt",
+        "kind": "speak",
+        "seconds": 25,
+        "breath": "",
+        "text": "Wenn er stärker wird, steigt die Welle gerade. Bleib dabei. Sie kann nicht ewig steigen.",
+        "caption": "Das Steigen gehört zur Welle"
+      },
+      {
+        "title": "Abklingen",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Spür, wo er jetzt ist. Hat er seine Form verändert… ist er gewandert… weicher geworden?",
+        "caption": "Hat er sich verändert?"
+      },
+      {
+        "title": "Neu einschätzen",
+        "kind": "speak",
+        "seconds": 30,
+        "breath": "",
+        "text": "Schätz ihn noch einmal ein, von eins bis zehn. [pause 5s] Egal, welche Zahl – du hast diese Welle geritten. Auch die nächste geht vorüber.",
+        "caption": "Stärke jetzt: 1–10 · du hast sie geritten"
+      }
+    ],
+    "cues": [],
+    "notes": [
+      {
+        "title": "Die Studie",
+        "text": "Rauchende Studierende erhielten eine kurze Anleitung zum Urge Surfing. In der Woche darauf rauchten sie weniger Zigaretten als eine Kontrollgruppe (Bowen & Marlatt 2009)."
+      },
+      {
+        "title": "Warum Wellen",
+        "text": "Verlangen steigt an, erreicht einen Höhepunkt und vergeht – wenn du es nicht fütterst. Jedes Mal, wenn du eine Welle reitest, statt ihr nachzugeben, verliert die Gewohnheit ein wenig an Kraft. Die Idee stammt aus Alan Marlatts Arbeit zur Rückfallprävention (Marlatt & Gordon 1985)."
+      }
+    ]
+  }
+]
