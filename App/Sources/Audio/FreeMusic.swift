@@ -275,6 +275,8 @@ struct FreeMusicPicker: View {
             previewing = nil
             return
         }
+        // Playback category, so the preview is heard with the ring/silent switch on.
+        AudioSessionManager.activate()
         let item = AVPlayerItem(url: track.audioURL)
         if let player {
             player.replaceCurrentItem(with: item)

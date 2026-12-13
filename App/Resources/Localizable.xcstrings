@@ -3731,6 +3731,16 @@
         }
       }
     },
+    "Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine"
+          }
+        }
+      }
+    },
     "Most played" : {
       "localizations" : {
         "de" : {
@@ -4157,6 +4167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maria öffnen"
+          }
+        }
+      }
+    },
+    "Opens Maria and starts your morning routine – e.g. as an automation when your alarm is stopped." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet Maria und startet deine Morgenroutine – z. B. als Automation, wenn dein Wecker gestoppt wird."
           }
         }
       }
@@ -5431,6 +5451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fokusblock starten"
+          }
+        }
+      }
+    },
+    "Start Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine starten"
           }
         }
       }
