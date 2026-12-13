@@ -12,6 +12,8 @@ struct MariaWatchApp: App {
         container = MariaStore.shared
         WatchAudio.warmUp()
         WatchBridge.shared.activate()
+        // Tapping the iPhone's routine reminder on the watch opens the morning routine.
+        WatchNotifications.shared.configure()
     }
 
     var body: some Scene {
