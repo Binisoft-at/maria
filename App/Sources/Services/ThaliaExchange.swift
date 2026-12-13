@@ -222,7 +222,8 @@ struct ThaliaSettingsSection: View {
             ThaliaSettings.deliver = on
             ThaliaSync.shared.schedule()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification)
+            .receive(on: RunLoop.main)) { _ in
             deliver = ThaliaSettings.deliver
         }
     }
