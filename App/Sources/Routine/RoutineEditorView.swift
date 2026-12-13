@@ -951,7 +951,7 @@ private struct PrayerPartEditor: View {
     @Binding var part: PrayerPart
 
     private static var postures: [String] {
-        [tr("Standing", "Stehen"), tr("Bowing", "Verneigen"), tr("Kneeling", "Knien"), tr("Prostrating", "Niederwerfen"), tr("Sitting", "Sitzen")]
+        [tr("Standing", "Stehen"), tr("Bowing", "Verbeugung"), tr("Kneeling", "Knien"), tr("Prostration", "Niederwerfung"), tr("Sitting", "Sitzen")]
     }
 
     var body: some View {
