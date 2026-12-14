@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Builds the watch app for watch simulators (a large and the smallest available case), opens
+# every main watch screen (Debug-only launch arguments, see Watch/Sources/WatchScreenshotMode.swift)
+# and saves screenshots to build/screenshots/watch.
+set -euo pipefail
+out="build/screenshots/watch"
+mkdir -p "$out/logs" build/logs
+
+# "<udid> <label>" per line: the newest large watch and the smallest case available.
+devices=$(xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+data = json.load(sys.stdin)["devices"]
+watches = []
+for runtime, devices in data.items():
+    if "watchOS" not in runtime:
+        continue
+    version = tuple(int(x) for x in re.findall(r"\d+", runtime.split("watchOS")[-1])[:2])
+    for d in devices:
+        m = re.search(r"\((\d+)mm\)", d["name"])
+        if d["name"].startswith("Apple Watch") and m:
+            watches.append((version, int(m.group(1)), d["name"], d["udid"]))
+if not watches:
+    sys.exit("no watch simulator available")
+newest = max(w[0] for w in watches)
+current = [w for w in watches if w[0] == newest]
+large = max(current, key=lambda w: (w[1], "Ultra" not in w[2], w[2]))
+small = min(current, key=lambda w: (w[1], w[2]))
+picked = [large] if large == small else [large, small]
+for w in picked:
+    print(w[3], str(w[1]) + "mm")
+    print(w[2], "· watchOS", ".".join(map(str, w[0])), file=sys.stderr)
+')
+first_udid=$(echo "$devices" | head -1 | cut -d" " -f1)
+
+xcodebuild -project Maria.xcodeproj -scheme MariaWatch -configuration Debug \
+  -destination "id=$first_udid" -derivedDataPath build/DDWatch \
+  CODE_SIGNING_ALLOWED=NO build > build/logs/watch-screenshots-build.log 2>&1 || {
+    grep -E "error:" build/logs/watch-screenshots-build.log | sort -u | head -60; exit 1; }
+app=$(find build/DDWatch/Build/Products -maxdepth 2 -name "MariaWatch.app" -path "*watchsimulator*" | head -1)
+echo "App: $app"
+# Screenshot runs have no paired iPhone: let the app launch on its own.
+/usr/libexec/PlistBuddy -c "Set :WKRunsIndependentlyOfCompanionApp true" "$app/Info.plist" || true
+codesign --force --deep --sign - --timestamp=none "$app"
+bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+crash_dir="$HOME/Library/Logs/DiagnosticReports"
+
+echo "$devices" | while read -r udid size; do
+  [ -n "$udid" ] || continue
+  echo "Watch $size: $udid"
+  xcrun simctl boot "$udid" || true
+  xcrun simctl bootstatus "$udid" -b
+  xcrun simctl status_bar "$udid" override --time "9:41" >/dev/null 2>&1 || true
+  xcrun simctl install "$udid" "$app"
+  data_dir=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+  ready="$data_dir/Documents/screenshot-ready.txt"
+
+  shoot() {   # shoot <name> <settle seconds> <screen>
+    local name="$size-$1" settle=$2 screen=$3
+    xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
+    rm -f "$ready"
+    local before
+    before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
+    xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
+      -MariaScreenshot "$screen" -MariaDemoData > "$out/logs/$name.launch.txt" 2>&1 \
+      || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
+    local waited=0
+    while [ ! -f "$ready" ] && [ "$waited" -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
+    sleep "$settle"
+    xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1 || echo "    screenshot failed"
+    if [ -f "$ready" ]; then echo "  $name (ready after ${waited}s)"; else echo "  $name (NOT READY after ${waited}s)"; fi
+    local after
+    after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
+    if [ "$after" != "$before" ]; then
+      latest=$(ls -t "$crash_dir" | grep "^MariaWatch" | head -1 || true)
+      if [ -n "$latest" ]; then cp "$crash_dir/$latest" "$out/logs/$name.crash.txt" 2>/dev/null || true; echo "    crash report: $latest"; fi
+    fi
+  }
+
+  # Warm-up: seeds the local store and compiles shaders.
+  shoot "00-warmup" 3 home
+  rm -f "$out/$size-00-warmup.png"
+  shoot "01-home" 3 home
+  shoot "02-home-prayers" 3 home-prayers
+  shoot "03-breathe-setup" 3 breathe-setup
+  shoot "04-session" 5 session
+  shoot "05-session-breath" 5 session-breath
+  shoot "06-session-summary" 4 session-summary
+  shoot "07-routine-start" 4 routine-start
+  shoot "08-routine-plank" 4 routine-plank
+  shoot "09-routine-wimhof" 4 routine-wimhof
+  shoot "10-routine-prayer" 4 routine-prayer
+  shoot "11-routine-summary" 4 routine-summary
+  shoot "12-prayer-run" 4 prayer-run
+  xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+done
+ls -la "$out"
+for c in "$out"/logs/*.crash.txt; do
+  [ -f "$c" ] || continue
+  echo "===== $(basename "$c") ====="
+  python3 - "$c" <<'PY2' || true
+import json, sys
+raw = open(sys.argv[1]).read()
+report = json.loads(raw.split("\n", 1)[1])
+print(report.get("exception"), report.get("termination", {}).get("indicator"))
+images = report.get("usedImages", [])
+thread = report["threads"][report.get("faultingThread", 0)]
+for frame in thread.get("frames", [])[:25]:
+    image = images[frame["imageIndex"]].get("name", "?") if frame.get("imageIndex", -1) < len(images) else "?"
+    print(" ", image, frame.get("symbol", "?")[:160])
+PY2
+  break
+done

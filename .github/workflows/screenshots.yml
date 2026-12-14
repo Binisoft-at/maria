@@ -1,9 +1,17 @@
 name: UI screenshots
 
-# Debug build in the iPhone simulator → screenshots of every main screen (light + dark),
-# force-pushed to the `ui-snapshots` branch so they can be reviewed without downloading artifacts.
+# Debug builds in the iPhone and watch simulators → screenshots of every main screen
+# (iPhone light + dark, watch in a large and the smallest case), force-pushed to the
+# `ui-snapshots` branch (`snapshots-<branch>` for other branches) so they can be reviewed
+# without downloading artifacts. The watch shots land in the `watch/` folder.
 on:
   workflow_dispatch:
+    inputs:
+      targets:
+        description: Which screenshots
+        type: choice
+        options: [all, iphone, watch]
+        default: all
 
 permissions:
   contents: write
@@ -14,7 +22,8 @@ concurrency:
 
 jobs:
   shots:
-    name: Simulator screenshots
+    name: iPhone screenshots
+    if: inputs.targets != 'watch'
     runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 75
     steps:
@@ -27,11 +36,56 @@ jobs:
         run: INCLUDE_WATCH=false scripts/ci/generate.sh
       - name: Take screenshots
         run: scripts/ci/screenshots.sh
-      - name: Publish to ui-snapshots branch
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
+
+  watch:
+    name: Watch screenshots
+    if: inputs.targets != 'iphone'
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: scripts/ci/select-xcode.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: scripts/ci/generate.sh
+      - name: Take screenshots
+        run: scripts/ci/watch-screenshots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-screenshots
+          path: build/screenshots/watch
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish to the snapshots branch
+    needs: [shots, watch]
+    if: always() && (needs.shots.result == 'success' || needs.watch.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.shots.result == 'success'
+        with:
+          name: iphone-screenshots
+          path: shots
+      - uses: actions/download-artifact@v4
+        if: needs.watch.result == 'success'
+        with:
+          name: watch-screenshots
+          path: shots/watch
+      - name: Push
         env:
           TOKEN: ${{ github.token }}
         run: |
-          cd build/screenshots
+          mkdir -p shots && cd shots
           printf 'Screenshots of %s (%s)\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > README.md
           git init -q
           git checkout -q -b snapshots
