@@ -6,7 +6,11 @@ same "machine". A development certificate created by one run is useless to the n
 (the private key is gone), and Xcode refuses to create a new one. Instead, each run
 creates its own certificate here, signs with it, and revokes it afterwards.
 
-Only the certificate created by this run is ever revoked.
+Each run revokes the certificate it created. The one exception: a runner that dies
+mid-job (lost communication, hard kill) never reaches its revoke step, and Apple then
+refuses every new API certificate (HTTP 409). So on a conflict, API-created development
+certificates older than STALE_AFTER_MINUTES are revoked as left behind (upload jobs time
+out after 60 min). Certificates made in Xcode or the developer portal are never touched.
 
   asc_cert.py create <out_dir>   -> key.pem, cert.pem, identity.p12, cert_id, p12_password
   asc_cert.py revoke <cert_id>
@@ -22,6 +26,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 
 import jwt
 from cryptography import x509
@@ -31,6 +36,8 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 
 API = "https://api.appstoreconnect.apple.com/v1"
+STALE_AFTER_MINUTES = 75
+API_CERT_NAME = "Created via API"  # Apple's name for certificates created through this API
 
 
 def token() -> str:
@@ -80,14 +87,19 @@ def create(out_dir: str) -> None:
         }
     }
     # Apple allows only one API-created development certificate at a time. If another
-    # CI job (this app or another Binisoft app) still holds one, wait until it revokes it.
+    # CI job (this app or another Binisoft app) still holds one, wait until it revokes it –
+    # unless it was left behind by a dead runner, then revoke it and try again right away.
     attempts = 20
-    for attempt in range(1, attempts + 1):
+    attempt = 0
+    while True:
+        attempt += 1
         try:
             result = request("POST", "/certificates", body)
             break
         except ConflictError as conflict:
-            if attempt == attempts:
+            if revoke_stale():
+                continue
+            if attempt >= attempts:
                 raise SystemExit(f"Still blocked by another development certificate after {attempts} attempts:\n{conflict}")
             print(f"Another CI run holds the development certificate – waiting 60 s (attempt {attempt}/{attempts})", flush=True)
             time.sleep(60)
@@ -124,6 +136,37 @@ def revoke(cert_id: str) -> None:
 
 def get(path: str):
     return request("GET", path)
+
+
+def revoke_stale() -> int:
+    """Revokes API-created development certificates left behind by interrupted runs; returns how many."""
+    try:
+        certs = get("/certificates?filter[certificateType]=DEVELOPMENT&limit=200")["data"]
+    except SystemExit as error:
+        print(f"::warning::Could not list certificates to look for one left behind: {error}", flush=True)
+        return 0
+    now = datetime.now(timezone.utc)
+    revoked = 0
+    for cert in certs:
+        attrs = cert.get("attributes") or {}
+        name = attrs.get("name") or attrs.get("displayName") or ""
+        content = attrs.get("certificateContent")
+        if API_CERT_NAME not in name or not content:
+            continue
+        parsed = x509.load_der_x509_certificate(base64.b64decode(content))
+        issued = getattr(parsed, "not_valid_before_utc", None) or parsed.not_valid_before.replace(tzinfo=timezone.utc)
+        minutes = (now - issued).total_seconds() / 60
+        if minutes < STALE_AFTER_MINUTES:
+            continue
+        print(f"Development certificate {cert['id']} was created via the API {minutes:.0f} min ago – "
+              "left behind by an interrupted run, revoking it.", flush=True)
+        try:
+            revoke(cert["id"])
+        except SystemExit as error:  # e.g. revoked by another job a moment ago
+            print(f"::warning::Could not revoke {cert['id']}: {error}", flush=True)
+            continue
+        revoked += 1
+    return revoked
 
 
 def set_test_notes(bundle_id: str, version: str, notes_path: str, wait_minutes: int = 45) -> None:
