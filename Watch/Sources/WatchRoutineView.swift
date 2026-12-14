@@ -300,34 +300,41 @@ struct WatchRoutineView: View {
         let overtime = model.isOvertime
         let challenge = model.mode == .challenge
         let stage = model.stage
-        return ZStack {
-            if !overtime {
-                Circle().stroke(.white.opacity(0.2), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: model.progress)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            VStack(spacing: 0) {
-                if challenge && overtime {
-                    Image(systemName: "flame.fill")
-                        .font(.title3)
-                        .foregroundStyle(.yellow)
-                        .scaleEffect(0.9 + 0.5 * stage.fire)
-                        .symbolEffect(.pulse, options: .repeating, isActive: !dimmed && !model.isPaused)
+        // The ring gets whatever height is left between title and buttons (about 65 pt on 40/41 mm), so the clock
+        // is sized from the ring and kept inside its inscribed width – a fixed 40 pt font was cut to "3…" there.
+        return GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height)
+            ZStack {
+                if !overtime {
+                    Circle().stroke(.white.opacity(0.2), lineWidth: 5)
+                    Circle()
+                        .trim(from: 0, to: model.progress)
+                        .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
                 }
-                Text(verbatim: model.clockText)
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text(verbatim: goalCaption(stage: stage, challenge: challenge, overtime: overtime))
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .opacity(0.9)
+                VStack(spacing: 0) {
+                    if challenge && overtime {
+                        Image(systemName: "flame.fill")
+                            .font(.title3)
+                            .foregroundStyle(.yellow)
+                            .scaleEffect(0.9 + 0.5 * stage.fire)
+                            .symbolEffect(.pulse, options: .repeating, isActive: !dimmed && !model.isPaused)
+                    }
+                    Text(verbatim: model.clockText)
+                        .font(.system(size: max(18, side * 0.3), weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                    Text(verbatim: goalCaption(stage: stage, challenge: challenge, overtime: overtime))
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .opacity(0.9)
+                }
+                .frame(maxWidth: overtime ? side : side * 0.74)
             }
-            .padding(.horizontal, 12)
+            .frame(width: side, height: side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .aspectRatio(1, contentMode: .fit)
         .padding(2)
