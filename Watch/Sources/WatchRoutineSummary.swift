@@ -210,12 +210,17 @@ struct WatchRoutineSummary: View {
                     Button {
                         model.setMood(mood.rawValue)
                     } label: {
+                        // The whole cell is the button – five icons alone were too small to hit on 40 mm.
                         Image(systemName: mood.symbol)
+                            .font(.title3)
                             .symbolVariant(model.moodAfter == mood.rawValue ? .fill : .none)
                             .foregroundStyle(model.moodAfter == mood.rawValue ? mood.color : .white.opacity(0.7))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: mood.title))
+                    .accessibilityAddTraits(model.moodAfter == mood.rawValue ? .isSelected : [])
                 }
             }
         }

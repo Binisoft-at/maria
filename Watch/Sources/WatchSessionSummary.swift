@@ -6,6 +6,8 @@ import MariaCore
 struct WatchSessionSummary: View {
     @Bindable var model: WatchSessionModel
     let onClose: () -> Void
+    /// The same session once more (e.g. another round of breathing).
+    var onAgain: (() -> Void)? = nil
     @State private var note = ""
 
     var body: some View {
@@ -28,6 +30,19 @@ struct WatchSessionSummary: View {
                     onClose()
                 }
                 .buttonStyle(.glassProminent)
+                if let onAgain {
+                    Button {
+                        if !note.isEmpty { model.setNote(note) }
+                        onAgain()
+                    } label: {
+                        Label {
+                            Text(verbatim: tr("Again", "Nochmal"))
+                        } icon: {
+                            Image(systemName: "arrow.counterclockwise")
+                        }
+                    }
+                    .buttonStyle(.glass)
+                }
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 4)
@@ -84,12 +99,17 @@ struct WatchSessionSummary: View {
                     Button {
                         model.setMood(mood.rawValue)
                     } label: {
+                        // The whole cell is the button – five icons alone were too small to hit on 40 mm.
                         Image(systemName: mood.symbol)
+                            .font(.title3)
                             .symbolVariant(model.moodAfter == mood.rawValue ? .fill : .none)
                             .foregroundStyle(model.moodAfter == mood.rawValue ? mood.color : .white.opacity(0.7))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(mood.title)
+                    .accessibilityAddTraits(model.moodAfter == mood.rawValue ? .isSelected : [])
                 }
             }
         }

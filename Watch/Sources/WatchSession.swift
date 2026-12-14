@@ -45,7 +45,8 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private var started = false
 
-    @ObservationIgnored private let countdownSeconds: Int
+    /// The 3 … 2 … 1 before the first breath (kept for "Again").
+    @ObservationIgnored let countdownSeconds: Int
 
     init(spec: PracticeSpec, practice: Practice?, context: ModelContext, countdown: Int = 0, cueCycles: Int = 2) {
         self.spec = spec
@@ -67,6 +68,11 @@ final class WatchSessionModel: Identifiable {
         // Measuring the pulse runs a workout session, which also keeps Maria going with the wrist down;
         // without it (switched off or not allowed) the mindfulness runtime session does that.
         heart.onReading = { [weak self] bpm in self?.pulse = bpm }
+        // The workout session failed or was ended by the system: keep running with the runtime session instead.
+        heart.onFailure = { [weak self] in
+            guard let self, !self.isFinished else { return }
+            self.runtime.start()
+        }
         if !heart.start() { runtime.start() }
         audio.prepare(for: spec)
         audio.start()
@@ -95,11 +101,39 @@ final class WatchSessionModel: Identifiable {
         clockStart = Date()
         accumulated = 0
         WKInterfaceDevice.current().play(.start)
-        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+        scheduleTick(tickInterval)
+    }
+
+    /// Ten ticks a second while breathing (haptics and chimes on the beat), four otherwise: the clock shows whole
+    /// seconds and bells and lines are timed by the date, so nothing drifts – it just saves the battery during long
+    /// silent parts.
+    private var tickInterval: TimeInterval {
+        guard !isPaused else { return 0.25 }
+        return breath != nil || timeline.breath(at: elapsed + 0.3) != nil ? 0.1 : 0.25
+    }
+
+    /// Runs `tick` on the main run loop (in place of the timer before) – right there, not in a new Task each time.
+    private func scheduleTick(_ interval: TimeInterval) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else {
+                    timer.invalidate()
+                    return
+                }
+                self.tick()
+                self.adjustTickRate()
+            }
         }
+        t.tolerance = interval / 10
         RunLoop.main.add(t, forMode: .common)
         timer = t
+    }
+
+    private func adjustTickRate() {
+        guard !isFinished, let current = timer, current.isValid else { return }
+        let wanted = tickInterval
+        if abs(current.timeInterval - wanted) > 0.001 { scheduleTick(wanted) }
     }
 
     func togglePause() {
@@ -114,6 +148,7 @@ final class WatchSessionModel: Identifiable {
             audio.pause()
         }
         WKInterfaceDevice.current().play(.click)
+        adjustTickRate()
     }
 
     private func tick() {
@@ -245,6 +280,8 @@ final class RuntimeSession: NSObject, WKExtendedRuntimeSessionDelegate {
     private var session: WKExtendedRuntimeSession?
 
     func start() {
+        // Never two at once (the fallback after a failed workout session can come on top of a running one).
+        guard session == nil else { return }
         let s = WKExtendedRuntimeSession()
         s.delegate = self
         s.start()
@@ -264,6 +301,8 @@ final class RuntimeSession: NSObject, WKExtendedRuntimeSessionDelegate {
 struct WatchSessionView: View {
     @Bindable var model: WatchSessionModel
     let onClose: () -> Void
+    /// The same session once more, straight from the summary.
+    var onAgain: (() -> Void)? = nil
 
     var body: some View {
         let palette = model.spec.palette
@@ -272,7 +311,7 @@ struct WatchSessionView: View {
                 .ignoresSafeArea()
             Color.black.opacity(0.28).ignoresSafeArea()
             if model.isFinished {
-                WatchSessionSummary(model: model, onClose: onClose)
+                WatchSessionSummary(model: model, onClose: onClose, onAgain: onAgain)
             } else if let count = model.countdown {
                 VStack(spacing: 4) {
                     Text("\(count)")
@@ -291,7 +330,10 @@ struct WatchSessionView: View {
                         Circle()
                             .fill(.white.opacity(0.25))
                             .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
-                            .frame(width: 96, height: 96)
+                            // 96 pt where there is room; smaller on 40 / 41 mm when a line is shown, so the
+                            // buttons below stay on screen.
+                            .aspectRatio(1, contentMode: .fit)
+                            .frame(minWidth: 60, maxWidth: 96, minHeight: 60, maxHeight: 96)
                             .scaleEffect(breath.orbScale)
                             .animation(.easeInOut(duration: 0.15), value: breath.orbScale)
                             .overlay(
@@ -323,15 +365,20 @@ struct WatchSessionView: View {
                             Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
                         }
                         .buttonStyle(.glass)
+                        .accessibilityLabel(Text(verbatim: model.isPaused ? tr("Resume", "Fortsetzen") : tr("Pause", "Pause")))
                         Button {
                             model.finish(completed: false)
                         } label: {
                             Image(systemName: "stop.fill")
                         }
                         .buttonStyle(.glass)
+                        .accessibilityLabel(Text(verbatim: tr("End", "Beenden")))
                     }
                     HStack(spacing: 6) {
-                        if let pulse = model.pulse {
+                        if model.isPaused {
+                            Text(verbatim: tr("Paused", "Pausiert"))
+                                .fontWeight(.semibold)
+                        } else if let pulse = model.pulse {
                             Label {
                                 Text(verbatim: "\(pulse)")
                             } icon: {
@@ -355,10 +402,12 @@ struct WatchSessionView: View {
 struct WatchQuickLogView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var minutes = 10.0
-    @State private var kind: PracticeKind = .meditation
-    @State private var source: LogSource = .freestyle
+    // What you logged last time – the same class or walk is usually logged again.
+    @AppStorage("watch.log.minutes") private var minutes = 10.0
+    @AppStorage("watch.log.kind") private var kind: PracticeKind = .meditation
+    @AppStorage("watch.log.source") private var source: LogSource = .freestyle
     @State private var mood = 0
+    @FocusState private var crownOnMinutes: Bool
 
     var body: some View {
         ScrollView {
@@ -366,8 +415,12 @@ struct WatchQuickLogView: View {
                 Text("\(Int(minutes)) min")
                     .font(.system(size: 36, weight: .light, design: .rounded))
                     .monospacedDigit()
+                    .padding(.horizontal, 6)
+                    .background(RoundedRectangle(cornerRadius: 12).strokeBorder(crownOnMinutes ? Color.green : Color.clear, lineWidth: 1.5))
                     .focusable()
+                    .focused($crownOnMinutes)
                     .digitalCrownRotation($minutes, from: 1, through: 180, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+                    .onTapGesture { crownOnMinutes = true }
                 Picker("Kind", selection: $kind) {
                     ForEach([PracticeKind.meditation, .breathing, .mindfulness, .visualization, .prayer, .breakProtocol, .bodyScan, .sleep, .movement], id: \.self) {
                         Label($0.title, systemImage: $0.symbol).tag($0)
@@ -384,10 +437,15 @@ struct WatchQuickLogView: View {
                             mood = m.rawValue
                         } label: {
                             Image(systemName: m.symbol)
+                                .font(.title3)
                                 .symbolVariant(mood == m.rawValue ? .fill : .none)
                                 .foregroundStyle(mood == m.rawValue ? m.color : .secondary)
+                                .frame(maxWidth: .infinity, minHeight: 38)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: m.title))
+                        .accessibilityAddTraits(mood == m.rawValue ? .isSelected : [])
                     }
                 }
                 Button("Save") {
@@ -403,5 +461,23 @@ struct WatchQuickLogView: View {
             }
         }
         .navigationTitle("Log")
+        .onAppear {
+            // Whole minutes within the crown's range (the stored value may be from the middle of a turn).
+            minutes = min(180, max(1, minutes.rounded()))
+            crownOnMinutes = true
+        }
     }
 }
+
+#if DEBUG
+extension WatchSessionModel {
+    /// Screenshot mode: the summary after `seconds` of the session.
+    func debugFinish(after seconds: TimeInterval) {
+        guard !isFinished else { return }
+        countdown = nil
+        startedAt = Date().addingTimeInterval(-seconds)
+        elapsed = seconds
+        finish(completed: true)
+    }
+}
+#endif

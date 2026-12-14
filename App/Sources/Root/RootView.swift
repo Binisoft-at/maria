@@ -15,6 +15,8 @@ struct RootView: View {
     @AppStorage(Prefs.onboardingDone) private var onboardingDone = false
     @Query private var reminders: [Reminder]
     @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
+    /// Start-up (seeding the library) is done: links, Siri and notification taps can find their practice.
+    @State private var hasStarted = false
 
     var body: some View {
         @Bindable var app = app
@@ -53,7 +55,14 @@ struct RootView: View {
             .overlay(alignment: .bottom) { MiniPlayerPill() }
             .overlay(alignment: .top) { ToastView() }
             .preferredColorScheme(colorScheme)
-            .onOpenURL { app.handle(url: $0, context: context) }
+            .onOpenURL { url in
+                // A link that launched the app can arrive before the first start-up: it waits for it.
+                if hasStarted {
+                    app.handle(url: url, context: context)
+                } else {
+                    PendingLaunch.url = url
+                }
+            }
             .task { await startUp() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
@@ -64,7 +73,8 @@ struct RootView: View {
                     prefetchVoices()
                 }
             }
-            .onChange(of: reminders.map { "\($0.uuid)\($0.hour)\($0.minute)\($0.weekdaysRaw)\($0.isEnabled)" }) { _, _ in
+            // The practice and title are part of the notification too (changing them must reschedule).
+            .onChange(of: reminders.map { "\($0.uuid)\($0.hour)\($0.minute)\($0.weekdaysRaw)\($0.isEnabled)\($0.practiceExternalID)\($0.title)" }) { _, _ in
                 rescheduleReminders()
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchPractice)) { _ in consumePendingLaunch() }
@@ -75,6 +85,7 @@ struct RootView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
             .onReceive(NotificationCenter.default.publisher(for: .mariaRoutineChanged)) { _ in rescheduleRoutineReminder() }
+            .modifier(PracticeDeletionDialog())
     }
 
     /// The summary was closed some other way than "Done": nothing is left running.
@@ -143,6 +154,7 @@ struct RootView: View {
 
     private func startUp() async {
         LibraryService.seedIfNeeded(context)
+        hasStarted = true
         rescheduleReminders()
         rescheduleRoutineReminder()
         SharedSummary.update(context: context)
@@ -167,11 +179,17 @@ struct RootView: View {
 
     private func rescheduleReminders() {
         let titles = Dictionary(practices.map { ($0.externalID, $0.title) }, uniquingKeysWith: { a, _ in a })
-        let snapshot = reminders
-        Task { await NotificationService.shared.reschedule(reminders: snapshot, titles: titles) }
+        // Plain values, taken now: the models may be deleted before the task runs.
+        let plans = NotificationService.plans(for: reminders, titles: titles)
+        Task { await NotificationService.shared.reschedule(plans) }
     }
 
     private func consumePendingLaunch() {
+        guard hasStarted else { return }
+        if let url = PendingLaunch.url {
+            PendingLaunch.url = nil
+            app.handle(url: url, context: context)
+        }
         if let id = PendingLaunch.practiceID {
             PendingLaunch.practiceID = nil
             app.startPractice(externalID: id, context: context)
@@ -254,6 +272,31 @@ struct SheetHost: View {
         #if os(macOS)
         .frame(minWidth: 620, idealWidth: 700, minHeight: 560, idealHeight: 720)
         #endif
+    }
+}
+
+/// Asks before a practice of your own is deleted (it is gone on every device). Built-ins are only hidden.
+struct PracticeDeletionDialog: ViewModifier {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+
+    func body(content: Content) -> some View {
+        let title = app.practicePendingDeletion?.title ?? ""
+        return content.confirmationDialog(
+            Text(verbatim: tr("Delete “\(title)”?", "„\(title)“ löschen?")),
+            isPresented: Binding(get: { app.practicePendingDeletion != nil }, set: { if !$0 { app.practicePendingDeletion = nil } }),
+            titleVisibility: .visible,
+            presenting: app.practicePendingDeletion
+        ) { practice in
+            Button(tr("Delete", "Löschen"), role: .destructive) {
+                app.practicePendingDeletion = nil
+                PracticeActions.remove(practice, context: context)
+                app.show(tr("Deleted", "Gelöscht"))
+            }
+        } message: { _ in
+            Text(verbatim: tr("It disappears from all your devices – this can’t be undone. Your journal entries stay.",
+                              "Sie verschwindet von all deinen Geräten – das lässt sich nicht rückgängig machen. Deine Journal-Einträge bleiben."))
+        }
     }
 }
 

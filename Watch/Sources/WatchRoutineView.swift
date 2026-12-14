@@ -114,8 +114,18 @@ struct WatchRoutineView: View {
         }
     }
 
-    @ViewBuilder
+    /// Everything where it fits; on 40 / 41 mm without the big symbol and the note, scrolling as a last resort – so
+    /// nothing slides under the title or the buttons.
     private func ready(_ step: RoutineStep) -> some View {
+        ViewThatFits(in: .vertical) {
+            readyContent(step, compact: false)
+            readyContent(step, compact: true)
+            ScrollView { readyContent(step, compact: true) }
+        }
+    }
+
+    @ViewBuilder
+    private func readyContent(_ step: RoutineStep, compact: Bool) -> some View {
         VStack(spacing: 3) {
             switch model.mode {
             case .timer:
@@ -137,7 +147,7 @@ struct WatchRoutineView: View {
                     Button { model.changeRounds(by: -1) } label: { Image(systemName: "minus") }
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.circle)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .disabled(model.rounds <= 1)
                         .accessibilityLabel(Text(verbatim: tr("One round less", "Eine Runde weniger")))
                     VStack(spacing: 0) {
@@ -154,7 +164,7 @@ struct WatchRoutineView: View {
                     Button { model.changeRounds(by: 1) } label: { Image(systemName: "plus") }
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.circle)
-                        .frame(width: 36, height: 36)
+                        .frame(width: 40, height: 40)
                         .disabled(model.rounds >= 10)
                         .accessibilityLabel(Text(verbatim: tr("One round more", "Eine Runde mehr")))
                 }
@@ -164,20 +174,26 @@ struct WatchRoutineView: View {
                     .minimumScaleFactor(0.7)
                 record
             case .prayer:
-                Image(systemName: step.prayer.mode.symbol).font(.system(size: 30))
+                if !compact {
+                    Image(systemName: step.prayer.mode.symbol).font(.system(size: 30))
+                }
                 Text(verbatim: "\(step.prayer.mode.title) · " + tr("\(model.partCount) parts", "\(model.partCount) Teile"))
                     .font(.footnote)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             case .audio:
-                Image(systemName: "waveform").font(.system(size: 30))
+                if !compact {
+                    Image(systemName: "waveform").font(.system(size: 30))
+                }
                 Text(verbatim: audioSummary(step))
                     .font(.footnote)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.7)
             case .check:
-                Image(systemName: step.symbol).font(.system(size: 36))
+                if !compact {
+                    Image(systemName: step.symbol).font(.system(size: 36))
+                }
             }
             if let hint = model.emptyHint {
                 Text(verbatim: hint)
@@ -185,7 +201,7 @@ struct WatchRoutineView: View {
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
-            } else if !step.note.isEmpty {
+            } else if !compact, !step.note.isEmpty {
                 Text(verbatim: step.note)
                     .font(.caption2)
                     .multilineTextAlignment(.center)
@@ -278,7 +294,7 @@ struct WatchRoutineView: View {
                         .font(.title3)
                         .foregroundStyle(.yellow)
                         .scaleEffect(0.9 + 0.5 * stage.fire)
-                        .symbolEffect(.pulse, options: .repeating, isActive: !dimmed)
+                        .symbolEffect(.pulse, options: .repeating, isActive: !dimmed && !model.isPaused)
                 }
                 Text(verbatim: model.clockText)
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
@@ -694,7 +710,7 @@ private struct RoutineBackdrop: View {
                 .id(look.key)
                 .transition(.opacity)
             if fire > 0 {
-                RoutineFire(intensity: fire)
+                RoutineFire(intensity: fire, paused: model.isPaused)
                     .frame(maxWidth: .infinity)
                     .frame(height: 60 + 90 * fire)
                     .transition(.opacity)
@@ -747,9 +763,11 @@ private struct RoutineBackdrop: View {
 /// Flames along the bottom past the plank's goal – they grow with `intensity` (0 … 1).
 struct RoutineFire: View {
     let intensity: Double
+    /// Holds the flames still while the plank is paused (no 30 fps redraws for nothing).
+    var paused = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Canvas { context, size in
                 context.blendMode = .plusLighter

@@ -80,7 +80,6 @@ echo "$devices" | while read -r udid size; do
   shoot "00-warmup" 3 home
   rm -f "$out/$size-00-warmup.png"
   shoot "01-home" 3 home
-  shoot "02-home-prayers" 3 home-prayers
   shoot "03-breathe-setup" 3 breathe-setup
   shoot "04-session" 5 session
   shoot "05-session-breath" 5 session-breath

@@ -117,9 +117,14 @@ struct RoutineCard: View {
     }
 
     private func subtitle(steps: [RoutineStep], routine: Routine) -> String {
-        guard !steps.isEmpty else { return tr("No steps yet – add some in the editor.", "Noch keine Schritte – füg im Editor welche hinzu.") }
+        guard !steps.isEmpty else {
+            return routine.steps.isEmpty
+                ? tr("No steps yet – add some in the editor.", "Noch keine Schritte – füg im Editor welche hinzu.")
+                : tr("All steps are switched off – turn some on in the editor.", "Alle Schritte sind ausgeschaltet – schalte im Editor welche ein.")
+        }
         let count = steps.count == 1 ? tr("1 step", "1 Schritt") : tr("\(steps.count) steps", "\(steps.count) Schritte")
-        return count + " · ≈ " + TimeCode.minutes(routine.estimatedSeconds)
+        // A prayer step linked to your prayer list counts with that prayer's length.
+        return count + " · ≈ " + TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds)
     }
 
     private func startTitle(doneToday: Bool, running: Bool) -> String {

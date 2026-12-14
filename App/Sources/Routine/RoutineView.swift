@@ -146,6 +146,13 @@ struct RoutineView: View {
                 Button { model.skip() } label: {
                     Label { Text(verbatim: tr("Skip step", "Schritt überspringen")) } icon: { Image(systemName: "forward.end.fill") }
                 }
+                // Tapped "Done" or skipped by mistake: back to the step before.
+                if model.steps.count > 1 {
+                    Button { model.previousStep() } label: {
+                        Label { Text(verbatim: tr("Previous step", "Vorheriger Schritt")) } icon: { Image(systemName: "backward.end.fill") }
+                    }
+                    .disabled(!model.canGoBack)
+                }
                 Divider()
                 Button(role: .destructive) { showEndConfirm = true } label: {
                     Label { Text(verbatim: endTitle) } icon: { Image(systemName: "stop.fill") }
@@ -530,16 +537,10 @@ struct RoutineView: View {
         let parts = step.prayer.parts
         if let part = model.currentPart {
             VStack(spacing: 14) {
-                HStack(spacing: 5) {
-                    ForEach(parts.indices, id: \.self) { i in
-                        Capsule()
-                            .fill(.white.opacity(i < model.partIndex ? 0.9 : (i == model.partIndex ? 0.75 : 0.2)))
-                            .frame(width: i == model.partIndex ? 22 : 7, height: 7)
-                    }
-                }
-                .animation(.snappy, value: model.partIndex)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: tr("Part \(model.partIndex + 1) of \(parts.count)", "Teil \(model.partIndex + 1) von \(parts.count)")))
+                partProgress(count: parts.count)
+                    .animation(.snappy, value: model.partIndex)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: tr("Part \(model.partIndex + 1) of \(parts.count)", "Teil \(model.partIndex + 1) von \(parts.count)")))
                 if !part.posture.isEmpty {
                     Label { Text(verbatim: part.posture) } icon: { Image(systemName: "figure.stand") }
                         .font(.headline)
@@ -570,6 +571,29 @@ struct RoutineView: View {
             }
             .id(part.id)
             .transition(.opacity)
+        }
+    }
+
+    /// A dot per part – a long prayer (more dots than fit across a phone) gets a bar and "5 / 40" instead.
+    @ViewBuilder
+    private func partProgress(count: Int) -> some View {
+        if count <= 24 {
+            HStack(spacing: 5) {
+                ForEach(0..<count, id: \.self) { i in
+                    Capsule()
+                        .fill(.white.opacity(i < model.partIndex ? 0.9 : (i == model.partIndex ? 0.75 : 0.2)))
+                        .frame(width: i == model.partIndex ? 22 : 7, height: 7)
+                }
+            }
+        } else {
+            VStack(spacing: 6) {
+                ProgressView(value: Double(min(count, model.partIndex + 1)), total: Double(count))
+                    .tint(.white)
+                    .frame(maxWidth: 220)
+                Text(verbatim: "\(model.partIndex + 1) / \(count)")
+                    .font(.timer(13, weight: .medium))
+                    .opacity(0.75)
+            }
         }
     }
 
@@ -616,8 +640,8 @@ struct RoutineView: View {
         let detail: String
         switch model.audioStage {
         case .file(let i):
-            detail = tr("Recording \(i + 1) of \(max(1, a.files.filter { RoutineAudio.exists($0.id) }.count))",
-                        "Aufnahme \(i + 1) von \(max(1, a.files.filter { RoutineAudio.exists($0.id) }.count))")
+            let count = max(1, model.audioFileCount)
+            detail = tr("Recording \(i + 1) of \(count)", "Aufnahme \(i + 1) von \(count)")
         case .line(let i, let round), .gap(let i, let round, _):
             let rounds = max(1, a.repeats)
             let base = tr("Affirmation \(i + 1) of \(a.lines.count)", "Affirmation \(i + 1) von \(a.lines.count)")
@@ -706,6 +730,7 @@ struct RoutineView: View {
                     .tint(tint)
                     .opacity(showsPrimary ? 1 : 0)
                     .allowsHitTesting(showsPrimary)
+                    .accessibilityHidden(!showsPrimary)
                     .keyboardShortcut(showsPrimary ? KeyboardShortcut.defaultAction : nil)
                     Button { model.togglePause() } label: {
                         Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
@@ -762,11 +787,15 @@ struct RoutineView: View {
 
     // MARK: Keys
 
-    /// Space pauses, → skips, Esc asks to end (Mac and iPad keyboards).
+    /// Space pauses, → skips, ← goes back a step, Esc asks to end (Mac and iPad keyboards). Only while the routine
+    /// runs – on the summary, space and arrows belong to the note field.
     private var keyboardShortcuts: some View {
         ZStack {
-            Button("") { model.togglePause() }.keyboardShortcut(.space, modifiers: [])
-            Button("") { model.skip() }.keyboardShortcut(.rightArrow, modifiers: [])
+            if model.phase == .running {
+                Button("") { model.togglePause() }.keyboardShortcut(.space, modifiers: [])
+                Button("") { model.skip() }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button("") { model.previousStep() }.keyboardShortcut(.leftArrow, modifiers: [])
+            }
             Button("") {
                 if model.phase == .finished { app.closeRoutine() } else { showEndConfirm = true }
             }

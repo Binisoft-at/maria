@@ -12,13 +12,14 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private static let breathingStoreKey = "watch.breathingOptions"
     private static let languageKey = "language"
 
-    static var clipDirectory: URL {
+    /// Created once – asked for every spoken line.
+    static let clipDirectory: URL = {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
         let dir = base.appendingPathComponent("VoiceClips", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
+    }()
 
     /// The phone's voice setup, nil until the phone has sent one.
     static var setup: VoiceSetup? {
@@ -55,8 +56,11 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             UserDefaults.standard.set(breathing, forKey: Self.breathingStoreKey)
         }
         // The watch speaks the iPhone's language.
-        if let raw = context[Self.languageKey] as? String, let language = AppLanguage(rawValue: raw) {
+        if let raw = context[Self.languageKey] as? String, let language = AppLanguage(rawValue: raw),
+           AppLanguage.chosen != language {
             AppLanguage.chosen = language
+            // The watch's own texts (string catalog) follow from the next start, not only from the one after.
+            LanguageSync.apply()
         }
         // The morning routine, edited on the iPhone.
         if let routine = context[RoutineStore.contextKey] as? Data {

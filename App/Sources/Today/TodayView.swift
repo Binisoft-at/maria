@@ -5,14 +5,16 @@ import MariaCore
 struct TodayView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Query(filter: #Predicate<Practice> { !$0.isArchived }, sort: \Practice.title) private var practices: [Practice]
-    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
-    @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
     @State private var suggestionShift = 0
+    /// The time the screen was last built for – moves on when the moment of the day or the day itself
+    /// changes, so greeting, suggestions and today's minutes don't stay on yesterday after a night in the background.
+    @State private var now = Date()
     @Namespace private var zoom
 
     var body: some View {
-        let moment = DayMoment()
+        let moment = DayMoment(date: now)
         let suggestions = rankedSuggestions(for: moment)
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
@@ -24,7 +26,7 @@ struct TodayView: View {
                     heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)
                 }
                 quickStarts
-                rhythmStrip
+                RhythmStrip(today: Calendar.current.startOfDay(for: now))
                 FocusCycleCard()
                 upNext
                 shelf(String(localized: "Favorites"), subtitle: String(localized: "The ones you come back to"), items: practices.filter(\.isFavorite))
@@ -55,13 +57,30 @@ struct TodayView: View {
                     .accessibilityLabel("Settings")
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshClock() }
+        }
+        .task {
+            // Checked once a minute while Today is on screen; the view only updates when something changed.
+            while !Task.isCancelled {
+                refreshClock()
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
+    }
+
+    private func refreshClock() {
+        let fresh = Date()
+        if DayMoment(date: fresh) != DayMoment(date: now) || !Calendar.current.isDate(fresh, inSameDayAs: now) {
+            now = fresh
+        }
     }
 
     // MARK: Header
 
     private func header(_ moment: DayMoment) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 .eyebrowStyle()
                 .foregroundStyle(.secondary)
             Text("\(moment.greeting).")
@@ -85,7 +104,7 @@ struct TodayView: View {
             return [due] + practices.filter { $0.kind == .breakProtocol && $0 !== due }
         }
         let goalKinds = Set(UserGoal.saved.flatMap(\.kinds))
-        let today = Calendar.current.startOfDay(for: Date())
+        let today = Calendar.current.startOfDay(for: now)
         func score(_ p: Practice) -> Double {
             var s = 0.0
             if let index = moment.suggestedKinds.firstIndex(of: p.kind) { s += Double(4 - min(index, 3)) * 1.5 }
@@ -95,11 +114,11 @@ struct TodayView: View {
             if let last = p.lastPlayedAt, last >= today { s -= 3 }
             return s
         }
-        let ranked = practices.filter { score($0) > 0 }.sorted { a, b in
-            let sa = score(a), sb = score(b)
-            return sa != sb ? sa > sb : a.title < b.title
-        }
-        return Array(ranked.prefix(6))
+        // Each practice scored once (not twice per comparison while sorting).
+        let ranked = practices.map { (practice: $0, score: score($0)) }
+            .filter { $0.score > 0 }
+            .sorted { a, b in a.score != b.score ? a.score > b.score : a.practice.title < b.practice.title }
+        return ranked.prefix(6).map { $0.practice }
     }
 
     private func heroCard(_ practice: Practice, canShuffle: Bool) -> some View {
@@ -180,71 +199,6 @@ struct TodayView: View {
         .scrollClipDisabled()
     }
 
-    // MARK: Rhythm
-
-    private var todaySeconds: Double {
-        let start = Calendar.current.startOfDay(for: Date())
-        return logs.filter { $0.startedAt >= start }.reduce(0) { $0 + $1.durationSeconds }
-    }
-
-    private var weekSeconds: Double {
-        let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
-        return logs.filter { $0.startedAt >= start }.reduce(0) { $0 + $1.durationSeconds }
-    }
-
-    private var rhythmStrip: some View {
-        let goal = Double(max(1, goalMinutes) * 60)
-        let fraction = min(1, todaySeconds / goal)
-        let streak = Insights.currentStreak(days: Set(logs.map(\.startedAt)))
-        return Button {
-            app.tab = .journal
-            app.macSelection = .journal
-        } label: {
-            HStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    ZStack {
-                        Circle().stroke(Palette.stillwater.middle.opacity(0.18), lineWidth: 6)
-                        Circle()
-                            .trim(from: 0, to: fraction)
-                            .stroke(Palette.stillwater.middle, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(.spring(duration: 0.8), value: fraction)
-                        if fraction >= 1 {
-                            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Palette.stillwater.middle)
-                        }
-                    }
-                    .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(Int(todaySeconds / 60))").font(.timer(24, weight: .semibold))
-                        Text("of \(goalMinutes) min").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                Divider().frame(height: 36)
-                rhythmStat("\(streak)", streak == 1 ? String(localized: "day streak") : String(localized: "days streak"), symbol: "flame.fill", tint: .orange)
-                Divider().frame(height: 36)
-                rhythmStat("\(Int(weekSeconds / 60))", String(localized: "min this week"), symbol: "calendar", tint: .teal)
-            }
-            .padding(.vertical, 16)
-            .padding(.horizontal, 8)
-            .foregroundStyle(.primary)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .accessibilityLabel("\(Int(todaySeconds / 60)) of \(goalMinutes) minutes today, \(streak) day streak, \(Int(weekSeconds / 60)) minutes this week")
-    }
-
-    private func rhythmStat(_ value: String, _ label: String, symbol: String, tint: Color) -> some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.caption).foregroundStyle(tint)
-                Text(value).font(.timer(22, weight: .semibold))
-            }
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
     // MARK: Up next & shelves
 
     private var recent: [Practice] {
@@ -307,6 +261,95 @@ struct TodayView: View {
                 .scrollClipDisabled()
             }
         }
+    }
+}
+
+/// Today's minutes, the streak and the week. Its own view with its own query: a new journal entry
+/// updates only this strip, and the logs are walked once per update (not once per number).
+private struct RhythmStrip: View {
+    @Environment(AppModel.self) private var app
+    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+    @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
+    /// Midnight of the day on screen.
+    let today: Date
+
+    private struct Stats {
+        var todaySeconds: Double = 0
+        var weekSeconds: Double = 0
+        var streak = 0
+    }
+
+    private func makeStats() -> Stats {
+        let calendar = Calendar.current
+        let weekStart = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+        var result = Stats()
+        var days = Set<Date>()
+        for log in logs {
+            let start = log.startedAt
+            days.insert(calendar.startOfDay(for: start))
+            guard start < tomorrow else { continue }
+            if start >= weekStart { result.weekSeconds += log.durationSeconds }
+            if start >= today { result.todaySeconds += log.durationSeconds }
+        }
+        result.streak = Insights.currentStreak(days: days, today: today, calendar: calendar)
+        return result
+    }
+
+    var body: some View {
+        let stats = makeStats()
+        let goal = Double(max(1, goalMinutes) * 60)
+        let fraction = min(1, stats.todaySeconds / goal)
+        let todayMinutes = Int(stats.todaySeconds / 60)
+        let weekMinutes = Int(stats.weekSeconds / 60)
+        let streak = stats.streak
+        Button {
+            app.tab = .journal
+            app.macSelection = .journal
+        } label: {
+            HStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle().stroke(Palette.stillwater.middle.opacity(0.18), lineWidth: 6)
+                        Circle()
+                            .trim(from: 0, to: fraction)
+                            .stroke(Palette.stillwater.middle, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.spring(duration: 0.8), value: fraction)
+                        if fraction >= 1 {
+                            Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Palette.stillwater.middle)
+                        }
+                    }
+                    .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(todayMinutes)").font(.timer(24, weight: .semibold))
+                        Text("of \(goalMinutes) min").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                Divider().frame(height: 36)
+                rhythmStat("\(streak)", streak == 1 ? String(localized: "day streak") : String(localized: "days streak"), symbol: "flame.fill", tint: .orange)
+                Divider().frame(height: 36)
+                rhythmStat("\(weekMinutes)", String(localized: "min this week"), symbol: "calendar", tint: .teal)
+            }
+            .padding(.vertical, 16)
+            .padding(.horizontal, 8)
+            .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .accessibilityLabel("\(todayMinutes) of \(goalMinutes) minutes today, \(streak) day streak, \(weekMinutes) minutes this week")
+    }
+
+    private func rhythmStat(_ value: String, _ label: String, symbol: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.caption).foregroundStyle(tint)
+                Text(value).font(.timer(22, weight: .semibold))
+            }
+            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

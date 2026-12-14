@@ -13,6 +13,8 @@ struct WatchRootView: View {
     @AppStorage(WatchSound.voiceKey) private var voiceOn = true
     @AppStorage(WatchSound.chimesKey) private var chimesOn = false
     @AppStorage(WatchSound.headphonesKey) private var headphones = false
+    @AppStorage(WatchSound.volumeKey) private var volume = 1.0
+    @AppStorage(WatchBreatheSetup.everyCycleKey) private var voiceEveryBreath = true
     @AppStorage(HeartRateMonitor.enabledKey) private var measurePulse = true
     @State private var session: WatchSessionModel?
     @State private var routineRun: WatchRoutineModel?
@@ -123,8 +125,20 @@ struct WatchRootView: View {
                         if voiceOn {
                             LabeledContent("Voice", value: voiceStatus)
                         }
+                        if voiceOn {
+                            // The voice says every inhale and exhale – or only the first two breaths.
+                            Toggle(isOn: $voiceEveryBreath) {
+                                Text(verbatim: tr("Voice on every breath", "Stimme bei jedem Atemzug"))
+                            }
+                        }
                         Toggle("Breath chimes", isOn: $chimesOn)
                         Toggle("AirPods", isOn: $headphones)
+                        // Maria's voice and bowls below the watch's own volume (e.g. a quiet morning); from the next session.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: tr("Volume", "Lautstärke"))
+                            Slider(value: $volume, in: 0.1...1, step: 0.1)
+                                .accessibilityLabel(Text(verbatim: tr("Volume", "Lautstärke")))
+                        }
                     }
                 } header: {
                     Text("Sound")
@@ -153,7 +167,7 @@ struct WatchRootView: View {
             // Asks once for the pulse during sessions (before the first one, not in the middle of it).
             .task { await HeartRateMonitor.requestAuthorizationIfNeeded() }
             .fullScreenCover(item: $session) { model in
-                WatchSessionView(model: model) { session = nil }
+                WatchSessionView(model: model, onClose: { session = nil }, onAgain: { again(model) })
             }
         }
         // On the stack, not the list: the list already presents sessions.
@@ -250,8 +264,7 @@ struct WatchRootView: View {
 
     /// Breathing from the watch: 3-second countdown, then straight into the first inhale.
     private func startBreathing(_ spec: PracticeSpec) {
-        let everyCycle = WatchSound.bool(WatchBreatheSetup.everyCycleKey, default: true)
-        session = WatchSessionModel(spec: spec, practice: nil, context: context, countdown: 3, cueCycles: everyCycle ? Int.max : 2)
+        session = WatchSessionModel(spec: spec, practice: nil, context: context, countdown: 3, cueCycles: WatchBreatheSetup.cueCycles)
     }
 
     private func startRow(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, _ symbol: String, _ palette: Palette, spec: @escaping () -> PracticeSpec?) -> some View {
@@ -273,7 +286,13 @@ struct WatchRootView: View {
     private func start(_ spec: PracticeSpec, practice: Practice? = nil) {
         // Quick mode and own cycles chosen on the iPhone apply here too.
         let chosen = spec.hasBreathing ? spec.applying(WatchBridge.breathingOptions(for: spec.id)) : spec
-        session = WatchSessionModel(spec: chosen, practice: practice, context: context)
+        session = WatchSessionModel(spec: chosen, practice: practice, context: context, cueCycles: WatchBreatheSetup.cueCycles)
+    }
+
+    /// The same session once more from its summary – same practice, cycles, countdown and spoken cues.
+    private func again(_ finished: WatchSessionModel) {
+        session = WatchSessionModel(spec: finished.spec, practice: finished.practice, context: context,
+                                    countdown: finished.countdownSeconds, cueCycles: finished.cueCycles)
     }
 }
 
@@ -422,6 +441,9 @@ struct BreatheHero: View {
 /// first inhale.
 struct WatchBreatheSetup: View {
     static let everyCycleKey = "watch.breathe.everyCycle"
+
+    /// Spoken breath cues: every cycle (the default) or just the first two.
+    static var cueCycles: Int { WatchSound.bool(everyCycleKey, default: true) ? Int.max : 2 }
     static let quickCycles = [3, 5, 10, 20]
 
     let preset: NamedBreathPattern
@@ -503,8 +525,10 @@ struct WatchBreatheSetup: View {
                 Text(preset.pattern.summary)
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Toggle("Voice every cycle", isOn: $everyCycle)
-                    .font(.footnote)
+                Toggle(isOn: $everyCycle) {
+                    Text(verbatim: tr("Voice on every breath", "Stimme bei jedem Atemzug"))
+                }
+                .font(.footnote)
             }
         }
         .navigationTitle(preset.name)
@@ -528,37 +552,62 @@ struct WatchBreatheSetup: View {
 }
 
 struct WatchTimerPicker: View {
+    /// The last minutes and interval bell – the timer starts where you left it.
+    static let minutesKey = "watch.timer.minutes"
+    static let intervalKey = "watch.timer.interval"
+
     let onStart: (PracticeSpec) -> Void
     @State private var minutes = 10.0
     @State private var interval = 5
+    @FocusState private var crownOnMinutes: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text("\(Int(minutes))")
-                .font(.system(size: 48, weight: .light, design: .rounded))
-                .monospacedDigit()
-                .focusable()
-                .digitalCrownRotation($minutes, from: 1, through: 60, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-            Text("minutes · turn the crown (max 60)").font(.caption2).foregroundStyle(.secondary)
-            Picker("Bell", selection: $interval) {
-                Text("No interval bell").tag(0)
-                ForEach([1, 2, 5, 10], id: \.self) { Text("Every \($0) min").tag($0) }
+        // Scrolls on 40 / 41 mm, where the number, the bell and Start don't all fit; the crown stays on the number.
+        ScrollView {
+            VStack(spacing: 8) {
+                Text("\(Int(minutes))")
+                    .font(.system(size: 48, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .frame(minWidth: 72)
+                    .background(RoundedRectangle(cornerRadius: 12).strokeBorder(crownOnMinutes ? Color.green : Color.clear, lineWidth: 1.5))
+                    .focusable()
+                    .focused($crownOnMinutes)
+                    .digitalCrownRotation($minutes, from: 1, through: 60, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
+                    .onTapGesture { crownOnMinutes = true }
+                Text("minutes · turn the crown (max 60)").font(.caption2).foregroundStyle(.secondary)
+                Picker("Bell", selection: $interval) {
+                    Text("No interval bell").tag(0)
+                    ForEach([1, 2, 5, 10], id: \.self) { Text("Every \($0) min").tag($0) }
+                }
+                .frame(height: 44)
+                Button("Start") {
+                    let defaults = UserDefaults.standard
+                    defaults.set(Int(minutes), forKey: Self.minutesKey)
+                    defaults.set(interval, forKey: Self.intervalKey)
+                    onStart(PracticeSpec(
+                        id: "timer-\(Int(minutes))",
+                        title: String(localized: "Silent Timer"),
+                        subtitle: String(localized: "\(Int(minutes)) min"),
+                        kind: .timer,
+                        segments: [Segment(kind: .timer, title: String(localized: "Sit"), duration: minutes * 60, bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil))],
+                        palette: .sand,
+                        symbol: "timer"
+                    ))
+                }
+                .buttonStyle(.glassProminent)
             }
-            .frame(height: 44)
-            Button("Start") {
-                onStart(PracticeSpec(
-                    id: "timer-\(Int(minutes))",
-                    title: String(localized: "Silent Timer"),
-                    subtitle: String(localized: "\(Int(minutes)) min"),
-                    kind: .timer,
-                    segments: [Segment(kind: .timer, title: String(localized: "Sit"), duration: minutes * 60, bell: BellPlan(atStart: true, interval: interval > 0 ? TimeInterval(interval * 60) : nil))],
-                    palette: .sand,
-                    symbol: "timer"
-                ))
-            }
-            .buttonStyle(.glassProminent)
         }
         .navigationTitle("Timer")
+        .onAppear {
+            let defaults = UserDefaults.standard
+            let saved = defaults.integer(forKey: Self.minutesKey)
+            if (1...60).contains(saved) { minutes = Double(saved) }
+            if defaults.object(forKey: Self.intervalKey) != nil {
+                let bell = defaults.integer(forKey: Self.intervalKey)
+                if [0, 1, 2, 5, 10].contains(bell) { interval = bell }
+            }
+            crownOnMinutes = true
+        }
     }
 }
 

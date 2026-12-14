@@ -7,6 +7,8 @@ struct AnchorsView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Query(sort: \Situation.sortIndex) private var situations: [Situation]
+    /// An anchor of your own waiting for the delete confirmation (built-in ones are only hidden).
+    @State private var situationToDelete: Situation?
 
     var body: some View {
         ScrollView {
@@ -36,7 +38,11 @@ struct AnchorsView: View {
                             }
                             Button { app.sheet = .editSituation(situation) } label: { Label("Edit", systemImage: "pencil") }
                             Button(role: .destructive) {
-                                LibraryService.remove(situation, in: context)
+                                if situation.sourceRaw == PracticeSource.builtIn.rawValue {
+                                    LibraryService.remove(situation, in: context)
+                                } else {
+                                    situationToDelete = situation
+                                }
                             } label: { Label("Delete", systemImage: "trash") }
                         }
                     }
@@ -67,6 +73,20 @@ struct AnchorsView: View {
                 Button { app.sheet = .newSituation } label: { Image(systemName: "plus") }
                     .accessibilityLabel("New anchor")
             }
+        }
+        .confirmationDialog(
+            Text(verbatim: tr("Delete “\(situationToDelete?.title ?? "")”?", "„\(situationToDelete?.title ?? "")“ löschen?")),
+            isPresented: Binding(get: { situationToDelete != nil }, set: { if !$0 { situationToDelete = nil } }),
+            titleVisibility: .visible,
+            presenting: situationToDelete
+        ) { situation in
+            Button(tr("Delete", "Löschen"), role: .destructive) {
+                situationToDelete = nil
+                LibraryService.remove(situation, in: context)
+            }
+        } message: { _ in
+            Text(verbatim: tr("The anchor disappears from all your devices. Its practices stay in your library.",
+                              "Der Anker verschwindet von all deinen Geräten. Seine Übungen bleiben in deiner Bibliothek."))
         }
     }
 
@@ -222,6 +242,7 @@ struct SituationEditorView: View {
     @State private var palette: Palette
     @State private var style: VoiceStyle?
     @State private var linked: Set<UUID>
+    @State private var practiceSearch = ""
 
     init(situation: Situation?) {
         self.situation = situation
@@ -251,7 +272,8 @@ struct SituationEditorView: View {
                     } label: { Label("Symbol", systemImage: symbol) }
                 }
                 Section("Practices that help") {
-                    ForEach(practices) { practice in
+                    // The whole library is long: the search field narrows it down.
+                    ForEach(practices.filter { practiceSearch.isEmpty || $0.matches(search: practiceSearch) }) { practice in
                         Button {
                             if linked.contains(practice.uuid) { linked.remove(practice.uuid) } else { linked.insert(practice.uuid) }
                         } label: {
@@ -273,6 +295,7 @@ struct SituationEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            .searchable(text: $practiceSearch, prompt: Text(verbatim: tr("Find practices", "Übungen suchen")))
             .navigationTitle(situation == nil ? "New Anchor" : "Edit Anchor")
             .inlineNavigationTitle()
             .toolbar {
@@ -285,7 +308,7 @@ struct SituationEditorView: View {
     }
 
     private func save() {
-        let spec = SituationSpec(id: situation?.externalID ?? title.slug, title: title, detail: detail, symbol: symbol, palette: palette, style: style)
+        let spec = SituationSpec(id: situation?.externalID ?? newID(), title: title, detail: detail, symbol: symbol, palette: palette, style: style)
         let target: Situation
         if let situation {
             situation.apply(spec)
@@ -294,8 +317,18 @@ struct SituationEditorView: View {
             target = Situation(spec: spec, source: .custom, sortIndex: situations.count)
             context.insert(target)
         }
-        target.practices = practices.filter { linked.contains($0.uuid) }
+        // Links to hidden built-in practices aren't listed here – keep them, so restoring the built-ins brings them back.
+        let hiddenLinks = (situation?.practices ?? []).filter(\.isArchived)
+        target.practices = practices.filter { linked.contains($0.uuid) } + hiddenLinks
         try? context.save()
         dismiss()
+    }
+
+    /// Anchors with the same id are merged across devices (see `LibraryService.deduplicate`) – and the
+    /// oldest one wins, so a new anchor named like an existing or hidden one would silently vanish.
+    private func newID() -> String {
+        let base = title.slug
+        guard !base.isEmpty, situations.contains(where: { $0.externalID == base }) else { return base }
+        return "\(base)-\(UUID().uuidString.prefix(6).lowercased())"
     }
 }

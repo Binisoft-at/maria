@@ -36,12 +36,18 @@ final class WatchAudio: NSObject {
     private let sequencer = SpeechSequencer()
     private let lineDelegate = WatchLineDelegate()
     private var lineDone: (() -> Void)?
+    /// The clip player or utterance speaking the current line – a finish report from an earlier one is ignored.
+    private var currentLine: ObjectIdentifier?
+    private var currentUtterance: AVSpeechUtterance?
     /// A recording of your own (routine incantations) and what happens when it has played.
     private var trackPlayer: AVAudioPlayer?
     private let trackDelegate = WatchLineDelegate()
     private var trackDone: (() -> Void)?
     private var active = false
     private var stopped = false
+    /// Paused by the session (not by an interruption) – an ended interruption doesn't resume then.
+    private var userPaused = false
+    private var interruptionObserver: NSObjectProtocol?
     /// Sessions can overlap for a few seconds (closing bowl still ringing while the next one starts).
     private static var activeCount = 0
     private(set) var isEnabled = WatchSound.enabled
@@ -56,11 +62,11 @@ final class WatchAudio: NSObject {
     override init() {
         super.init()
         synthesizer.delegate = lineDelegate
-        lineDelegate.onFinish = { [weak self] in
-            Task { @MainActor in self?.lineFinished() }
+        lineDelegate.onFinish = { [weak self] finished in
+            Task { @MainActor in self?.lineFinished(finished) }
         }
-        trackDelegate.onFinish = { [weak self] in
-            Task { @MainActor in self?.trackFinished() }
+        trackDelegate.onFinish = { [weak self] finished in
+            Task { @MainActor in self?.trackFinished(finished) }
         }
     }
 
@@ -89,7 +95,15 @@ final class WatchAudio: NSObject {
             session.activate(options: []) { [weak self] success, error in
                 if let error { print("[Maria] Watch audio route failed: \(error)") }
                 Task { @MainActor in
-                    guard let self, success, !self.active, !self.stopped else { return }
+                    guard success else { return }
+                    guard let self, !self.stopped else {
+                        // Stopped while the route picker was up: release the AirPods again.
+                        if WatchAudio.activeCount <= 0 {
+                            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                        }
+                        return
+                    }
+                    guard !self.active else { return }
                     self.active = true
                     WatchAudio.activeCount += 1
                 }
@@ -104,13 +118,20 @@ final class WatchAudio: NSObject {
                 print("[Maria] Watch audio session failed: \(error)")
             }
         }
+        observeInterruptions()
         WatchAudio.warmUp()
     }
 
     func stop() {
         stopped = true
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+            self.interruptionObserver = nil
+        }
         sequencer.cancel()
         lineDone = nil
+        currentLine = nil
+        currentUtterance = nil
         synthesizer.stopSpeaking(at: .immediate)
         clipPlayer?.stop()
         clipPlayer = nil
@@ -126,6 +147,7 @@ final class WatchAudio: NSObject {
     }
 
     func pause() {
+        userPaused = true
         sequencer.pause()
         if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
         if let clip = clipPlayer, clip.isPlaying { clip.pause() } else { clipPlayer = nil }
@@ -135,6 +157,7 @@ final class WatchAudio: NSObject {
     }
 
     func resume() {
+        userPaused = false
         if synthesizer.isPaused { synthesizer.continueSpeaking() }
         clipPlayer?.play()
         if let track = trackPlayer, !track.isPlaying { track.play() }
@@ -173,6 +196,8 @@ final class WatchAudio: NSObject {
                 player.prepareToPlay()
                 player.play()
                 clipPlayer = player
+                currentLine = ObjectIdentifier(player)
+                currentUtterance = nil
                 return
             } catch {
                 print("[Maria] Watch clip failed: \(error)")
@@ -184,10 +209,16 @@ final class WatchAudio: NSObject {
         utterance.pitchMultiplier = 1
         utterance.volume = volume * gain
         utterance.voice = voice
+        currentUtterance = utterance
+        currentLine = ObjectIdentifier(utterance)
         synthesizer.speak(utterance)
     }
 
-    private func lineFinished() {
+    private func lineFinished(_ finished: ObjectIdentifier) {
+        // A late report from a line that was interrupted – the next line is already playing.
+        guard finished == currentLine else { return }
+        currentLine = nil
+        currentUtterance = nil
         clipPlayer = nil
         let done = lineDone
         lineDone = nil
@@ -198,6 +229,8 @@ final class WatchAudio: NSObject {
     func interruptSpeech(immediately: Bool = false) {
         sequencer.cancel()
         lineDone = nil
+        currentLine = nil
+        currentUtterance = nil
         if synthesizer.isSpeaking || synthesizer.isPaused { synthesizer.stopSpeaking(at: immediately ? .immediate : .word) }
         clipPlayer?.stop()
         clipPlayer = nil
@@ -232,13 +265,41 @@ final class WatchAudio: NSObject {
         trackPlayer = nil
     }
 
-    private func trackFinished() {
-        // A late report from a recording that was replaced – the new one is still playing.
-        guard trackPlayer?.isPlaying != true else { return }
+    private func trackFinished(_ finished: ObjectIdentifier) {
+        // A late report from a recording that was replaced or stopped – not the one playing now.
+        guard let player = trackPlayer, ObjectIdentifier(player) == finished else { return }
         trackPlayer = nil
         let done = trackDone
         trackDone = nil
         done?()
+    }
+
+    // MARK: Interruptions
+
+    /// A call, Siri or an alarm pauses the players; when it is over, the line or recording goes on – otherwise
+    /// the voice would wait for a line that never finishes (and a recording step would never end).
+    private func observeInterruptions() {
+        guard interruptionObserver == nil else { return }
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.interruptionEnded()
+            }
+        }
+    }
+
+    private func interruptionEnded() {
+        guard active, !stopped, !userPaused else { return }
+        if !WatchSound.headphones {
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
+        if let clip = clipPlayer, !clip.isPlaying { clip.play() }
+        if let track = trackPlayer, !track.isPlaying { track.play() }
+        if synthesizer.isPaused { synthesizer.continueSpeaking() }
     }
 
     // MARK: Bowls and chimes
@@ -337,15 +398,15 @@ final class WatchAudio: NSObject {
     }
 }
 
-/// Reports when a spoken line (Apple voice or clip) has finished.
+/// Reports when a spoken line (Apple voice or clip) or a recording has finished – and which one.
 private final class WatchLineDelegate: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
-    var onFinish: (() -> Void)?
+    var onFinish: ((ObjectIdentifier) -> Void)?
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        onFinish?()
+        onFinish?(ObjectIdentifier(utterance))
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        onFinish?()
+        onFinish?(ObjectIdentifier(player))
     }
 }

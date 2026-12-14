@@ -177,9 +177,15 @@ struct MusicLibraryPicker: View {
                 }
             }
             .searchable(text: $search, prompt: Text(verbatim: kind == .playlist ? tr("Search playlists", "Playlists suchen") : tr("Search songs", "Titel suchen")))
-            .onChange(of: search) { _, _ in if kind == .song { songs = MusicLibrary.songs(matching: search) } }
-            .onChange(of: kind) { _, _ in if kind == .song { songs = MusicLibrary.songs(matching: search) } }
             .task { reload() }
+            // Songs only once their tab is open, and the search once typing rests – reading a large library on
+            // every letter made typing stutter.
+            .task(id: songsQuery) {
+                guard let query = songsQuery else { return }
+                if !query.isEmpty { try? await Task.sleep(nanoseconds: 250_000_000) }
+                guard !Task.isCancelled else { return }
+                songs = MusicLibrary.songs(matching: query)
+            }
             .navigationTitle(Text(verbatim: tr("Music app", "Musik-App")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -193,7 +199,11 @@ struct MusicLibraryPicker: View {
     private func reload() {
         guard access == .authorized else { return }
         playlists = MusicLibrary.playlists()
-        songs = MusicLibrary.songs(matching: search)
+    }
+
+    /// The song search to show – nil while the playlists are shown.
+    private var songsQuery: String? {
+        access == .authorized && kind == .song ? search : nil
     }
 
     private func filtered(_ items: [MusicLibrary.Item]) -> [MusicLibrary.Item] {

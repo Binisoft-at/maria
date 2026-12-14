@@ -10,7 +10,6 @@ struct BreatheSetupView: View {
     @AppStorage("breathe.lastPattern") private var lastPattern = BreathPattern.coherent.notation
     @AppStorage("breathe.quick") private var quick = true
     @AppStorage("breathe.soundscape") private var soundscapeRaw = Soundscape.ocean.rawValue
-    @AppStorage(Prefs.breathVoiceCycles) private var voiceCycles = 3
     @State private var customText = ""
     @State private var cycles = 0
 
@@ -52,10 +51,14 @@ struct BreatheSetupView: View {
                         HStack {
                             TextField("Custom pattern, e.g. 4-2-6-0", text: $customText)
                                 .textFieldStyle(.roundedBorder)
-                            Button("Use") {
-                                if let p = BreathPattern(string: customText) { lastPattern = p.notation }
-                            }
-                            .disabled(BreathPattern(string: customText) == nil)
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .keyboardType(.numbersAndPunctuation)
+                                #endif
+                                .submitLabel(.done)
+                                .onSubmit(useCustomPattern)
+                            Button("Use", action: useCustomPattern)
+                                .disabled(BreathPattern(string: customText) == nil)
                         }
                         Picker("Version", selection: $quick.animation(.snappy)) {
                             Text("Quick").tag(true)
@@ -78,9 +81,7 @@ struct BreatheSetupView: View {
                         Picker("Background", selection: $soundscapeRaw) {
                             ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
                         }
-                        Stepper(value: $voiceCycles, in: 0...20) {
-                            Text(voiceCycles == 0 ? "No spoken breath cues" : "Speak the cues for \(voiceCycles) breaths")
-                        }
+                        BreathVoiceControl()
                     }
                     .padding(18)
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -88,6 +89,9 @@ struct BreatheSetupView: View {
                 .padding(20)
             }
             .scrollIndicators(.hidden)
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
             .safeAreaInset(edge: .bottom) {
                 Button(action: start) {
                     Label("Begin · \(TimeCode.short(spec.duration))", systemImage: "play.fill")
@@ -115,6 +119,12 @@ struct BreatheSetupView: View {
                 }
             }
         }
+    }
+
+    private func useCustomPattern() {
+        guard let p = BreathPattern(string: customText) else { return }
+        lastPattern = p.notation
+        Haptics.play(.selection)
     }
 
     private var presetName: String {
@@ -207,11 +217,10 @@ struct TimerSetupView: View {
                             .contentTransition(.numericText())
                         Text("minutes").foregroundStyle(.secondary)
                         Slider(value: $minutes, in: 1...90, step: 1)
-                        HStack {
-                            ForEach([5, 10, 15, 20, 30, 45], id: \.self) { m in
-                                Button("\(m)") { withAnimation { minutes = Double(m) } }
-                                    .buttonStyle(.glass)
-                            }
+                        // Six chips don't fit an iPhone SE or mini row: scroll there instead of squeezing the numbers.
+                        ViewThatFits(in: .horizontal) {
+                            minuteChips
+                            ScrollView(.horizontal, showsIndicators: false) { minuteChips }
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -245,6 +254,15 @@ struct TimerSetupView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Start") { start() }.keyboardShortcut(.defaultAction) }
+            }
+        }
+    }
+
+    private var minuteChips: some View {
+        HStack {
+            ForEach([5, 10, 15, 20, 30, 45], id: \.self) { m in
+                Button("\(m)") { withAnimation { minutes = Double(m) } }
+                    .buttonStyle(.glass)
             }
         }
     }
