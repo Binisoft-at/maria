@@ -115,9 +115,15 @@ struct TodayView: View {
             return s
         }
         // Each practice scored once (not twice per comparison while sorting).
-        let ranked = practices.map { (practice: $0, score: score($0)) }
-            .filter { $0.score > 0 }
-            .sorted { a, b in a.score != b.score ? a.score > b.score : a.practice.title < b.practice.title }
+        var ranked: [(practice: Practice, score: Double)] = []
+        for practice in practices {
+            let value = score(practice)
+            if value > 0 { ranked.append((practice: practice, score: value)) }
+        }
+        ranked.sort { (a: (practice: Practice, score: Double), b: (practice: Practice, score: Double)) -> Bool in
+            if a.score != b.score { return a.score > b.score }
+            return a.practice.title < b.practice.title
+        }
         return ranked.prefix(6).map { $0.practice }
     }
 
