@@ -118,14 +118,19 @@ struct WatchRoutineView: View {
     /// nothing slides under the title or the buttons.
     private func ready(_ step: RoutineStep) -> some View {
         ViewThatFits(in: .vertical) {
-            readyContent(step, compact: false)
-            readyContent(step, compact: true)
-            ScrollView { readyContent(step, compact: true) }
+            readyContent(step, density: .full)
+            readyContent(step, density: .compact)
+            readyContent(step, density: .minimal)
+            ScrollView { readyContent(step, density: .compact) }
         }
     }
 
+    /// How much the ready screen shows: everything, without decoration and notes, or just the essentials.
+    private enum Density { case full, compact, minimal }
+
     @ViewBuilder
-    private func readyContent(_ step: RoutineStep, compact: Bool) -> some View {
+    private func readyContent(_ step: RoutineStep, density: Density) -> some View {
+        let compact = density != .full
         VStack(spacing: 3) {
             switch model.mode {
             case .timer:
@@ -150,15 +155,25 @@ struct WatchRoutineView: View {
                         .frame(width: 40, height: 40)
                         .disabled(model.rounds <= 1)
                         .accessibilityLabel(Text(verbatim: tr("One round less", "Eine Runde weniger")))
-                    VStack(spacing: 0) {
-                        Text(verbatim: "\(model.rounds)")
-                            .font(.system(size: 30, weight: .light, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(.snappy, value: model.rounds)
-                        Text(verbatim: model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden"))
-                            .font(.caption2)
-                            .opacity(0.8)
+                    Group {
+                        if compact {
+                            // One line, as high as the buttons.
+                            Text(verbatim: "\(model.rounds) " + (model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden")))
+                                .font(.headline.monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        } else {
+                            VStack(spacing: 0) {
+                                Text(verbatim: "\(model.rounds)")
+                                    .font(.system(size: 30, weight: .light, design: .rounded))
+                                    .monospacedDigit()
+                                    .contentTransition(.numericText())
+                                    .animation(.snappy, value: model.rounds)
+                                Text(verbatim: model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden"))
+                                    .font(.caption2)
+                                    .opacity(0.8)
+                            }
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     Button { model.changeRounds(by: 1) } label: { Image(systemName: "plus") }
@@ -168,11 +183,16 @@ struct WatchRoutineView: View {
                         .disabled(model.rounds >= 10)
                         .accessibilityLabel(Text(verbatim: tr("One round more", "Eine Runde mehr")))
                 }
-                Text(verbatim: "× \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                record
+                if density != .minimal {
+                    // Pace and record on one line.
+                    HStack(spacing: 6) {
+                        Text(verbatim: "× \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
+                            .font(.caption2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        record
+                    }
+                }
             case .prayer:
                 if !compact {
                     Image(systemName: step.prayer.mode.symbol).font(.system(size: 30))
@@ -536,15 +556,9 @@ struct WatchRoutineView: View {
         } else if model.emptyHint != nil {
             // Nothing to play here yet: just tick it off.
             Button { model.complete() } label: {
-                Label {
-                    Text(verbatim: tr("Done", "Erledigt"))
-                } icon: {
-                    Image(systemName: "checkmark")
-                }
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
+                FittingLabel(title: tr("Done", "Erledigt"), symbol: "checkmark")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(.green)
@@ -587,42 +601,26 @@ struct WatchRoutineView: View {
     private var primaryButton: some View {
         if model.isHolding {
             Button { model.breathe() } label: {
-                Label {
-                    Text(verbatim: tr("Breathe", "Atmen"))
-                } icon: {
-                    Image(systemName: "lungs.fill")
-                }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+                FittingLabel(title: tr("Breathe", "Atmen"), symbol: "lungs.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(.cyan)
         } else if model.mode == .prayer && model.step?.prayer.mode == .text {
             let last = model.partIndex + 1 >= model.partCount
             Button { model.next() } label: {
-                Label {
-                    Text(verbatim: last ? tr("Done", "Erledigt") : tr("Next", "Weiter"))
-                } icon: {
-                    Image(systemName: last ? "checkmark" : "chevron.forward")
-                }
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
+                FittingLabel(title: last ? tr("Done", "Erledigt") : tr("Next", "Weiter"), symbol: last ? "checkmark" : "chevron.forward")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(last ? .green : .indigo)
         } else {
             Button { model.complete() } label: {
-                Label {
-                    Text(verbatim: tr("Done", "Erledigt"))
-                } icon: {
-                    Image(systemName: "checkmark")
-                }
-                .font(.headline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
+                FittingLabel(title: tr("Done", "Erledigt"), symbol: "checkmark")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(.green)
@@ -803,5 +801,27 @@ struct RoutineFire: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Symbol and word – or just the symbol when the word doesn't fit (three buttons side by side on 40 / 41 mm).
+/// VoiceOver always reads the word.
+struct FittingLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Label {
+                Text(verbatim: title)
+            } icon: {
+                Image(systemName: symbol)
+            }
+            .lineLimit(1)
+            .fixedSize()
+            Image(systemName: symbol)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
     }
 }

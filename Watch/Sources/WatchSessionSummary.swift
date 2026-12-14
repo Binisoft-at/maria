@@ -14,7 +14,11 @@ struct WatchSessionSummary: View {
         ScrollView {
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.seal").font(.title2)
-                Text("Well done").font(.headline)
+                // The practice's name: "Well done" is what the advice below says when there's nothing more to add.
+                Text(verbatim: model.spec.title)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
                 Text(TimeCode.short(model.elapsed)).font(.caption).opacity(0.8)
                 if let heartRate = model.heartRate {
                     pulseCard(heartRate)
