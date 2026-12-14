@@ -282,6 +282,9 @@ final class RuntimeSession: NSObject, WKExtendedRuntimeSessionDelegate {
     func start() {
         // Never two at once (the fallback after a failed workout session can come on top of a running one).
         guard session == nil else { return }
+        // Screenshot runs: the simulator relaunches a terminated app to recover the session – without the screenshot
+        // arguments, so that launch would open the iCloud store of an unsigned build and trap.
+        guard !MariaStore.isScreenshotRun else { return }
         let s = WKExtendedRuntimeSession()
         s.delegate = self
         s.start()
