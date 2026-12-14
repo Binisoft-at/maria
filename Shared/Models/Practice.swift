@@ -93,25 +93,46 @@ final class Practice {
 
     var tags: [String] {
         get { tagsRaw.split(separator: ";").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
-        set { tagsRaw = newValue.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: ";") }
+        set { tagsRaw = Practice.tagsText(newValue) }
     }
 
     var segments: [Segment] {
         get { (try? JSONDecoder().decode([Segment].self, from: segmentsData)) ?? [] }
         set {
-            segmentsData = (try? JSONEncoder().encode(newValue)) ?? Data()
+            segmentsData = Practice.encoded(newValue)
             durationSeconds = newValue.reduce(0) { $0 + $1.duration }
         }
     }
 
     var cues: [Cue] {
         get { (try? JSONDecoder().decode([Cue].self, from: cuesData)) ?? [] }
-        set { cuesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+        set { cuesData = Practice.encoded(newValue) }
     }
 
     var notes: [PracticeNote] {
         get { (try? JSONDecoder().decode([PracticeNote].self, from: notesData)) ?? [] }
-        set { notesData = (try? JSONEncoder().encode(newValue)) ?? Data() }
+        set { notesData = Practice.encoded(newValue) }
+    }
+
+    static func tagsText(_ tags: [String]) -> String {
+        tags.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: ";")
+    }
+
+    static func encoded<T: Encodable>(_ value: T) -> Data {
+        (try? JSONEncoder().encode(value)) ?? Data()
+    }
+
+    /// Equal apart from their ids – every parse of the seed (and of an import) generates new ones.
+    static func sameContent<T: Equatable>(_ old: [T], _ new: [T], id: WritableKeyPath<T, UUID>) -> Bool {
+        guard old.count == new.count else { return false }
+        let blank = UUID(uuidString: "00000000-0000-0000-0000-000000000000") ?? UUID()
+        return zip(old, new).allSatisfy { pair in
+            var a = pair.0
+            var b = pair.1
+            a[keyPath: id] = blank
+            b[keyPath: id] = blank
+            return a == b
+        }
     }
 
     var collectionList: [PracticeCollection] { (collections ?? []).filter { !$0.isHidden } }
@@ -148,22 +169,42 @@ final class Practice {
     }
 
     /// Copies everything from a spec except personal state (favorite, plays, plan).
+    ///
+    /// Writes only what really changes: re-seeding after an app update applies every built-in practice, and each
+    /// written record is uploaded to iCloud by every device (and merged there as a conflict). Unchanged segments,
+    /// cues and notes keep their ids.
     func apply(_ spec: PracticeSpec) {
-        externalID = spec.id
-        title = spec.title
-        subtitle = spec.subtitle
-        summary = spec.summary
-        kind = spec.kind
-        tags = spec.tags
-        style = spec.style
-        voice = spec.voice
-        soundscape = spec.soundscape
-        palette = spec.palette
-        symbol = spec.symbol.isEmpty ? spec.kind.symbol : spec.symbol
-        segments = spec.segments
-        cues = spec.cues
-        notes = spec.notes
-        updatedAt = Date()
+        var changed = false
+        func update<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<Practice, Value>, _ value: Value) {
+            guard self[keyPath: keyPath] != value else { return }
+            self[keyPath: keyPath] = value
+            changed = true
+        }
+        update(\.externalID, spec.id)
+        update(\.title, spec.title)
+        update(\.subtitle, spec.subtitle)
+        update(\.summary, spec.summary)
+        update(\.kindRaw, spec.kind.rawValue)
+        update(\.tagsRaw, Practice.tagsText(spec.tags))
+        update(\.styleRaw, spec.style.rawValue)
+        update(\.voice, spec.voice)
+        update(\.soundscapeRaw, spec.soundscape.rawValue)
+        update(\.paletteRaw, spec.palette.rawValue)
+        update(\.symbol, spec.symbol.isEmpty ? spec.kind.symbol : spec.symbol)
+        if !Practice.sameContent(segments, spec.segments, id: \.id) {
+            segmentsData = Practice.encoded(spec.segments)
+            changed = true
+        }
+        update(\.durationSeconds, spec.duration)
+        if !Practice.sameContent(cues, spec.cues, id: \.id) {
+            cuesData = Practice.encoded(spec.cues)
+            changed = true
+        }
+        if !Practice.sameContent(notes, spec.notes, id: \.id) {
+            notesData = Practice.encoded(spec.notes)
+            changed = true
+        }
+        if changed { updatedAt = Date() }
     }
 
     func matches(search text: String) -> Bool {

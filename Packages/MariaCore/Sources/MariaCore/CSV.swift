@@ -121,7 +121,11 @@ public enum CSV {
     }
 
     public static func escape(_ value: String, delimiter: Character = ",") -> String {
-        let needsQuotes = value.contains(delimiter) || value.contains("\"") || value.contains("\n") || value.hasPrefix(" ") || value.hasSuffix(" ")
+        // Scalars, not Characters: "\r\n" is one Character and would not match "\n" – such a field must be quoted
+        // too, and so must one that starts or ends with any whitespace (unquoted fields are trimmed when read).
+        let needsQuotes = value.contains(delimiter)
+            || value.unicodeScalars.contains { $0 == "\"" || $0 == "\n" || $0 == "\r" }
+            || (value.first?.isWhitespace ?? false) || (value.last?.isWhitespace ?? false)
         guard needsQuotes else { return value }
         return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }

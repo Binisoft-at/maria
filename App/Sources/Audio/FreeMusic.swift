@@ -143,6 +143,7 @@ struct FreeMusicPicker: View {
     @State private var previewing: String?
     @State private var player: AVPlayer?
     @State private var searchTask: Task<Void, Never>?
+    @State private var downloadTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -211,6 +212,12 @@ struct FreeMusicPicker: View {
             .onDisappear {
                 player?.pause()
                 searchTask?.cancel()
+                // Closed while a track was loading: don't add it behind the user's back.
+                downloadTask?.cancel()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: DispatchQueue.main)) { note in
+                // The preview played to its end: show the play symbol again.
+                if let item = note.object as? AVPlayerItem, item === player?.currentItem { previewing = nil }
             }
         }
     }
@@ -292,14 +299,20 @@ struct FreeMusicPicker: View {
         previewing = nil
         downloading = track.id
         error = nil
-        Task { @MainActor in
+        downloadTask = Task { @MainActor in
             do {
                 let music = try await FreeMusic.download(track, volume: volume)
                 downloading = nil
+                guard !Task.isCancelled else {
+                    // The picker was closed meanwhile – the file isn't used.
+                    try? FileManager.default.removeItem(at: RoutineAudio.url(music.value))
+                    return
+                }
                 onPick(music)
                 dismiss()
             } catch {
                 downloading = nil
+                guard !Task.isCancelled else { return }
                 self.error = (error as? LocalizedError)?.errorDescription ?? tr("Download failed – check the connection.", "Laden fehlgeschlagen – prüf die Verbindung.")
             }
         }

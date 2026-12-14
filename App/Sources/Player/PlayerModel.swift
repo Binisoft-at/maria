@@ -37,11 +37,14 @@ final class PlayerModel: Identifiable {
     var moodAfter: Int = 0 { didSet { updateLog() } }
     var note: String = "" { didSet { updateLog() } }
     var eyesClosed = false
-    var captionsOn: Bool
+    /// "Show spoken words" in the player menu is remembered like the switch in Settings.
+    var captionsOn: Bool { didSet { UserDefaults.standard.set(captionsOn, forKey: Prefs.captions) } }
     private(set) var startedAt: Date?
     private(set) var completed = false
     /// True when the finished session was written to the journal.
     private(set) var didLog = false
+    /// How long the finished session really took – what the journal and Health get.
+    private(set) var sessionTime: TimeInterval = 0
 
     @ObservationIgnored let voice: VoiceService
     @ObservationIgnored private let context: ModelContext
@@ -63,6 +66,10 @@ final class PlayerModel: Identifiable {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pausedByInterruption = false
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Time spent playing – pauses and skipped parts don't count, parts heard twice do.
+    @ObservationIgnored private var listenedBefore: TimeInterval = 0
+    @ObservationIgnored private var listeningSince: Date?
 
     init(spec: PracticeSpec, practice: Practice?, voice: VoiceService, context: ModelContext, styleOverride: VoiceStyle? = nil, contextTitle: String? = nil) {
         self.baseSpec = spec
@@ -92,6 +99,11 @@ final class PlayerModel: Identifiable {
     var effectiveStyle: VoiceStyle { styleOverride ?? baseSpec.style }
     var isActive: Bool { phase == .playing || phase == .paused }
     var hasBreathing: Bool { spec.segments.contains { $0.kind == .breathe } }
+    /// The breathing orb and activity countdowns are meant to be watched – the screen stays on for them.
+    private var keepsScreenOn: Bool { spec.segments.contains { $0.kind == .breathe || $0.kind == .activity } }
+
+    /// Time actually spent in the session so far (see `listenedBefore`).
+    var listenedTime: TimeInterval { listenedBefore + (listeningSince.map { Date().timeIntervalSince($0) } ?? 0) }
 
     var resolvedVoiceID: String? {
         if voiceChoice == .primary, let explicit = explicitVoiceID, voice.usesElevenLabs { return explicit }
@@ -114,7 +126,7 @@ final class PlayerModel: Identifiable {
     }
 
     static func breathCueItems(_ spec: PracticeSpec, style: VoiceStyle) -> [SpeechItem] {
-        guard spec.segments.contains(where: { $0.kind == .breathe }), Prefs.int(Prefs.breathVoiceCycles) > 0 else { return [] }
+        guard spec.segments.contains(where: { $0.kind == .breathe }), Prefs.breathCueCycles > 0 else { return [] }
         var phases = Set<BreathPhase>()
         for segment in spec.segments where segment.kind == .breathe {
             for p in (segment.breath ?? .coherent).phases { phases.insert(p.phase) }
@@ -151,17 +163,42 @@ final class PlayerModel: Identifiable {
             guard let self else { return }
             await self.prepareVoice()
             if Task.isCancelled { return }
-            let countdown = Prefs.int(Prefs.countdown)
-            if countdown > 0 {
-                for n in stride(from: countdown, through: 1, by: -1) {
-                    self.phase = .countdown(n)
-                    Haptics.play(.selection)
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
-                    if Task.isCancelled { return }
-                }
-            }
-            self.startPlayback()
+            await self.countDownAndStart()
         }
+    }
+
+    /// While the voice is still being generated: start right away. Lines that aren't ready yet use the Apple voice;
+    /// the rest keeps downloading and is used as soon as it arrives.
+    func startWithoutWaiting() {
+        guard phase == .preparing else { return }
+        runTask?.cancel()
+        prefetchInBackground()
+        runTask = Task { @MainActor [weak self] in
+            await self?.countDownAndStart()
+        }
+    }
+
+    /// Tapping the countdown starts right away.
+    func skipCountdown() {
+        guard case .countdown = phase else { return }
+        runTask?.cancel()
+        runTask = nil
+        startPlayback()
+    }
+
+    private func countDownAndStart() async {
+        // Closed before this ran: never start a session behind a closed player.
+        if Task.isCancelled { return }
+        let countdown = Prefs.int(Prefs.countdown)
+        if countdown > 0 {
+            for n in stride(from: countdown, through: 1, by: -1) {
+                phase = .countdown(n)
+                Haptics.play(.selection)
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if Task.isCancelled { return }
+            }
+        }
+        startPlayback()
     }
 
     private func prepareVoice() async {
@@ -169,9 +206,12 @@ final class PlayerModel: Identifiable {
         guard let voiceID = resolvedVoiceID, !voice.missingClips(items, voiceID: voiceID).isEmpty else { return }
         phase = .preparing
         prepareProgress = 0
+        prepareNote = nil
         let result = await voice.prepare(items, voiceID: voiceID) { [weak self] value in
             self?.prepareProgress = value
         }
+        // Closed, or started without waiting: the lines still missing are not worth a note.
+        if Task.isCancelled { return }
         if result.failed > 0 {
             prepareNote = (result.failed == 1 ? String(localized: "1 line will use the Apple voice.") : String(localized: "\(result.failed) lines will use the Apple voice.")) + " \(result.error ?? "")"
         }
@@ -184,10 +224,17 @@ final class PlayerModel: Identifiable {
         startedAt = Date()
         accumulated = 0
         clockStart = Date()
+        listenedBefore = 0
+        listeningSince = Date()
+        sessionTime = 0
         elapsed = 0
         nextEventIndex = 0
         completed = false
         lastInteraction = Date()
+        // A second run ("Again") starts with a fresh lock-screen entry and breathing cues.
+        lastNowPlayingUpdate = -10
+        lastBreathKey = ""
+        pausedByInterruption = false
         ambient.volume = Float(Prefs.double(Prefs.ambientVolume))
         ambient.duck(false)
         bells.volume = Float(Prefs.double(Prefs.bellVolume))
@@ -195,12 +242,20 @@ final class PlayerModel: Identifiable {
         observeAudioSession()
         BellPlayer.warmUp()
         phase = .playing
-        ScreenAwake.keepAwake(hasBreathing)
+        ScreenAwake.keepAwake(keepsScreenOn)
         nowPlaying.activate(.init(
             play: { [weak self] in self?.resume() },
             pause: { [weak self] in self?.pause() },
+            toggle: { [weak self] in
+                guard let self else { return }
+                if self.phase == .playing { self.pause() } else { self.resume() }
+            },
             next: { [weak self] in self?.skipForward() },
-            previous: { [weak self] in self?.skipBack() }
+            previous: { [weak self] in self?.skipBack() },
+            seek: { [weak self] time in
+                guard let self, self.isActive else { return }
+                self.seek(to: time)
+            }
         ))
         startTicker()
         tick()
@@ -208,8 +263,9 @@ final class PlayerModel: Identifiable {
 
     private func startTicker() {
         ticker?.invalidate()
+        // Scheduled on the main run loop, so it fires on the main thread – no Task per tick (20 a second).
         let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+            MainActor.assumeIsolated { self?.tick() }
         }
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
@@ -222,6 +278,11 @@ final class PlayerModel: Identifiable {
 
     private func tick() {
         guard phase == .playing else { return }
+        // Only segments of zero length (e.g. from an import): there is no end event – end instead of running forever.
+        guard duration > 0 else {
+            finish(completed: true)
+            return
+        }
         elapsed = min(clockElapsed, duration)
         let events = timeline.events
         while nextEventIndex < events.count, events[nextEventIndex].time <= elapsed + 0.001 {
@@ -315,8 +376,8 @@ final class PlayerModel: Identifiable {
             case .topUp: break
             }
         }
-        // Voice cues for the first cycles of each breathing segment, unless the voice is busy.
-        if state.cycle < Prefs.int(Prefs.breathVoiceCycles), !voice.isSpeaking, current.elapsed > 0.2 || state.cycle == 0 {
+        // Voice cues for every breath or the first cycles of each breathing segment, unless the voice is busy.
+        if state.cycle < Prefs.breathCueCycles, !voice.isSpeaking, current.elapsed > 0.2 || state.cycle == 0 {
             if current.elapsed < 1 && state.cycle == 0 && state.phase == .inhale && !currentLine.isEmpty {
                 // The segment intro is about to be spoken – don't talk over it.
                 return
@@ -352,7 +413,12 @@ final class PlayerModel: Identifiable {
         guard phase == .playing else { return }
         accumulated = clockElapsed
         clockStart = nil
+        listenedBefore = listenedTime
+        listeningSince = nil
         phase = .paused
+        // Nothing to do while paused – the clock restarts on resume.
+        ticker?.invalidate()
+        ticker = nil
         voice.pause()
         ambient.pause()
         bells.pauseAll()
@@ -362,12 +428,14 @@ final class PlayerModel: Identifiable {
     func resume() {
         guard phase == .paused else { return }
         clockStart = Date()
+        listeningSince = Date()
         phase = .playing
         AudioSessionManager.activate()
         ambient.resume()
         voice.resume()
         bells.resumeAll()
         lastNowPlayingUpdate = -10
+        startTicker()
     }
 
     func seek(to time: TimeInterval) {
@@ -382,6 +450,11 @@ final class PlayerModel: Identifiable {
         currentLine = ""
         lastBreathKey = ""
         lastNowPlayingUpdate = -10
+        if phase == .paused {
+            // tick() only runs while playing: show where the session now stands (cues and chimes wait for resume).
+            breath = timeline.breath(at: target).map { $0.pattern.state(at: $0.elapsed) }
+            nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: target, playing: false)
+        }
         tick()
     }
 
@@ -444,6 +517,12 @@ final class PlayerModel: Identifiable {
         ticker?.invalidate()
         ticker = nil
         if clockStart != nil { elapsed = min(clockElapsed, duration) }
+        // Skipping ahead moves the position, not the clock: the journal and Health get the time really spent
+        // (otherwise a Health entry could end in the future).
+        let played = listenedTime
+        listenedBefore = played
+        listeningSince = nil
+        sessionTime = played
         self.completed = completed
         let wasRunning = startedAt != nil
         phase = .finished
@@ -460,11 +539,11 @@ final class PlayerModel: Identifiable {
         nowPlaying.deactivate()
         if completed { Haptics.play(.success) }
         removeObservers()
-        if shouldLog, wasRunning, elapsed >= 30, let startedAt {
+        if shouldLog, wasRunning, played >= 30, let startedAt {
             didLog = true
-            log = LibraryService.logSession(spec: baseSpec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: .maria, in: context)
+            log = LibraryService.logSession(spec: baseSpec, practice: practice, startedAt: startedAt, duration: played, completed: completed, moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: .maria, in: context)
             #if os(iOS)
-            let end = startedAt.addingTimeInterval(elapsed)
+            let end = startedAt.addingTimeInterval(played)
             Task { await HealthService.shared.saveMindfulSession(start: startedAt, end: end) }
             #endif
         }
@@ -483,12 +562,28 @@ final class PlayerModel: Identifiable {
         bells.stopAll()
         ambient.stop()
         AudioSessionManager.deactivate()
+        saveLogNow()
     }
 
     private func updateLog() {
         guard let log else { return }
         log.moodAfter = moodAfter
         log.note = note
+        // The note changes with every key: save (and sync to iCloud) once typing pauses, not per character.
+        saveTask?.cancel()
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.saveTask = nil
+            try? self.context.save()
+        }
+    }
+
+    /// Writes a pending mood/note change right away (closing the player, "Again").
+    private func saveLogNow() {
+        guard saveTask != nil else { return }
+        saveTask?.cancel()
+        saveTask = nil
         try? context.save()
     }
 
@@ -499,6 +594,7 @@ final class PlayerModel: Identifiable {
     func debugShowCompletion() {
         startedAt = Date().addingTimeInterval(-baseSpec.duration)
         elapsed = baseSpec.duration
+        listenedBefore = baseSpec.duration
         moodBefore = 2
         phase = .playing
         finish(completed: true)
@@ -509,6 +605,7 @@ final class PlayerModel: Identifiable {
     /// "Again" after a finished session: back to the ready screen with a fresh check-in.
     func prepareAgain() {
         guard phase == .finished else { return }
+        saveLogNow()
         log = nil
         didLog = false
         moodBefore = 0

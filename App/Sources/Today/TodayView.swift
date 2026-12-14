@@ -20,7 +20,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 30) {
                 header(moment)
                 RoutineCard()
-                PrayersCard()
+                PrayersCard(day: now)
                 CheckInCard()
                 if !suggestions.isEmpty {
                     heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)

@@ -408,8 +408,9 @@ struct PrayersCard: View {
     @Environment(\.modelContext) private var context
     @Query private var todayLogs: [SessionLog]
 
-    init() {
-        let start = Calendar.current.startOfDay(for: .now)
+    /// `day`: Today passes its own clock, so "done today" starts over at midnight while the app stays open.
+    init(day: Date = .now) {
+        let start = Calendar.current.startOfDay(for: day)
         _todayLogs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= start && $0.completed })
     }
 

@@ -14,9 +14,21 @@ final class FocusTimer {
 
     private(set) var state: State = .idle
     private(set) var completedBlocksToday: Int = 0
+    /// The day `completedBlocksToday` counts – the count starts again after midnight even if the app stays open.
+    @ObservationIgnored private var countDay = FocusTimer.dayKey()
 
     init() {
         restore()
+    }
+
+    /// A new day: start counting blocks (and long breaks) from the first again.
+    @discardableResult
+    private func rollOverDay() -> Bool {
+        let today = Self.dayKey()
+        guard today != countDay else { return false }
+        countDay = today
+        completedBlocksToday = 0
+        return true
     }
 
     var cycle: FocusCycle {
@@ -31,6 +43,9 @@ final class FocusTimer {
     var nextBlock: Int { completedBlocksToday + 1 }
 
     func start() {
+        rollOverDay()
+        // The next block straight away (break skipped): the finished one still counts.
+        if case .breakDue = state { completedBlocksToday += 1 }
         let block = nextBlock
         let ends = Date().addingTimeInterval(TimeInterval(cycle.workMinutes * 60))
         state = .working(endsAt: ends, block: block)
@@ -51,11 +66,14 @@ final class FocusTimer {
         if case .working(let ends, let block) = state, now >= ends {
             state = .breakDue(block: block)
             persist()
+        } else if rollOverDay() {
+            persist()
         }
     }
 
     /// The break was taken (or skipped): count the block and go idle.
     func completeBreak() {
+        rollOverDay()
         if case .breakDue = state {
             completedBlocksToday += 1
         } else if case .working = state {
@@ -112,7 +130,7 @@ final class FocusTimer {
         }
     }
 
-    private static func dayKey() -> String {
+    nonisolated private static func dayKey() -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
         return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
     }

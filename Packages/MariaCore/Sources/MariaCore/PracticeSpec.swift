@@ -76,6 +76,23 @@ public struct Segment: Codable, Hashable, Sendable, Identifiable {
         self.bell = bell
         self.style = style
     }
+
+    enum CodingKeys: String, CodingKey { case id, kind, title, duration, text, caption, breath, bell, style }
+
+    /// Lenient: segments travel as JSON inside `Practice.segmentsData` through iCloud, between app versions.
+    /// A kind or style from a newer version, or a missing field, must not cost the practice its whole timeline.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.routineValue(.id, default: UUID())
+        kind = c.routineValue(.kind, default: .speak)
+        title = c.routineValue(.title, default: "")
+        duration = max(0, c.routineValue(.duration, default: TimeInterval(0)))
+        text = c.routineValue(.text, default: "")
+        caption = c.routineValue(.caption, default: "")
+        breath = try? c.decodeIfPresent(BreathPattern.self, forKey: .breath)
+        bell = c.routineValue(.bell, default: .off)
+        style = try? c.decodeIfPresent(VoiceStyle.self, forKey: .style)
+    }
 }
 
 /// An extra spoken line at an absolute time of the practice (e.g. a gentle reminder mid-way).

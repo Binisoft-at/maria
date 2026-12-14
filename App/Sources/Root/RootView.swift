@@ -305,7 +305,9 @@ struct MiniPlayerPill: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        if let player = app.player, !app.isPlayerPresented, player.isActive {
+        // Also once a minimized session has ended: the completion (mood, note) is one tap away instead of lost.
+        if let player = app.player, !app.isPlayerPresented, player.isActive || player.phase == .finished {
+            let finished = player.phase == .finished
             HStack(spacing: 12) {
                 PracticeArt(seed: player.spec.id, palette: player.spec.palette, motif: player.spec.artMotif)
                     .frame(width: 38, height: 38)
@@ -313,16 +315,29 @@ struct MiniPlayerPill: View {
                     .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.5))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(player.spec.title).font(.system(.subheadline, design: .serif, weight: .semibold)).lineLimit(1)
-                    Text("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left")
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                    if finished {
+                        Text(verbatim: tr("Finished – tap to reflect", "Fertig – tippen zum Nachspüren"))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    } else {
+                        Text("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 8)
-                Button { player.togglePlay() } label: {
-                    Image(systemName: player.phase == .playing ? "pause.fill" : "play.fill")
-                        .font(.headline).frame(width: 36, height: 36)
+                if finished {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(player.spec.palette.tint)
+                        .frame(width: 36, height: 36)
+                        .accessibilityHidden(true)
+                } else {
+                    Button { player.togglePlay() } label: {
+                        Image(systemName: player.phase == .playing ? "pause.fill" : "play.fill")
+                            .font(.headline).frame(width: 36, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(player.phase == .playing ? "Pause" : "Play")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(player.phase == .playing ? "Pause" : "Play")
             }
             .padding(.leading, 8)
             .padding(.trailing, 10)

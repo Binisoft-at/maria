@@ -11,6 +11,8 @@ final class AmbientEngine {
     private var baseVolume: Float = 0.45
     private var ducked = false
     private var fadeTask: Task<Void, Never>?
+    /// Builds a soundscape whose generator takes a moment to set up (singing bowls) off the main thread.
+    private var buildTask: Task<Void, Never>?
     /// True while a session wants ambience; used to restart after audio route changes.
     private var shouldRun = false
     private var configObserver: NSObjectProtocol?
@@ -46,11 +48,32 @@ final class AmbientEngine {
     }
 
     func setSoundscape(_ kind: Soundscape) {
-        guard kind != soundscape || source == nil else { return }
+        guard kind != soundscape || (source == nil && buildTask == nil) else { return }
         soundscape = kind
+        buildTask?.cancel()
+        buildTask = nil
+        let outputRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+        let sampleRate = outputRate > 0 ? outputRate : 44_100
+        guard kind == .bowls else {
+            install(AmbientEngine.makeSourceNode(generator: SoundscapeGenerator(kind: kind, sampleRate: sampleRate), sampleRate: sampleRate), sampleRate: sampleRate)
+            return
+        }
+        // The bowls are rendered up front (several seconds of audio each) – that would freeze the screen for a moment.
+        // The previous sound keeps playing until they are ready.
+        buildTask = Task { @MainActor [weak self] in
+            let box = await Task.detached(priority: .userInitiated) {
+                GeneratorBox(SoundscapeGenerator(kind: kind, sampleRate: sampleRate))
+            }.value
+            guard let self, !Task.isCancelled, self.soundscape == kind else { return }
+            self.buildTask = nil
+            self.install(AmbientEngine.makeSourceNode(generator: box.generator, sampleRate: sampleRate), sampleRate: sampleRate)
+        }
+    }
+
+    private func install(_ node: AVAudioSourceNode, sampleRate: Double) {
         let old = source
-        let sampleRate = engine.outputNode.outputFormat(forBus: 0).sampleRate > 0 ? engine.outputNode.outputFormat(forBus: 0).sampleRate : 44_100
-        let node = AmbientEngine.makeSourceNode(kind: kind, sampleRate: sampleRate)
+        // Nothing was playing yet: fade the new sound in instead of starting at full volume.
+        if old == nil { mixer.outputVolume = 0 }
         engine.attach(node)
         engine.connect(node, to: mixer, format: AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2))
         source = node
@@ -87,6 +110,8 @@ final class AmbientEngine {
             self.configObserver = nil
         }
         fadeTask?.cancel()
+        buildTask?.cancel()
+        buildTask = nil
         mixer.outputVolume = 0
         engine.stop()
         if let source {
@@ -139,8 +164,7 @@ final class AmbientEngine {
     }
 
     /// Built outside the main actor so the render block is never treated as main-actor isolated.
-    nonisolated private static func makeSourceNode(kind: Soundscape, sampleRate: Double) -> AVAudioSourceNode {
-        let generator = SoundscapeGenerator(kind: kind, sampleRate: sampleRate)
+    nonisolated private static func makeSourceNode(generator: SoundscapeGenerator, sampleRate: Double) -> AVAudioSourceNode {
         let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2)!
         return AVAudioSourceNode(format: format) { _, _, frameCount, audioBufferList -> OSStatus in
             let buffers = UnsafeMutableAudioBufferListPointer(audioBufferList)
@@ -155,6 +179,12 @@ final class AmbientEngine {
             return noErr
         }
     }
+}
+
+/// Hands a generator built on a background thread to the main actor; from then on only the render block uses it.
+private final class GeneratorBox: @unchecked Sendable {
+    let generator: SoundscapeGenerator
+    init(_ generator: SoundscapeGenerator) { self.generator = generator }
 }
 
 /// iOS audio session handling (no-op on macOS).

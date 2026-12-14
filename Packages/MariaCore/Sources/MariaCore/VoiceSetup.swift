@@ -27,6 +27,19 @@ public struct VoiceSetup: Codable, Hashable, Sendable {
         self.appleVoiceID = appleVoiceID
     }
 
+    enum CodingKeys: String, CodingKey { case primaryVoiceID, alternateVoiceID, modelID, usesElevenLabs, defaultChoice, appleVoiceID }
+
+    /// Lenient: the phone and the watch can briefly run different app versions.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        primaryVoiceID = c.routineValue(.primaryVoiceID, default: "")
+        alternateVoiceID = c.routineValue(.alternateVoiceID, default: "")
+        modelID = c.routineValue(.modelID, default: "")
+        usesElevenLabs = c.routineValue(.usesElevenLabs, default: false)
+        defaultChoice = c.routineValue(.defaultChoice, default: .primary)
+        appleVoiceID = c.routineValue(.appleVoiceID, default: "")
+    }
+
     /// A practice-level voice ("male", "female", "apple" or an ElevenLabs id) → choice + optional explicit id.
     public static func resolve(_ practiceVoice: String) -> (choice: Choice, explicitID: String?) {
         let trimmed = practiceVoice.trimmingCharacters(in: .whitespaces)

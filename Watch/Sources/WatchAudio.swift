@@ -37,8 +37,8 @@ final class WatchAudio: NSObject {
     private let lineDelegate = WatchLineDelegate()
     private var lineDone: (() -> Void)?
     /// The clip player or utterance speaking the current line – a finish report from an earlier one is ignored.
-    private var currentLine: ObjectIdentifier?
-    private var currentUtterance: AVSpeechUtterance?
+    /// Held strongly and compared by identity, so a new player can't be mistaken for an old one at the same address.
+    private var currentLine: AnyObject?
     /// A recording of your own (routine incantations) and what happens when it has played.
     private var trackPlayer: AVAudioPlayer?
     private let trackDelegate = WatchLineDelegate()
@@ -131,7 +131,6 @@ final class WatchAudio: NSObject {
         sequencer.cancel()
         lineDone = nil
         currentLine = nil
-        currentUtterance = nil
         synthesizer.stopSpeaking(at: .immediate)
         clipPlayer?.stop()
         clipPlayer = nil
@@ -194,11 +193,14 @@ final class WatchAudio: NSObject {
                 player.delegate = lineDelegate
                 player.volume = volume * gain
                 player.prepareToPlay()
-                player.play()
-                clipPlayer = player
-                currentLine = ObjectIdentifier(player)
-                currentUtterance = nil
-                return
+                // A clip that doesn't start (e.g. while the audio route changes) would never report its end and
+                // hold up the guidance – the Apple voice says it instead.
+                if player.play() {
+                    clipPlayer = player
+                    currentLine = player
+                    return
+                }
+                print("[Maria] Watch clip didn't start – Apple voice instead")
             } catch {
                 print("[Maria] Watch clip failed: \(error)")
             }
@@ -209,16 +211,14 @@ final class WatchAudio: NSObject {
         utterance.pitchMultiplier = 1
         utterance.volume = volume * gain
         utterance.voice = voice
-        currentUtterance = utterance
-        currentLine = ObjectIdentifier(utterance)
+        currentLine = utterance
         synthesizer.speak(utterance)
     }
 
-    private func lineFinished(_ finished: ObjectIdentifier) {
+    private func lineFinished(_ finished: AnyObject) {
         // A late report from a line that was interrupted – the next line is already playing.
-        guard finished == currentLine else { return }
-        currentLine = nil
-        currentUtterance = nil
+        guard let currentLine, currentLine === finished else { return }
+        self.currentLine = nil
         clipPlayer = nil
         let done = lineDone
         lineDone = nil
@@ -230,7 +230,6 @@ final class WatchAudio: NSObject {
         sequencer.cancel()
         lineDone = nil
         currentLine = nil
-        currentUtterance = nil
         if synthesizer.isSpeaking || synthesizer.isPaused { synthesizer.stopSpeaking(at: immediately ? .immediate : .word) }
         clipPlayer?.stop()
         clipPlayer = nil
@@ -265,9 +264,9 @@ final class WatchAudio: NSObject {
         trackPlayer = nil
     }
 
-    private func trackFinished(_ finished: ObjectIdentifier) {
+    private func trackFinished(_ finished: AnyObject) {
         // A late report from a recording that was replaced or stopped – not the one playing now.
-        guard let player = trackPlayer, ObjectIdentifier(player) == finished else { return }
+        guard let player = trackPlayer, player === finished else { return }
         trackPlayer = nil
         let done = trackDone
         trackDone = nil
@@ -400,13 +399,22 @@ final class WatchAudio: NSObject {
 
 /// Reports when a spoken line (Apple voice or clip) or a recording has finished – and which one.
 private final class WatchLineDelegate: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
-    var onFinish: ((ObjectIdentifier) -> Void)?
+    var onFinish: ((AnyObject) -> Void)?
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        onFinish?(ObjectIdentifier(utterance))
+        onFinish?(utterance)
+    }
+
+    /// Cancelled by the system (not by us – our own stops clear the line first): the line is over.
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        onFinish?(utterance)
     }
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        onFinish?(ObjectIdentifier(player))
+        onFinish?(player)
+    }
+
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        onFinish?(player)
     }
 }

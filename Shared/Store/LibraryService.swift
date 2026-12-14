@@ -58,8 +58,11 @@ enum LibraryService {
             return found
         }
         guard create else { return nil }
+        // The same colour for the same name on every device and launch (`hashValue` is random per launch,
+        // and `abs` of it can trap).
         let palettes = Palette.allCases
-        let collection = PracticeCollection(name: name, palette: palettes[abs(name.hashValue) % palettes.count], sortIndex: all.count)
+        let seed = name.lowercased().unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fff_ffff }
+        let collection = PracticeCollection(name: name, palette: palettes[seed % palettes.count], sortIndex: all.count)
         context.insert(collection)
         return collection
     }
@@ -75,10 +78,11 @@ enum LibraryService {
             deduplicate(context)
             return
         }
+        let bundle = SeedLibrary.bundle(for: language)
         if previous != language {
-            relabelBuiltIns(context, from: previous, to: language)
+            relabelBuiltIns(context, from: previous, to: language, situations: bundle.situations)
         }
-        _ = apply(SeedLibrary.bundle(for: language), source: .builtIn, in: context, respectUserEdits: true)
+        _ = apply(bundle, source: .builtIn, in: context, respectUserEdits: true)
         deduplicate(context)
         try? context.save()
         defaults.set(SeedLibrary.version, forKey: seedVersionKey)
@@ -87,21 +91,21 @@ enum LibraryService {
 
     /// After a language switch the built-in collections get their names and the built-in situations their texts
     /// in the new language (practices follow through the normal re-seed; your own edits stay).
-    private static func relabelBuiltIns(_ context: ModelContext, from old: AppLanguage, to new: AppLanguage) {
+    private static func relabelBuiltIns(_ context: ModelContext, from old: AppLanguage, to new: AppLanguage, situations specs: [SituationSpec]) {
+        // Every name map parses the whole seed in two languages – build each once, not once per collection
+        // (that froze the main thread for seconds on a language switch).
         let germanNames = SeedLibrary.collectionNames(for: .de)
-        func name(_ english: String, in language: AppLanguage) -> String {
-            language == .en ? english : (SeedLibrary.collectionNames(for: language)[english] ?? english)
-        }
+        let oldNames = old == .de ? germanNames : SeedLibrary.collectionNames(for: old)
+        let newNames = new == .de ? germanNames : SeedLibrary.collectionNames(for: new)
         var rename: [String: String] = [:]
         for english in germanNames.keys {
-            rename[name(english, in: old).lowercased()] = name(english, in: new)
+            rename[(oldNames[english] ?? english).lowercased()] = newNames[english] ?? english
         }
         for collection in (try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? [] {
             if let target = rename[collection.name.lowercased()], target != collection.name {
                 collection.name = target
             }
         }
-        let specs = SeedLibrary.bundle(for: new).situations
         for situation in (try? context.fetch(FetchDescriptor<Situation>())) ?? [] where situation.sourceRaw == PracticeSource.builtIn.rawValue {
             guard let spec = specs.first(where: { $0.id == situation.externalID }) else { continue }
             situation.title = spec.title
@@ -188,13 +192,23 @@ enum LibraryService {
         }
 
         if !bundle.logs.isEmpty {
-            let existingLogs = (try? context.fetch(FetchDescriptor<SessionLog>())) ?? []
+            // A session that starts within a minute of a known one with about the same length is already there.
+            // Indexed by minute, so importing a long history doesn't compare every row with the whole journal;
+            // rows of this file count as known too (the same row twice is imported once).
+            var known: [Int: [(start: Date, seconds: Double)]] = [:]
+            // Clamped: `Int` has 32 bits on the watch, and an imported date can be any year.
+            func minute(_ date: Date) -> Int { Int(max(-1e9, min(1e9, (date.timeIntervalSinceReferenceDate / 60).rounded(.down)))) }
+            for log in (try? context.fetch(FetchDescriptor<SessionLog>())) ?? [] {
+                known[minute(log.startedAt), default: []].append((start: log.startedAt, seconds: log.durationSeconds))
+            }
             for spec in bundle.logs {
-                let duplicate = existingLogs.contains { log in
-                    abs(log.startedAt.timeIntervalSince(spec.date)) < 60 && abs(log.durationSeconds - spec.duration) < 60
+                let key = minute(spec.date)
+                let duplicate = ((key - 1)...(key + 1)).contains { slot in
+                    (known[slot] ?? []).contains { abs($0.start.timeIntervalSince(spec.date)) < 60 && abs($0.seconds - spec.duration) < 60 }
                 }
                 if duplicate { continue }
                 context.insert(SessionLog(startedAt: spec.date, durationSeconds: spec.duration, title: spec.title, kind: spec.kind, source: spec.source, practiceExternalID: spec.practiceID, plannedSeconds: spec.duration, moodBefore: spec.moodBefore, moodAfter: spec.moodAfter, note: spec.note))
+                known[key, default: []].append((start: spec.date, seconds: spec.duration))
                 summary.logs += 1
             }
         }
@@ -300,7 +314,8 @@ enum LibraryService {
                 context.delete(duplicate)
             }
         }
-        try? context.save()
+        // Runs on every activation and every iCloud download – only write when something was merged.
+        if context.hasChanges { try? context.save() }
     }
 
     /// Deletes an anchor, or hides it if it is built in (so re-seeding can't bring it back).

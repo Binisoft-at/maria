@@ -763,7 +763,9 @@ public enum PrayerText {
             .trimmingCharacters(in: .whitespaces).lowercased()
         let number = inside.replacingOccurrences(of: "sek.", with: "").replacingOccurrences(of: "sek", with: "")
             .replacingOccurrences(of: "s", with: "").trimmingCharacters(in: .whitespaces)
-        guard let value = Double(number.replacingOccurrences(of: ",", with: ".")), value > 0, value <= 3600 else { return (title, nil) }
+        // "(20 s)", "(20)" – and longer parts as "(2 min)", "(1:30)" or "(1 Min. 30 Sek.)".
+        let seconds = Double(number.replacingOccurrences(of: ",", with: ".")) ?? TimeCode.parse(inside)
+        guard let value = seconds, value > 0, value <= 3600 else { return (title, nil) }
         return (title[..<open].trimmingCharacters(in: .whitespaces), value)
     }
 

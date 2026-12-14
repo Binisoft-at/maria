@@ -165,6 +165,8 @@ public enum MariaCSV {
         var situations: [SituationSpec] = []
         var logs: [LogSpec] = []
         var reminders: [ReminderSpec] = []
+        // Date formatters are expensive to make – one set for the whole file (a history can have thousands of rows).
+        var dates: DateParser?
 
         func ensurePractice(_ id: String, line: Int) -> String {
             if practices[id] == nil {
@@ -340,7 +342,9 @@ public enum MariaCSV {
                 ))
 
             case .log:
-                guard let date = parseDate(value("date")) else {
+                let parser = dates ?? DateParser(timeZone: .current)
+                dates = parser
+                guard let date = parser.date(from: value("date")) else {
                     let dateText = value("date")
                     issues.append(ImportIssue(line: line, severity: .error, message: tr("Log row needs a date like 2026-11-30T07:15 (got “\(dateText)”).",
                                                                                         "Zeile vom Typ log braucht ein Datum wie 2026-11-30T07:15 (gefunden: „\(dateText)“).")))
@@ -348,8 +352,9 @@ public enum MariaCSV {
                 }
                 var duration = TimeCode.parse(value("duration"))
                 if duration == nil, let s = TimeCode.parse(value("start")), let e = TimeCode.parse(value("end")), e > s { duration = e - s }
-                // A bare number in a log is almost always minutes.
-                if let d = duration, !value("duration").contains(":"), Double(value("duration")) != nil { duration = d * 60 }
+                // A bare number in a log is almost always minutes ("12", "7.5" or – from a German spreadsheet – "7,5").
+                let durationText = value("duration")
+                if let d = duration, !durationText.contains(":"), Double(durationText.replacingOccurrences(of: ",", with: ".")) != nil { duration = d * 60 }
                 guard let seconds = duration, seconds > 0 else {
                     issues.append(ImportIssue(line: line, severity: .error, message: tr("Log row needs a duration (minutes or m:ss).", "Zeile vom Typ log braucht eine Dauer (Minuten oder m:ss).")))
                     continue
@@ -618,6 +623,7 @@ public enum MariaCSV {
 
     static func parseClockTime(_ raw: String) -> (Int, Int)? {
         let text = raw.trimmed.lowercased().replacingOccurrences(of: ".", with: ":")
+            .replacingOccurrences(of: "uhr", with: "").trimmed
         guard !text.isEmpty else { return nil }
         let isPM = text.hasSuffix("pm")
         let isAM = text.hasSuffix("am")
@@ -639,6 +645,7 @@ public enum MariaCSV {
         "yyyy-MM-dd'T'HH:mm:ssXXXXX",
         "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX",
         "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS",
         "yyyy-MM-dd'T'HH:mm",
         "yyyy-MM-dd HH:mm:ss",
         "yyyy-MM-dd HH:mm",
@@ -651,25 +658,44 @@ public enum MariaCSV {
     ]
 
     public static func parseDate(_ raw: String, timeZone: TimeZone = .current) -> Date? {
-        let text = raw.trimmed.replacingOccurrences(of: "Z", with: "+00:00")
-        guard !text.isEmpty else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = timeZone
-        for format in dateFormats {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: text) { return date }
-        }
-        return nil
+        DateParser(timeZone: timeZone).date(from: raw)
     }
 
+    /// Local time with its UTC offset ("2026-11-30T07:15:00+01:00"), so an exported journal comes back at the
+    /// same moment on a device in another time zone (and is recognised as already imported).
     public static func formatDate(_ date: Date, timeZone: TimeZone = .current) -> String {
+        let formatter = makeDateFormatter(timeZone: timeZone)
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssXXXXX"
+        return formatter.string(from: date)
+    }
+
+    static func makeDateFormatter(timeZone: TimeZone) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-        return formatter.string(from: date)
+        return formatter
+    }
+
+    /// Reads the date formats above; make one per import and reuse it for every row.
+    final class DateParser {
+        private let formatters: [DateFormatter]
+
+        init(timeZone: TimeZone) {
+            formatters = MariaCSV.dateFormats.map { format in
+                let formatter = MariaCSV.makeDateFormatter(timeZone: timeZone)
+                formatter.dateFormat = format
+                return formatter
+            }
+        }
+
+        func date(from raw: String) -> Date? {
+            let text = raw.trimmed.replacingOccurrences(of: "Z", with: "+00:00")
+            guard !text.isEmpty else { return nil }
+            for formatter in formatters {
+                if let date = formatter.date(from: text) { return date }
+            }
+            return nil
+        }
     }
 }

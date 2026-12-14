@@ -80,7 +80,7 @@ struct PlayerView: View {
             Button("End without saving", role: .destructive) { app.closePlayer(discard: true) }
             Button("Keep going", role: .cancel) {}
         } message: {
-            Text(player.elapsed < 30 ? "Sessions shorter than 30 seconds aren’t saved." : "Saved sessions count for your streak and minutes.")
+            Text(player.listenedTime < 30 ? "Sessions shorter than 30 seconds aren’t saved." : "Saved sessions count for your streak and minutes.")
         }
         .background(keyboardShortcuts)
         #if os(iOS)
@@ -167,6 +167,21 @@ struct PlayerView: View {
                 Text("Only the first time – then it works offline.")
                     .font(.subheadline)
                     .opacity(0.75)
+                Button {
+                    player.startWithoutWaiting()
+                } label: {
+                    Label { Text(verbatim: tr("Start now", "Jetzt starten")) } icon: { Image(systemName: "play.fill") }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .padding(.top, 6)
+                Text(verbatim: tr("Lines that aren’t ready yet use the Apple voice.", "Noch nicht fertige Sätze spricht die Apple-Stimme."))
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+                    .opacity(0.6)
             }
         case .countdown(let n):
             VStack(spacing: 14) {
@@ -178,6 +193,10 @@ struct PlayerView: View {
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.snappy, value: n)
             }
+            .contentShape(Rectangle())
+            .onTapGesture { player.skipCountdown() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(Text(verbatim: tr("Starts the session now", "Startet die Sitzung sofort")))
         case .playing, .paused:
             activeCenter(palette)
         case .finished:
@@ -443,11 +462,14 @@ struct PlayerView: View {
     }
 
     /// Hidden buttons that provide keyboard shortcuts (space, arrows, escape) on Mac and iPad.
+    /// Not on the completion screen: there space and arrows belong to the journal note.
     private var keyboardShortcuts: some View {
         ZStack {
-            Button("") { player.togglePlay() }.keyboardShortcut(.space, modifiers: [])
-            Button("") { player.skipForward() }.keyboardShortcut(.rightArrow, modifiers: [])
-            Button("") { player.skipBack() }.keyboardShortcut(.leftArrow, modifiers: [])
+            if player.phase != .finished {
+                Button("") { player.togglePlay() }.keyboardShortcut(.space, modifiers: [])
+                Button("") { player.skipForward() }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button("") { player.skipBack() }.keyboardShortcut(.leftArrow, modifiers: [])
+            }
             Button("") { if player.isActive { app.minimizePlayer() } else { app.closePlayer() } }.keyboardShortcut(.escape, modifiers: [])
         }
         .opacity(0)
@@ -458,44 +480,55 @@ struct PlayerView: View {
 struct CompletionView: View {
     @Bindable var player: PlayerModel
     @Environment(AppModel.self) private var app
-    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
     @State private var ring: Double = 0
+    @FocusState private var noteFocused: Bool
+
+    /// Return ends the note (the keyboard would otherwise stay up over "Done" – a multi-line field has no other way out).
+    private var noteBinding: Binding<String> {
+        Binding(
+            get: { player.note },
+            set: { value in
+                if value.contains("\n") {
+                    player.note = value.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+                    noteFocused = false
+                } else {
+                    player.note = value
+                }
+            }
+        )
+    }
 
     var body: some View {
-        let streak = Insights.currentStreak(days: Set(logs.map(\.startedAt)))
-        let todayMinutes = Int(logs.filter { Calendar.current.isDateInToday($0.startedAt) }.reduce(0) { $0 + $1.durationSeconds } / 60)
         VStack(spacing: 24) {
-            ZStack {
-                Circle().stroke(.white.opacity(0.18), lineWidth: 4)
-                Circle()
-                    .trim(from: 0, to: ring)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image(systemName: player.completed ? "checkmark" : "leaf")
-                    .font(.system(size: 34, weight: .light))
-                    .symbolEffect(.bounce, value: ring)
+            if !noteFocused {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.18), lineWidth: 4)
+                    Circle()
+                        .trim(from: 0, to: ring)
+                        .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: player.completed ? "checkmark" : "leaf")
+                        .font(.system(size: 34, weight: .light))
+                        .symbolEffect(.bounce, value: ring)
+                }
+                .frame(width: 96, height: 96)
+                .onAppear { withAnimation(.easeInOut(duration: 1.4).delay(0.2)) { ring = player.completed ? 1 : max(0.1, player.progress) } }
             }
-            .frame(width: 96, height: 96)
-            .onAppear { withAnimation(.easeInOut(duration: 1.4).delay(0.2)) { ring = player.completed ? 1 : max(0.1, player.progress) } }
             VStack(spacing: 8) {
                 Text(player.completed ? "Well done." : (player.didLog ? "Session saved." : "Session ended."))
                     .font(.display(42))
                 Text(player.didLog || player.completed
-                     ? "\(TimeCode.short(player.elapsed)) of \(player.spec.title)"
+                     ? "\(TimeCode.short(player.sessionTime)) of \(player.spec.title)"
                      : "Shorter than 30 seconds – not added to your journal.")
                     .font(.system(.headline, design: .serif))
                     .opacity(0.85)
                     .multilineTextAlignment(.center)
             }
             if player.didLog {
-                HStack(spacing: 0) {
-                    stat("\(streak)", streak == 1 ? "day streak" : "days streak", "flame.fill")
-                    Divider().frame(height: 34).overlay(.white.opacity(0.3))
-                    stat("\(todayMinutes)", "min today", "sun.max.fill")
+                if !noteFocused {
+                    // Its own view: typing the note doesn't recount the whole journal for the streak.
+                    CompletionStats()
                 }
-                .padding(.vertical, 12)
-                .frame(maxWidth: 360)
-                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 VStack(spacing: 12) {
                     Text("How do you feel now?").font(.system(.title3, design: .serif))
                     MoodPicker(mood: $player.moodAfter)
@@ -505,9 +538,11 @@ struct CompletionView: View {
                             .font(.system(.subheadline, design: .serif)).italic()
                             .opacity(0.85)
                     }
-                    TextField("A note for your journal", text: $player.note, axis: .vertical)
+                    TextField("A note for your journal", text: noteBinding, axis: .vertical)
                         .textFieldStyle(.plain)
                         .lineLimit(1...4)
+                        .focused($noteFocused)
+                        .submitLabel(.done)
                         .padding(12)
                         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.12)))
                 }
@@ -532,6 +567,25 @@ struct CompletionView: View {
                 .buttonStyle(.glass)
             }
         }
+        .animation(.easeInOut(duration: 0.25), value: noteFocused)
+    }
+}
+
+/// Streak and today's minutes after a saved session.
+private struct CompletionStats: View {
+    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+
+    var body: some View {
+        let streak = Insights.currentStreak(days: Set(logs.map(\.startedAt)))
+        let todayMinutes = Int(logs.filter { Calendar.current.isDateInToday($0.startedAt) }.reduce(0) { $0 + $1.durationSeconds } / 60)
+        HStack(spacing: 0) {
+            stat("\(streak)", streak == 1 ? "day streak" : "days streak", "flame.fill")
+            Divider().frame(height: 34).overlay(.white.opacity(0.3))
+            stat("\(todayMinutes)", "min today", "sun.max.fill")
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: 360)
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func stat(_ value: String, _ label: LocalizedStringKey, _ symbol: String) -> some View {

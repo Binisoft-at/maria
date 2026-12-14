@@ -12,8 +12,8 @@ struct PracticeDetailView: View {
     @State private var preparing = false
     @State private var prepareProgress: Double = 0
     @State private var prepareMessage: String?
+    @State private var offlineReady = false
     @State private var breathing: BreathingOptions = .standard
-    @AppStorage(Prefs.breathVoiceCycles) private var breathCueCycles = 3
 
     private static let headerHeight: CGFloat = 470
 
@@ -154,7 +154,8 @@ struct PracticeDetailView: View {
                 if spec.soundscape != .silence {
                     infoPill(spec.soundscape.title, spec.soundscape.symbol)
                 }
-                if practice.priority > 0 {
+                // Synced or imported data could hold any number – never index past the three levels.
+                if (1...3).contains(practice.priority) {
                     infoPill(["", String(localized: "Low priority"), String(localized: "Medium priority"), String(localized: "High priority")][practice.priority], "exclamationmark.circle")
                 }
             }
@@ -195,10 +196,7 @@ struct PracticeDetailView: View {
                     cyclesRow(base, ordinal: ordinal, index: index, showsTitle: indices.count > 1)
                 }
                 Divider()
-                Stepper(value: $breathCueCycles, in: 0...20) {
-                    Text(breathCueCycles == 0 ? "No spoken breath cues" : "The voice guides the first \(breathCueCycles) breaths")
-                        .font(.subheadline)
-                }
+                BreathVoiceControl(font: .subheadline)
                 if !breathing.isStandard {
                     Button {
                         withAnimation(.snappy) { breathing = .standard }
@@ -376,7 +374,7 @@ struct PracticeDetailView: View {
             ShelfHeader(title: String(localized: "Voice"))
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(app.voice.usesElevenLabs ? app.voice.displayName(for: .primary) : String(localized: "Apple voice"))
+                    Text(voiceName(spec))
                         .font(.headline)
                     Spacer()
                     Picker("Style", selection: $style) {
@@ -396,6 +394,13 @@ struct PracticeDetailView: View {
                     if preparing {
                         ProgressView(value: prepareProgress) { Text("Generating voice…").font(.caption) }
                             .tint(spec.palette.tint)
+                    } else if offlineReady {
+                        // Nothing to download – say so instead of offering the button again.
+                        Label { Text(verbatim: tr("Ready offline – every line is on this device.", "Offline bereit – alle Sätze sind auf diesem Gerät.")) } icon: {
+                            Image(systemName: "checkmark.circle.fill")
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(spec.palette.tint)
                     } else {
                         Button {
                             Task { await prepareVoice(spec) }
@@ -412,27 +417,51 @@ struct PracticeDetailView: View {
             }
             .padding(20)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .task(id: style) { offlineReady = isOfflineReady(spec) }
         }
     }
 
-    private func prepareVoice(_ spec: PracticeSpec) async {
-        let effective: PracticeSpec = {
-            guard let style else { return spec }
-            var copy = spec
-            copy.style = style
-            copy.segments = spec.segments.map { var s = $0; s.style = nil; return s }
-            return copy
-        }()
-        let items = Timeline(spec: effective).speechItems
+    /// The voice a session of this practice starts with (the practice's own voice, else the default choice).
+    private func voiceName(_ spec: PracticeSpec) -> String {
+        guard app.voice.usesElevenLabs else { return String(localized: "Apple voice") }
         let resolved = app.voice.resolve(spec.voice)
-        let voiceID = resolved.explicitID ?? app.voice.voiceID(for: resolved.choice)
+        if resolved.choice == .primary, let explicit = resolved.explicitID {
+            return app.voice.voices.first(where: { $0.id == explicit })?.name ?? app.voice.displayName(for: .primary)
+        }
+        let choice = spec.voice.isEmpty ? (VoiceChoice(rawValue: Prefs.string(Prefs.defaultVoiceChoice)) ?? .primary) : resolved.choice
+        return app.voice.displayName(for: choice)
+    }
+
+    /// Exactly what the player will speak, and in which voice – so the download covers what a session needs
+    /// (the default voice choice and the spoken breathing cues included).
+    private func voicePlan(_ spec: PracticeSpec) -> (items: [SpeechItem], voiceID: String?) {
+        var effective = spec
+        if let style {
+            effective.style = style
+            effective.segments = spec.segments.map { var s = $0; s.style = nil; return s }
+        }
+        let items = PlayerModel.speechItems(Timeline(spec: effective), style: effective.style)
+        return (items, PlayerModel.startVoiceID(for: spec, voice: app.voice))
+    }
+
+    /// True when no line is missing (or the practice speaks with the Apple voice, which needs nothing).
+    private func isOfflineReady(_ spec: PracticeSpec) -> Bool {
+        let plan = voicePlan(spec)
+        return app.voice.missingClips(plan.items, voiceID: plan.voiceID).isEmpty
+    }
+
+    private func prepareVoice(_ spec: PracticeSpec) async {
+        let plan = voicePlan(spec)
         preparing = true
         prepareProgress = 0
-        let result = await app.voice.prepare(items, voiceID: voiceID) { value in
+        prepareMessage = nil
+        let result = await app.voice.prepare(plan.items, voiceID: plan.voiceID) { value in
             prepareProgress = value
         }
         preparing = false
-        prepareMessage = result.failed == 0 ? String(localized: "Ready – works offline now.") : String(localized: "\(result.failed) lines failed: \(result.error ?? "")")
+        // Success shows as "Ready offline" above; only failures need words.
+        prepareMessage = result.failed == 0 ? nil : String(localized: "\(result.failed) lines failed: \(result.error ?? "")")
+        offlineReady = isOfflineReady(spec)
     }
 
     // MARK: Organize & stats

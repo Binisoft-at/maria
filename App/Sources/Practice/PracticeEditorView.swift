@@ -19,15 +19,30 @@ struct PracticeEditorView: View {
     @State private var targetMinutes: Double
     @State private var newCueTimeText = "1:00"
     @State private var newCueText = ""
+    /// What the editor opened with – to tell whether Cancel would throw work away.
+    @State private var original: PracticeSpec
+    @State private var originalTags: String
+    @State private var originalCollections: Set<String>
+    @State private var confirmDiscard = false
 
     init(practice: Practice?, initialKind: PracticeKind) {
         self.practice = practice
         self.initialKind = initialKind
         let base = practice?.spec ?? PracticeEditorView.template(for: initialKind)
+        let tags = base.tags.joined(separator: ", ")
+        let collections = Set(practice?.collectionList.map(\.name) ?? [])
         _spec = State(initialValue: base)
-        _tagsText = State(initialValue: base.tags.joined(separator: ", "))
-        _selectedCollections = State(initialValue: Set(practice?.collectionList.map(\.name) ?? []))
+        _tagsText = State(initialValue: tags)
+        _selectedCollections = State(initialValue: collections)
         _targetMinutes = State(initialValue: max(1, (base.duration / 60).rounded()))
+        _original = State(initialValue: base)
+        _originalTags = State(initialValue: tags)
+        _originalCollections = State(initialValue: collections)
+    }
+
+    private var hasChanges: Bool {
+        spec != original || tagsText != originalTags || selectedCollections != originalCollections
+            || !newCueText.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     static func template(for kind: PracticeKind) -> PracticeSpec {
@@ -132,6 +147,7 @@ struct PracticeEditorView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { segmentActions(segment.id) }
                     }
                     .onMove { spec.segments.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { spec.segments.remove(atOffsets: $0) }
@@ -175,13 +191,20 @@ struct PracticeEditorView: View {
                         TextField("m:ss", text: $newCueTimeText)
                             .frame(width: 70)
                             .monospacedDigit()
+                            #if os(iOS)
+                            .keyboardType(.numbersAndPunctuation)
+                            #endif
+                            .foregroundStyle(TimeCode.parse(newCueTimeText) == nil ? Color.orange : Color.primary)
                         TextField("Reminder to speak", text: $newCueText)
                         Button {
-                            spec.cues.append(Cue(at: TimeCode.parse(newCueTimeText) ?? 60, text: newCueText))
+                            // An unreadable time no longer silently becomes 1:00 – the button waits for a valid one.
+                            guard let at = TimeCode.parse(newCueTimeText) else { return }
+                            spec.cues.append(Cue(at: at, text: newCueText))
                             spec.cues.sort { $0.at < $1.at }
                             newCueText = ""
                         } label: { Image(systemName: "plus.circle.fill") }
-                            .disabled(newCueText.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .disabled(newCueText.trimmingCharacters(in: .whitespaces).isEmpty || TimeCode.parse(newCueTimeText) == nil)
+                            .accessibilityLabel(Text(verbatim: tr("Add cue", "Hinweis hinzufügen")))
                     }
                 } header: {
                     Text("Cues")
@@ -233,7 +256,11 @@ struct PracticeEditorView: View {
             .navigationTitle(practice == nil ? "New \(spec.kind.title)" : "Edit")
             .inlineNavigationTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if hasChanges { confirmDiscard = true } else { dismiss() }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
                         .disabled(spec.title.trimmingCharacters(in: .whitespaces).isEmpty || spec.segments.isEmpty)
@@ -252,6 +279,12 @@ struct PracticeEditorView: View {
                     spec.segments.removeAll { $0.id == segment.id }
                 }
             }
+            // A swipe down must not silently throw away an edited practice.
+            .interactiveDismissDisabled(hasChanges)
+            .confirmationDialog(tr("Discard your changes?", "Änderungen verwerfen?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(tr("Discard changes", "Änderungen verwerfen"), role: .destructive) { dismiss() }
+                Button(tr("Keep editing", "Weiter bearbeiten"), role: .cancel) {}
+            }
         }
     }
 
@@ -260,6 +293,41 @@ struct PracticeEditorView: View {
         s.tags = tagsText.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         s.collections = Array(selectedCollections)
         return s
+    }
+
+    /// Long-press actions on a segment. Found by id at the moment of the tap, so an index can't go stale.
+    @ViewBuilder
+    private func segmentActions(_ id: UUID) -> some View {
+        let index = spec.segments.firstIndex(where: { $0.id == id })
+        Button {
+            guard let i = spec.segments.firstIndex(where: { $0.id == id }) else { return }
+            var copy = spec.segments[i]
+            copy.id = UUID()
+            spec.segments.insert(copy, at: i + 1)
+        } label: {
+            Label { Text(verbatim: tr("Duplicate", "Duplizieren")) } icon: { Image(systemName: "plus.square.on.square") }
+        }
+        if let index, index > 0 {
+            Button {
+                guard let i = spec.segments.firstIndex(where: { $0.id == id }), i > 0 else { return }
+                spec.segments.swapAt(i, i - 1)
+            } label: {
+                Label { Text(verbatim: tr("Move up", "Nach oben")) } icon: { Image(systemName: "arrow.up") }
+            }
+        }
+        if let index, index < spec.segments.count - 1 {
+            Button {
+                guard let i = spec.segments.firstIndex(where: { $0.id == id }), i < spec.segments.count - 1 else { return }
+                spec.segments.swapAt(i, i + 1)
+            } label: {
+                Label { Text(verbatim: tr("Move down", "Nach unten")) } icon: { Image(systemName: "arrow.down") }
+            }
+        }
+        Button(role: .destructive) {
+            spec.segments.removeAll { $0.id == id }
+        } label: {
+            Label { Text(verbatim: tr("Delete", "Löschen")) } icon: { Image(systemName: "trash") }
+        }
     }
 
     private func addSegment(_ kind: SegmentKind) {
@@ -305,15 +373,30 @@ struct SegmentEditorView: View {
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var breathText: String = ""
-    @State private var intervalMinutes: Int = 0
+    @State private var intervalSeconds: Int = 0
+    /// The segment as it came in – a swipe down must not lose edits.
+    private let original: Segment
 
     init(segment: Segment, practiceStyle: VoiceStyle, onSave: @escaping (Segment) -> Void, onDelete: @escaping () -> Void) {
         _segment = State(initialValue: segment)
         self.practiceStyle = practiceStyle
         self.onSave = onSave
         self.onDelete = onDelete
+        self.original = segment
         _breathText = State(initialValue: segment.breath?.notation ?? "")
-        _intervalMinutes = State(initialValue: Int((segment.bell.interval ?? 0) / 60))
+        _intervalSeconds = State(initialValue: Int((segment.bell.interval ?? 0).rounded()))
+    }
+
+    /// The usual intervals, plus the segment's own one if it is different (e.g. every 30 s or 4 min from an import) –
+    /// otherwise the picker showed "None" while the bell kept ringing.
+    private var intervalChoices: [Int] {
+        var choices = [60, 120, 180, 300, 600, 900]
+        let own = Int((original.bell.interval ?? 0).rounded())
+        if own > 0 && !choices.contains(own) {
+            choices.append(own)
+            choices.sort()
+        }
+        return choices
     }
 
     private var spokenEstimate: TimeInterval {
@@ -326,6 +409,13 @@ struct SegmentEditorView: View {
                 Section {
                     Picker("Kind", selection: $segment.kind) {
                         ForEach(SegmentKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                    .onChange(of: segment.kind) { _, kind in
+                        // A new breathing segment starts with a rhythm instead of an empty pattern field.
+                        if kind == .breathe && segment.breath == nil {
+                            segment.breath = .coherent
+                            breathText = BreathPattern.coherent.notation
+                        }
                     }
                     TextField("Title", text: $segment.title)
                     DurationPicker(seconds: $segment.duration)
@@ -376,12 +466,18 @@ struct SegmentEditorView: View {
                 Section("Bells") {
                     Toggle("Bell at the start", isOn: $segment.bell.atStart)
                     Toggle("Bell at the end", isOn: $segment.bell.atEnd)
-                    Picker("Interval bell", selection: $intervalMinutes) {
+                    Picker("Interval bell", selection: $intervalSeconds) {
                         Text("None").tag(0)
-                        ForEach([1, 2, 3, 5, 10, 15], id: \.self) { Text("Every \($0) min").tag($0) }
+                        ForEach(intervalChoices, id: \.self) { seconds in
+                            if seconds % 60 == 0 {
+                                Text("Every \(seconds / 60) min").tag(seconds)
+                            } else {
+                                Text(verbatim: tr("Every \(TimeCode.clock(Double(seconds)))", "Alle \(TimeCode.clock(Double(seconds)))")).tag(seconds)
+                            }
+                        }
                     }
-                    .onChange(of: intervalMinutes) { _, value in
-                        segment.bell.interval = value > 0 ? TimeInterval(value * 60) : nil
+                    .onChange(of: intervalSeconds) { _, value in
+                        segment.bell.interval = value > 0 ? TimeInterval(value) : nil
                     }
                 }
                 Section {
@@ -394,6 +490,7 @@ struct SegmentEditorView: View {
             .formStyle(.grouped)
             .navigationTitle(segment.title.isEmpty ? String(localized: "Segment") : segment.title)
             .inlineNavigationTitle()
+            .interactiveDismissDisabled(segment != original)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

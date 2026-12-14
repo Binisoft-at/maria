@@ -42,7 +42,13 @@ final class RoutineStore {
             UserDefaults.standard.set(data, forKey: Self.prayersKey)
         }
         observer = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
-                                                          object: NSUbiquitousKeyValueStore.default, queue: .main) { _ in
+                                                          object: NSUbiquitousKeyValueStore.default, queue: .main) { note in
+            // Over the iCloud quota the store reports its older copy – this device's newer one stays.
+            let reason = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
+            guard reason != NSUbiquitousKeyValueStoreQuotaViolationChange else {
+                print("[Maria] Routine: iCloud key-value quota exceeded")
+                return
+            }
             MainActor.assumeIsolated { RoutineStore.shared.reloadFromCloud() }
         }
         // Asks iCloud for what changed while the app wasn't running (arrives through the notification above).
@@ -345,7 +351,16 @@ enum RoutineHistory {
     }
 
     static func append(_ run: RoutineRun) {
-        var runs = load()
+        var runs: [RoutineRun] = []
+        if let data = try? Data(contentsOf: url) {
+            if let decoded = try? JSONDecoder().decode([RoutineRun].self, from: data) {
+                runs = decoded
+            } else {
+                // Unreadable (e.g. written by a newer version): keep it aside instead of overwriting the history.
+                let aside = url.deletingLastPathComponent().appendingPathComponent("routine-runs.unreadable.json")
+                try? data.write(to: aside, options: .atomic)
+            }
+        }
         runs.append(run)
         if runs.count > maxRuns { runs.removeFirst(runs.count - maxRuns) }
         guard let data = try? JSONEncoder().encode(runs) else { return }

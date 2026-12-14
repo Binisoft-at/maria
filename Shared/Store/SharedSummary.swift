@@ -10,8 +10,14 @@ enum SharedSummary {
         guard let defaults = UserDefaults(suiteName: AppConfig.sharedAppGroup) else { return }
         let start = Calendar.current.startOfDay(for: Date())
         let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate { $0.startedAt >= start })
-        let today = (try? context.fetch(descriptor)) ?? []
-        let minutes = Int((today.reduce(0) { $0 + $1.durationSeconds } / 60).rounded())
+        // The same rules as the Thalia exchange: completed sessions recorded in Maria count; sleep sounds (hours)
+        // and routines (cold shower, plank …) are sessions but no mindful minutes.
+        let today = ((try? context.fetch(descriptor)) ?? []).filter { log in
+            MariaExchange.delivers(MariaExchangeSession(uuid: "", startedAt: log.startedAt, durationSeconds: log.durationSeconds,
+                                                        kindRaw: log.kindRaw, completed: log.completed, sourceRaw: log.sourceRaw))
+        }
+        let seconds = today.filter { !MariaExchange.kindsWithoutMinutes.contains($0.kindRaw) }.reduce(0) { $0 + max(0, $1.durationSeconds) }
+        let minutes = Int((seconds / 60).rounded())
         defaults.set([
             "app": "maria",
             "date": ISO8601DateFormatter().string(from: Date()),

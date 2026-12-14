@@ -12,18 +12,30 @@ public enum Insights {
     }
 
     /// Consecutive days with practice, ending today (or yesterday if today is still open).
+    ///
+    /// Walks the dates newest first and stops at the first gap, so only the days of the streak need a calendar
+    /// lookup – views ask for the streak on every render and the journal can hold years of sessions.
     public static func currentStreak(days: Set<Date>, today: Date = Date(), calendar: Calendar = .current) -> Int {
-        let normalized = Set(days.map { calendar.startOfDay(for: $0) })
-        var day = calendar.startOfDay(for: today)
-        if !normalized.contains(day) {
-            guard let yesterday = calendar.date(byAdding: .day, value: -1, to: day), normalized.contains(yesterday) else { return 0 }
-            day = yesterday
+        let todayStart = calendar.startOfDay(for: today)
+        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: todayStart) else { return 0 }
+        func dayBefore(_ day: Date) -> Date? {
+            calendar.date(byAdding: .day, value: -1, to: day).map { calendar.startOfDay(for: $0) }
         }
         var streak = 0
-        while normalized.contains(day) {
+        // The day that would continue the streak.
+        var next = todayStart
+        for date in days.sorted(by: >) where date < tomorrow {
+            let day = calendar.startOfDay(for: date)
+            // Another session on a day that already counts.
+            if day > next { continue }
+            if day < next {
+                // Nothing today yet: the streak may still end yesterday.
+                guard streak == 0, next == todayStart, let yesterday = dayBefore(todayStart), day == yesterday else { break }
+                next = yesterday
+            }
             streak += 1
-            guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
-            day = previous
+            guard let previous = dayBefore(next) else { break }
+            next = previous
         }
         return streak
     }
@@ -47,6 +59,7 @@ public enum Insights {
 
     /// The last `count` days (oldest first) with their totals, zero-filled.
     public static func series(_ totals: [Date: Double], days count: Int, endingAt end: Date = Date(), calendar: Calendar = .current) -> [(day: Date, seconds: Double)] {
+        guard count > 0 else { return [] }
         let last = calendar.startOfDay(for: end)
         return (0..<count).reversed().compactMap { offset in
             guard let day = calendar.date(byAdding: .day, value: -offset, to: last) else { return nil }

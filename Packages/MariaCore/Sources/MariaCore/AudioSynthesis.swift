@@ -376,8 +376,10 @@ public final class SoundscapeGenerator {
 public enum BellSynth {
     /// Singing-bowl strike: inharmonic partials with slow beating and long exponential decay.
     public static func render(fundamental: Double = 220, duration: Double = 7, sampleRate: Double = 44_100, brightness: Double = 1) -> [Float] {
-        let count = Int(duration * sampleRate)
+        let length = duration * sampleRate
+        let count = length.isFinite && length > 0 ? Int(length) : 0
         var out = [Float](repeating: 0, count: count)
+        guard count > 0 else { return out }
         // Ratios measured on Himalayan bowls (approx.).
         let partials: [(ratio: Double, gain: Double, decay: Double, beat: Double)] = [
             (1.0, 1.0, duration * 0.55, 0.6),
@@ -386,15 +388,22 @@ public enum BellSynth {
             (8.93, 0.12 * brightness, duration * 0.12, 2.3),
             (13.34, 0.05 * brightness, duration * 0.07, 3.1),
         ]
+        // v(t) = Σ gain · e^(−t/decay) · (sin 2πft + 0.6 · sin 2π(f+beat)t) / 1.6 – two slightly detuned components
+        // give a gentle shimmer. The sines advance by rotation and the envelopes by one multiplication per sample
+        // instead of three sin/exp calls per partial: the bowls soundscape renders four 9 s strikes when it starts,
+        // the watch renders its bells on first use.
+        var oscillators: [BowlPartial] = partials.map { p in
+            let f = fundamental * p.ratio
+            return BowlPartial(gain: p.gain / 1.6,
+                               decayStep: exp(-1 / (max(p.decay, 0.01) * sampleRate)),
+                               main: Phasor(frequency: f, sampleRate: sampleRate),
+                               beat: Phasor(frequency: f + p.beat, sampleRate: sampleRate))
+        }
         let attack = 0.006 * sampleRate
         for i in 0..<count {
-            let t = Double(i) / sampleRate
             var v = 0.0
-            for p in partials {
-                let f = fundamental * p.ratio
-                let env = exp(-t / max(p.decay, 0.01))
-                // Two slightly detuned components → gentle shimmer.
-                v += p.gain * env * (sin(2 * .pi * f * t) + 0.6 * sin(2 * .pi * (f + p.beat) * t)) / 1.6
+            for k in oscillators.indices {
+                v += oscillators[k].next()
             }
             let a = Double(i) < attack ? Double(i) / attack : 1
             out[i] = Float(v * a)
@@ -402,6 +411,51 @@ public enum BellSynth {
         normalize(&out, peak: 0.8)
         fadeTail(&out, sampleRate: sampleRate)
         return out
+    }
+
+    /// sin(2πf·i/sampleRate) for i = 0, 1, 2 … by rotating a unit vector (exact to ~1e-10 over minutes of audio).
+    struct Phasor {
+        private var sine = 0.0
+        private var cosine = 1.0
+        private let stepSine: Double
+        private let stepCosine: Double
+
+        init(frequency: Double, sampleRate: Double) {
+            let step = 2 * Double.pi * frequency / sampleRate
+            stepSine = sin(step)
+            stepCosine = cos(step)
+        }
+
+        /// The current value; then one sample on.
+        mutating func next() -> Double {
+            let value = sine
+            let s = sine * stepCosine + cosine * stepSine
+            cosine = cosine * stepCosine - sine * stepSine
+            sine = s
+            return value
+        }
+    }
+
+    /// One partial of a bowl strike: two detuned sines under an exponential decay.
+    struct BowlPartial {
+        let gain: Double
+        let decayStep: Double
+        var envelope = 1.0
+        var main: Phasor
+        var beat: Phasor
+
+        init(gain: Double, decayStep: Double, main: Phasor, beat: Phasor) {
+            self.gain = gain
+            self.decayStep = decayStep
+            self.main = main
+            self.beat = beat
+        }
+
+        mutating func next() -> Double {
+            let value = gain * envelope * (main.next() + 0.6 * beat.next())
+            envelope *= decayStep
+            return value
+        }
     }
 
     /// Short soft chime for breathing phase changes.

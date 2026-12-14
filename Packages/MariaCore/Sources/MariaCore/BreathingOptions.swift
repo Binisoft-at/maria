@@ -34,6 +34,15 @@ public struct BreathingOptions: Codable, Hashable, Sendable {
         self.cycles = cycles
     }
 
+    enum CodingKeys: String, CodingKey { case mode, cycles }
+
+    /// Lenient: stored per practice and sent to the watch, which may run another app version.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = c.routineValue(.mode, default: .guided)
+        cycles = c.routineValue(.cycles, default: [])
+    }
+
     public static let standard = BreathingOptions()
 
     public var isStandard: Bool { mode == .guided && cycles.allSatisfy { $0 <= 0 } }

@@ -57,7 +57,14 @@ final class VoiceService {
     @ObservationIgnored private let playerDelegate = PlayerDelegate()
     @ObservationIgnored private let sequencer = SpeechSequencer()
     @ObservationIgnored private var lineDone: (() -> Void)?
+    /// The Apple-voice line being spoken – a finish callback for an earlier line is ignored.
+    @ObservationIgnored private var currentUtterance: AVSpeechUtterance?
     @ObservationIgnored private var previewPlayer: AVPlayer?
+    @ObservationIgnored private var appleVoiceCache: (key: String, at: Date, voice: AVSpeechSynthesisVoice?)?
+    /// Clips being generated right now, shared by every `prepare` (session, background prefetch, download button).
+    @ObservationIgnored private var inFlight: [URL: Task<ClipOutcome, Never>] = [:]
+    @ObservationIgnored private var activeFetches = 0
+    @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
 
     init() {
         let d = UserDefaults.standard
@@ -69,11 +76,12 @@ final class VoiceService {
         appleVoiceID = d.string(forKey: Prefs.appleVoiceID) ?? ""
         hasAPIKey = !(Keychain.string(for: Self.keyAccount) ?? "").isEmpty
         synthesizer.delegate = speechDelegate
-        speechDelegate.onFinish = { [weak self] in
-            Task { @MainActor in self?.lineFinished() }
+        // The finished object travels along: a callback that arrives after the next line has started must not end it.
+        speechDelegate.onFinish = { [weak self] utterance in
+            Task { @MainActor in self?.utteranceFinished(utterance) }
         }
-        playerDelegate.onFinish = { [weak self] in
-            Task { @MainActor in self?.lineFinished() }
+        playerDelegate.onFinish = { [weak self] finished in
+            Task { @MainActor in self?.clipFinished(finished) }
         }
     }
 
@@ -189,13 +197,14 @@ final class VoiceService {
 
     // MARK: Cache
 
-    nonisolated static var cacheDirectory: URL {
+    /// Created once – it is looked up for every clip (cache checks, playback, watch transfers).
+    nonisolated static let cacheDirectory: URL = {
         let fm = FileManager.default
         let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
         let dir = base.appendingPathComponent("VoiceCache", isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
-    }
+    }()
 
     static func clipRequests(_ items: [SpeechItem]) -> [ClipRequest] {
         var seen = Set<ClipRequest>()
@@ -261,6 +270,8 @@ final class VoiceService {
         let client = ElevenLabsClient(apiKey: key)
         let model = modelID
         let urls = missing.map { clipURL(text: $0.text, style: $0.style, voiceID: voiceID) }
+        // In case the folder was removed while the app ran (it is created once at launch).
+        try? FileManager.default.createDirectory(at: Self.cacheDirectory, withIntermediateDirectories: true)
         var finished = 0
         var failed = 0
         var lastError: String?
@@ -272,7 +283,7 @@ final class VoiceService {
                 let url = urls[nextIndex]
                 nextIndex += 1
                 group.addTask {
-                    await VoiceService.generate(request, url: url, client: client, voiceID: voiceID, model: model)
+                    await self.fetchClip(request, url: url, client: client, voiceID: voiceID, model: model)
                 }
             }
             while let outcome = await group.next() {
@@ -288,7 +299,7 @@ final class VoiceService {
                     let url = urls[nextIndex]
                     nextIndex += 1
                     group.addTask {
-                        await VoiceService.generate(request, url: url, client: client, voiceID: voiceID, model: model)
+                        await self.fetchClip(request, url: url, client: client, voiceID: voiceID, model: model)
                     }
                 }
             }
@@ -297,6 +308,58 @@ final class VoiceService {
         self.lastError = lastError
         syncToWatch()
         return (failed, lastError)
+    }
+
+    /// ElevenLabs allows only a few requests at a time (two on the free plan) – more are answered with 429,
+    /// which stops every download.
+    private static let maxConcurrentFetches = 2
+
+    /// One clip: waits for a free request slot, and awaits a clip that is already on its way instead of generating
+    /// (and paying for) it twice. A request that has started is finished even if the caller is cancelled – the clip
+    /// is kept for next time.
+    private func fetchClip(_ request: ClipRequest, url: URL, client: ElevenLabsClient, voiceID: String, model: String) async -> ClipOutcome {
+        if let running = inFlight[url] { return await running.value }
+        if FileManager.default.fileExists(atPath: url.path) { return ClipOutcome() }
+        await acquireFetchSlot()
+        if let running = inFlight[url] {
+            releaseFetchSlot()
+            return await running.value
+        }
+        if Task.isCancelled {
+            releaseFetchSlot()
+            return ClipOutcome(error: CancellationError().localizedDescription)
+        }
+        if FileManager.default.fileExists(atPath: url.path) {
+            releaseFetchSlot()
+            return ClipOutcome()
+        }
+        let task = Task.detached(priority: .utility) {
+            await VoiceService.generate(request, url: url, client: client, voiceID: voiceID, model: model)
+        }
+        inFlight[url] = task
+        let outcome = await task.value
+        inFlight[url] = nil
+        releaseFetchSlot()
+        return outcome
+    }
+
+    private func acquireFetchSlot() async {
+        if activeFetches < Self.maxConcurrentFetches {
+            activeFetches += 1
+            return
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            fetchWaiters.append(continuation)
+        }
+    }
+
+    private func releaseFetchSlot() {
+        if fetchWaiters.isEmpty {
+            activeFetches = max(0, activeFetches - 1)
+        } else {
+            // The slot passes straight on to the next waiting clip.
+            fetchWaiters.removeFirst().resume()
+        }
     }
 
     private nonisolated static let offlineCodes: Set<URLError.Code> = [
@@ -373,6 +436,7 @@ final class VoiceService {
         lineDone = nil
         player?.stop()
         player = nil
+        currentUtterance = nil
         if synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
         }
@@ -386,9 +450,11 @@ final class VoiceService {
                 player.delegate = playerDelegate
                 player.volume = volume
                 player.prepareToPlay()
-                player.play()
                 self.player = player
-                return
+                if player.play() { return }
+                // Without a finish callback the guidance would hang here – the Apple voice speaks the line instead.
+                self.player = nil
+                print("[Maria] Could not start clip playback")
             } catch {
                 print("[Maria] Could not play clip: \(error)")
             }
@@ -398,7 +464,19 @@ final class VoiceService {
         utterance.pitchMultiplier = style.applePitch
         utterance.volume = volume
         utterance.voice = appleVoice
+        currentUtterance = utterance
         synthesizer.speak(utterance)
+    }
+
+    private func clipFinished(_ finished: AVAudioPlayer) {
+        guard let player, player === finished else { return }
+        lineFinished()
+    }
+
+    private func utteranceFinished(_ finished: AVSpeechUtterance) {
+        guard let currentUtterance, currentUtterance === finished else { return }
+        self.currentUtterance = nil
+        lineFinished()
     }
 
     private func lineFinished() {
@@ -408,8 +486,15 @@ final class VoiceService {
         done?()
     }
 
+    /// Looked up for every spoken line – reading the system's voice list is slow, so the pick is kept for a minute.
     var appleVoice: AVSpeechSynthesisVoice? {
-        SpeechVoices.best(preferring: appleVoiceID)
+        let key = appleVoiceID + "|" + AppLanguage.current.rawValue
+        if let cache = appleVoiceCache, cache.key == key, Date().timeIntervalSince(cache.at) < 60 {
+            return cache.voice
+        }
+        let voice = SpeechVoices.best(preferring: appleVoiceID)
+        appleVoiceCache = (key: key, at: Date(), voice: voice)
+        return voice
     }
 
     /// Natural voices in the app's language, best quality first (no novelty or robotic voices).
@@ -417,17 +502,28 @@ final class VoiceService {
 }
 
 private final class SpeechDelegate: NSObject, AVSpeechSynthesizerDelegate {
-    var onFinish: (() -> Void)?
+    var onFinish: ((AVSpeechUtterance) -> Void)?
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        onFinish?()
+        onFinish?(utterance)
+    }
+
+    /// Cancelled by the system: the guidance goes on instead of waiting forever.
+    /// (`VoiceService.stop` forgets the line first, so its own cancels are ignored.)
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        onFinish?(utterance)
     }
 }
 
 private final class PlayerDelegate: NSObject, AVAudioPlayerDelegate {
-    var onFinish: (() -> Void)?
+    var onFinish: ((AVAudioPlayer) -> Void)?
 
     func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        onFinish?()
+        onFinish?(player)
+    }
+
+    /// A damaged clip ends its line instead of leaving the guidance waiting.
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        onFinish?(player)
     }
 }

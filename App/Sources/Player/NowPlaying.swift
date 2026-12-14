@@ -7,8 +7,12 @@ final class NowPlaying {
     struct Handlers {
         var play: () -> Void
         var pause: () -> Void
+        /// AirPods / headphone button: decided by the session itself, not by the last published state.
+        var toggle: () -> Void
         var next: () -> Void
         var previous: () -> Void
+        /// Dragging the time slider on the lock screen or in Control Center.
+        var seek: (TimeInterval) -> Void
     }
 
     private var targets: [(MPRemoteCommand, Any)] = []
@@ -26,12 +30,19 @@ final class NowPlaying {
         }
         add(center.playCommand, handlers.play)
         add(center.pauseCommand, handlers.pause)
-        add(center.togglePlayPauseCommand) { [weak self] in
-            guard self != nil else { return }
-            if MPNowPlayingInfoCenter.default().playbackState == .playing { handlers.pause() } else { handlers.play() }
-        }
+        add(center.togglePlayPauseCommand, handlers.toggle)
         add(center.nextTrackCommand, handlers.next)
         add(center.previousTrackCommand, handlers.previous)
+        let seek = handlers.seek
+        let position = center.changePlaybackPositionCommand
+        position.isEnabled = true
+        let token = position.addTarget { event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            let time = event.positionTime
+            Task { @MainActor in seek(time) }
+            return .success
+        }
+        targets.append((position, token))
     }
 
     func update(title: String, subtitle: String, duration: TimeInterval, elapsed: TimeInterval, playing: Bool) {
@@ -50,6 +61,8 @@ final class NowPlaying {
     func deactivate() {
         for (command, token) in targets { command.removeTarget(token) }
         targets.removeAll()
+        // Only sessions can be scrubbed – the morning routine registers its own commands without it.
+        MPRemoteCommandCenter.shared().changePlaybackPositionCommand.isEnabled = false
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         MPNowPlayingInfoCenter.default().playbackState = .stopped
     }

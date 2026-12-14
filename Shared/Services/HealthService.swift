@@ -15,7 +15,8 @@ final class HealthService {
     func requestAuthorization() async -> Bool {
         guard isAvailable else { return false }
         do {
-            try await store.requestAuthorization(toShare: [mindfulType], read: [mindfulType])
+            // Write only: Maria never reads Health data, so it doesn't ask to (App Review 5.1.1).
+            try await store.requestAuthorization(toShare: [mindfulType], read: [])
             return store.authorizationStatus(for: mindfulType) == .sharingAuthorized
         } catch {
             print("[Maria] Health authorization failed: \(error)")

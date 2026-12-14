@@ -46,6 +46,9 @@ public struct Timeline: Sendable {
     /// Gap between a start bell and the voice so they don't collide.
     public static let bellToVoiceGap: TimeInterval = 2.5
 
+    /// Interval bells per segment at most (every 5 s for almost 14 hours).
+    static let maxIntervalBells = 10_000
+
     public init(spec: PracticeSpec) {
         self.spec = spec
         let starts = spec.segmentStarts
@@ -72,9 +75,12 @@ public struct Timeline: Sendable {
             }
             if let interval = segment.bell.interval, interval >= 5 {
                 var t = start + interval
-                while t < end - 1 {
+                var count = 0
+                // Capped, so a garbage duration from an import can't build millions of bells.
+                while t < end - 1 && count < Timeline.maxIntervalBells {
                     add(t, .bell(.strike))
                     t += interval
+                    count += 1
                 }
             }
             if segment.bell.atEnd && index < spec.segments.count - 1 {
@@ -99,7 +105,7 @@ public struct Timeline: Sendable {
         }
     }
 
-    private static func segmentIndex(at time: TimeInterval, starts: [TimeInterval], segments: [Segment]) -> Int? {
+    fileprivate static func segmentIndex(at time: TimeInterval, starts: [TimeInterval], segments: [Segment]) -> Int? {
         guard !segments.isEmpty else { return nil }
         var result = 0
         for (i, start) in starts.enumerated() where start <= time {
@@ -221,7 +227,8 @@ public enum PracticeValidator {
                 warnings.append(.init(message: tr("A cue at \(at) is after the end of the practice.", "Ein Hinweis bei \(at) liegt nach dem Ende der Übung.")))
                 continue
             }
-            let index = Timeline(spec: spec).segmentIndex(at: cue.at)
+            // The segment the cue falls into (without building the whole timeline for every cue).
+            let index = Timeline.segmentIndex(at: cue.at, starts: starts, segments: spec.segments)
             let style = index.flatMap { spec.segments[$0].style } ?? spec.style
             let spoken = SpeechScript.estimatedDuration(cue.text, style: style)
             speech.append((cue.at, cue.at + spoken, tr("the cue at \(at)", "der Hinweis bei \(at)")))

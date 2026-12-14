@@ -111,13 +111,7 @@ struct WatchRootView: View {
                         }
                     }
                 }
-                Section("iCloud") {
-                    LabeledContent("Upload", value: SyncMonitor.shared.line(SyncMonitor.shared.lastExport))
-                    LabeledContent("Download", value: SyncMonitor.shared.line(SyncMonitor.shared.lastImport))
-                    if let error = SyncMonitor.shared.currentProblem {
-                        Text(error).font(.caption2).foregroundStyle(.orange)
-                    }
-                }
+                WatchSyncSection()
                 Section {
                     Toggle("Sound", isOn: $soundOn)
                     if soundOn {
@@ -293,6 +287,19 @@ struct WatchRootView: View {
     private func again(_ finished: WatchSessionModel) {
         session = WatchSessionModel(spec: finished.spec, practice: finished.practice, context: context,
                                     countdown: finished.countdownSeconds, cueCycles: finished.cueCycles)
+    }
+}
+
+/// Its own view: sync events re-render just these rows, not the whole list (which walks the journal).
+struct WatchSyncSection: View {
+    var body: some View {
+        Section("iCloud") {
+            LabeledContent("Upload", value: SyncMonitor.shared.line(SyncMonitor.shared.lastExport))
+            LabeledContent("Download", value: SyncMonitor.shared.line(SyncMonitor.shared.lastImport))
+            if let error = SyncMonitor.shared.currentProblem {
+                Text(error).font(.caption2).foregroundStyle(.orange)
+            }
+        }
     }
 }
 

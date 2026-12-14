@@ -12,14 +12,24 @@ enum BreathingStore {
         return options
     }
 
+    #if os(iOS)
+    nonisolated(unsafe) private static var pendingWatchSync: DispatchWorkItem?
+    #endif
+
     static func save(_ options: BreathingOptions, for practiceID: String) {
+        // Opening a practice "changes" the options to what is stored – nothing to write or send then.
+        guard options != self.options(for: practiceID) else { return }
         if options.isStandard {
             UserDefaults.standard.removeObject(forKey: key(practiceID))
         } else if let data = try? JSONEncoder().encode(options) {
             UserDefaults.standard.set(data, forKey: key(practiceID))
         }
         #if os(iOS)
-        WatchBridge.shared.sync()
+        // Each tap on a cycles stepper lands here – the watch gets the result once the tapping stops.
+        pendingWatchSync?.cancel()
+        let work = DispatchWorkItem { WatchBridge.shared.sync() }
+        pendingWatchSync = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
         #endif
     }
 

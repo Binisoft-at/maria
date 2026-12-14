@@ -41,6 +41,24 @@ public struct RoutineStepResult: Codable, Hashable, Sendable, Identifiable {
         self.breaths = breaths
         self.holds = holds
     }
+
+    enum CodingKeys: String, CodingKey { case stepID, kind, effect, title, start, seconds, target, status, breaths, holds }
+
+    /// Lenient like the routine itself: one unknown value (a step kind from a newer version) must not make the
+    /// whole run history unreadable – the history is rewritten from what was read.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        stepID = c.routineValue(.stepID, default: "")
+        kind = c.routineValue(.kind, default: .check)
+        effect = c.routineValue(.effect, default: .other)
+        title = c.routineValue(.title, default: "")
+        start = c.routineValue(.start, default: TimeInterval(0))
+        seconds = c.routineValue(.seconds, default: TimeInterval(0))
+        target = try? c.decodeIfPresent(TimeInterval.self, forKey: .target)
+        status = c.routineValue(.status, default: .done)
+        breaths = c.routineValue(.breaths, default: 0)
+        holds = c.routineValue(.holds, default: [])
+    }
 }
 
 /// One run through a routine (kept on the device for records; the journal gets a session for the streak).
@@ -60,6 +78,18 @@ public struct RoutineRun: Codable, Hashable, Sendable, Identifiable {
         self.seconds = seconds
         self.steps = steps
         self.device = device
+    }
+
+    enum CodingKeys: String, CodingKey { case id, routineID, startedAt, seconds, steps, device }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.routineValue(.id, default: UUID())
+        routineID = c.routineValue(.routineID, default: Routine.morningID)
+        startedAt = c.routineValue(.startedAt, default: Date.distantPast)
+        seconds = c.routineValue(.seconds, default: TimeInterval(0))
+        steps = c.routineValue(.steps, default: [])
+        device = c.routineValue(.device, default: "")
     }
 
     public var doneCount: Int { steps.filter(\.isDone).count }

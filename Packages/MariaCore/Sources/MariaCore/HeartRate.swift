@@ -33,7 +33,7 @@ public struct HeartRateSummary: Codable, Equatable, Sendable {
 
     /// nil with fewer than two readings. `window`: how many seconds at the start and the end count as "start"/"end".
     public static func make(_ readings: [HeartRateSample], duration: TimeInterval, window: TimeInterval = 20) -> HeartRateSummary? {
-        let valid = readings.filter { $0.bpm.isFinite && $0.bpm >= 25 && $0.bpm <= 250 }.sorted { $0.t < $1.t }
+        let valid = readings.filter { $0.t.isFinite && $0.bpm.isFinite && $0.bpm >= 25 && $0.bpm <= 250 }.sorted { $0.t < $1.t }
         guard valid.count >= 2, let first = valid.first, let last = valid.last else { return nil }
         let opening = valid.filter { $0.t <= first.t + window && $0.t <= max(window, 0) }
         let closing = valid.filter { $0.t >= max(duration, last.t) - window }
