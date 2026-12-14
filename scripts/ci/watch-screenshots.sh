@@ -38,7 +38,9 @@ xcodebuild -project Maria.xcodeproj -scheme MariaWatch -configuration Debug \
     grep -E "error:" build/logs/watch-screenshots-build.log | sort -u | head -60; exit 1; }
 app=$(find build/DDWatch/Build/Products -maxdepth 2 -name "MariaWatch.app" -path "*watchsimulator*" | head -1)
 echo "App: $app"
-# Screenshot runs have no paired iPhone: let the app launch on its own.
+# Screenshot runs have no paired iPhone: let the app launch on its own. The pulse stays off (-watch.heartRate NO):
+# terminating the app during a workout session makes watchOS relaunch it for recovery without the screenshot
+# arguments, and that launch touches CloudKit, which traps in an unsigned build.
 /usr/libexec/PlistBuddy -c "Set :WKRunsIndependentlyOfCompanionApp true" "$app/Info.plist" || true
 codesign --force --deep --sign - --timestamp=none "$app"
 bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
@@ -61,7 +63,7 @@ echo "$devices" | while read -r udid size; do
     local before
     before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
     xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
-      -MariaScreenshot "$screen" -MariaDemoData > "$out/logs/$name.launch.txt" 2>&1 \
+      -MariaScreenshot "$screen" -MariaDemoData -watch.heartRate NO > "$out/logs/$name.launch.txt" 2>&1 \
       || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
     local waited=0
     while [ ! -f "$ready" ] && [ "$waited" -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
