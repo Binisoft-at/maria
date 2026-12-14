@@ -11,6 +11,8 @@ enum Prefs {
     static let voiceModel = "voice.model"
     static let appleVoiceID = "voice.apple.id"
     static let breathVoiceCycles = "voice.breathCueCycles"
+    /// The voice says every inhale and exhale of a breathing segment (otherwise only the first `breathVoiceCycles`).
+    static let breathVoiceAll = "voice.breathCueAll"
     static let defaultVoiceChoice = "voice.defaultChoice"
 
     static let ambientVolume = "sound.ambientVolume"
@@ -44,6 +46,7 @@ enum Prefs {
             voiceProvider: "elevenlabs",
             voiceModel: ElevenLabsModel.multilingualV2.rawValue,
             breathVoiceCycles: 3,
+            breathVoiceAll: false,
             defaultVoiceChoice: "primary",
             ambientVolume: 0.45,
             voiceVolume: 1.0,
@@ -69,6 +72,9 @@ enum Prefs {
     static func bool(_ key: String) -> Bool { UserDefaults.standard.bool(forKey: key) }
     static func int(_ key: String) -> Int { UserDefaults.standard.integer(forKey: key) }
     static func string(_ key: String) -> String { UserDefaults.standard.string(forKey: key) ?? "" }
+
+    /// How many breaths of each breathing segment get a spoken cue (Int.max = every breath).
+    static var breathCueCycles: Int { bool(breathVoiceAll) ? Int.max : max(0, int(breathVoiceCycles)) }
 }
 
 enum ElevenLabsModel: String, CaseIterable, Identifiable {

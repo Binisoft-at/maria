@@ -24,12 +24,13 @@ struct SettingsView: View {
 struct SettingsForm: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @Query(sort: \Reminder.hour) private var reminders: [Reminder]
     @Query(filter: #Predicate<Practice> { !$0.isArchived }, sort: \Practice.title) private var practices: [Practice]
 
     @AppStorage(Prefs.voiceProvider) private var provider = "elevenlabs"
     @AppStorage(Prefs.defaultVoiceChoice) private var defaultChoice = "primary"
-    @AppStorage(Prefs.breathVoiceCycles) private var breathCycles = 3
     @AppStorage(Prefs.ambientVolume) private var ambientVolume = 0.45
     @AppStorage(Prefs.voiceVolume) private var voiceVolume = 1.0
     @AppStorage(Prefs.bellVolume) private var bellVolume = 0.7
@@ -54,6 +55,10 @@ struct SettingsForm: View {
     @State private var testing = false
     @State private var cacheText = ""
     @State private var showRestoreConfirm = false
+    @State private var confirmRemoveKey = false
+    @State private var confirmClearCache = false
+    /// Notifications are off for Maria in the system settings – reminders can't appear.
+    @State private var notificationsDenied = false
 
     var body: some View {
         Form {
@@ -128,6 +133,8 @@ struct SettingsForm: View {
         } message: {
             Text("Hidden built-ins come back. Practices you edited stay as they are.")
         }
+        // Again after a visit to the system settings (the app becomes active then).
+        .task(id: scenePhase) { notificationsDenied = await NotificationService.shared.isDenied() }
     }
 
     // MARK: Language
@@ -202,7 +209,13 @@ struct SettingsForm: View {
                         Label(testing ? "Generating…" : "Test the voice", systemImage: "play.circle")
                     }
                     .disabled(testing)
-                    Button("Remove API key", role: .destructive) { app.voice.saveAPIKey("") }
+                    Button("Remove API key", role: .destructive) { confirmRemoveKey = true }
+                        .confirmationDialog(Text(verbatim: tr("Remove the ElevenLabs key?", "ElevenLabs-Schlüssel entfernen?")), isPresented: $confirmRemoveKey, titleVisibility: .visible) {
+                            Button(tr("Remove key", "Schlüssel entfernen"), role: .destructive) { app.voice.saveAPIKey("") }
+                        } message: {
+                            Text(verbatim: tr("It is deleted from your iCloud Keychain; to use ElevenLabs again you paste it once more. Lines already generated stay on this device.",
+                                              "Er wird aus deinem iCloud-Schlüsselbund gelöscht; für ElevenLabs fügst du ihn danach neu ein. Bereits erzeugte Sätze bleiben auf diesem Gerät."))
+                        }
                 } else {
                     SecureField("ElevenLabs API key", text: $keyDraft)
                         .autocorrectionDisabled()
@@ -228,14 +241,18 @@ struct SettingsForm: View {
                 }
                 Button { Task { await testVoice() } } label: { Label("Test the voice", systemImage: "play.circle") }
             }
-            Stepper(value: $breathCycles, in: 0...20) {
-                Text(breathCycles == 0 ? "No spoken breath cues" : "Speak breath cues for \(breathCycles) breaths")
-            }
+            BreathVoiceControl()
             LabeledContent("Voice cache", value: cacheText)
-            Button("Clear voice cache", role: .destructive) {
-                app.voice.clearCache()
-                cacheText = app.voice.cacheSizeText
-            }
+            Button("Clear voice cache", role: .destructive) { confirmClearCache = true }
+                .confirmationDialog(Text(verbatim: tr("Clear the voice cache?", "Sprachspeicher leeren?")), isPresented: $confirmClearCache, titleVisibility: .visible) {
+                    Button(tr("Clear cache", "Speicher leeren"), role: .destructive) {
+                        app.voice.clearCache()
+                        cacheText = app.voice.cacheSizeText
+                    }
+                } message: {
+                    Text(verbatim: tr("Every ElevenLabs line is generated again the next time it plays – that costs credits again and needs a connection.",
+                                      "Jeder ElevenLabs-Satz wird beim nächsten Abspielen neu erzeugt – das kostet erneut Credits und braucht eine Verbindung."))
+                }
         } header: {
             Text("Voice")
         } footer: {
@@ -315,7 +332,11 @@ struct SettingsForm: View {
     private var focusSection: some View {
         Section {
             Stepper(value: $workMinutes, in: 10...120, step: 5) { Text("Work block: \(workMinutes) min") }
-            Stepper(value: $focusBlocks, in: 1...6) { Text("Long break every \(focusBlocks). block") }
+            Stepper(value: $focusBlocks, in: 1...6) {
+                Text(verbatim: focusBlocks == 1
+                     ? tr("Long break after every block", "Lange Pause nach jedem Block")
+                     : tr("Long break after every \(focusBlocks) blocks", "Lange Pause nach jedem \(focusBlocks). Block"))
+            }
             Picker("Short break", selection: $shortID) {
                 ForEach(practices.filter { $0.kind == .breakProtocol || $0.kind == .movement || $0.kind == .anchor || $0.kind == .breathing }) { Text($0.title).tag($0.externalID) }
             }
@@ -343,10 +364,26 @@ struct SettingsForm: View {
                 context.insert(r)
                 try? context.save()
             } label: { Label("Add reminder", systemImage: "plus") }
+            #if os(iOS)
+            if notificationsDenied && !reminders.isEmpty {
+                Button {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                } label: {
+                    Label { Text(verbatim: tr("Turn on notifications for Maria", "Mitteilungen für Maria einschalten")) } icon: { Image(systemName: "bell.badge") }
+                }
+            }
+            #endif
         } header: {
             Text("Reminders")
         } footer: {
-            Text("Reminders sync to all your devices; each device schedules its own notifications.")
+            VStack(alignment: .leading, spacing: 6) {
+                if notificationsDenied && !reminders.isEmpty {
+                    Text(verbatim: tr("Notifications are turned off for Maria in the system settings – your reminders can’t appear.",
+                                      "Mitteilungen sind für Maria in den Systemeinstellungen aus – deine Erinnerungen können nicht erscheinen."))
+                        .foregroundStyle(.orange)
+                }
+                Text("Reminders sync to all your devices; each device schedules its own notifications.")
+            }
         }
     }
 
@@ -417,13 +454,18 @@ private struct ReminderRow: View {
     @Bindable var reminder: Reminder
     let practices: [Practice]
 
+    private static let presetDays = ["", "2,3,4,5,6", "1,7"]
+
+    private var practiceIsMissing: Bool {
+        !reminder.practiceExternalID.isEmpty && !practices.contains { $0.externalID == reminder.practiceExternalID }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Toggle(isOn: $reminder.isEnabled) {
-                    Text(practices.first { $0.externalID == reminder.practiceExternalID }?.title ?? String(localized: "Any practice"))
-                        .font(.body.weight(.medium))
-                }
+            Toggle(isOn: $reminder.isEnabled) {
+                Text(practices.first { $0.externalID == reminder.practiceExternalID }?.title
+                     ?? (practiceIsMissing ? tr("Practice not found", "Übung nicht gefunden") : String(localized: "Any practice")))
+                    .font(.body.weight(.medium))
             }
             HStack {
                 DatePicker("Time", selection: Binding(
@@ -435,16 +477,25 @@ private struct ReminderRow: View {
                     }
                 ), displayedComponents: .hourAndMinute)
                 .labelsHidden()
+                Spacer(minLength: 8)
                 Picker("Days", selection: Binding(get: { reminder.weekdaysRaw }, set: { reminder.weekdaysRaw = $0 })) {
                     Text("Every day").tag("")
                     Text("Weekdays").tag("2,3,4,5,6")
                     Text("Weekends").tag("1,7")
+                    // Days from an import (e.g. Mon, Wed, Fri) stay as they are instead of showing nothing.
+                    if !Self.presetDays.contains(reminder.weekdaysRaw) {
+                        Text(verbatim: reminder.weekdayText).tag(reminder.weekdaysRaw)
+                    }
                 }
                 .labelsHidden()
-                Picker("Practice", selection: $reminder.practiceExternalID) {
-                    ForEach(practices) { Text($0.title).tag($0.externalID) }
+            }
+            // On its own row: long practice titles don't squeeze the time on small iPhones.
+            Picker("Practice", selection: $reminder.practiceExternalID) {
+                Text("Any practice").tag("")
+                if practiceIsMissing {
+                    Text(verbatim: tr("Practice not found", "Übung nicht gefunden")).tag(reminder.practiceExternalID)
                 }
-                .labelsHidden()
+                ForEach(practices) { Text($0.title).tag($0.externalID) }
             }
         }
     }

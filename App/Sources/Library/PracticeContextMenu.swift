@@ -90,8 +90,14 @@ struct PracticeContextMenu: View {
     }
 
     private func remove() {
+        // Your own practices are gone on every device once deleted: RootView asks first.
+        // Built-ins are only hidden and come back via Settings.
+        guard practice.source == .builtIn else {
+            app.practicePendingDeletion = practice
+            return
+        }
         PracticeActions.remove(practice, context: context)
-        app.show(practice.source == .builtIn ? String(localized: "Hidden – restore in Settings") : String(localized: "Deleted"))
+        app.show(String(localized: "Hidden – restore in Settings"))
     }
 }
 

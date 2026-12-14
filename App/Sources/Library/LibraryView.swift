@@ -15,6 +15,7 @@ struct LibraryView: View {
     @State private var tag: String?
     @State private var selection = Set<PersistentIdentifier>()
     @State private var isSelecting = false
+    @State private var confirmBulkDelete = false
     @AppStorage("library.sort") private var sortRaw = LibrarySort.smart.rawValue
     @AppStorage("library.group") private var groupRaw = LibraryGrouping.kind.rawValue
     @AppStorage("library.mode") private var modeRaw = LibraryMode.browse.rawValue
@@ -58,7 +59,9 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        let groups = LibraryOrganizer.group(filtered, by: grouping)
+        // Filtered once per update (the shelves in Browse don't need it at all).
+        let results = isBrowsing ? practices : filtered
+        let groups = isBrowsing ? [] : LibraryOrganizer.group(results, by: grouping)
         Group {
             if isBrowsing {
                 browseView
@@ -79,10 +82,41 @@ struct LibraryView: View {
         }
         .toolbar { toolbarContent }
         .overlay {
-            if filtered.isEmpty && !practices.isEmpty {
-                ContentUnavailableView.search(text: search)
+            if results.isEmpty && !practices.isEmpty {
+                if search.isEmpty {
+                    // Only filters are active: say so and offer the way out.
+                    ContentUnavailableView {
+                        Label { Text(verbatim: tr("Nothing matches these filters", "Nichts passt zu diesen Filtern")) } icon: { Image(systemName: "line.3.horizontal.decrease.circle") }
+                    } actions: {
+                        Button(String(localized: "Clear filters")) { clearFilters() }
+                            .buttonStyle(.glassProminent)
+                    }
+                } else {
+                    ContentUnavailableView.search(text: search)
+                }
             }
         }
+        .confirmationDialog(
+            Text(verbatim: selection.count == 1 ? tr("Delete 1 practice?", "1 Übung löschen?") : tr("Delete \(selection.count) practices?", "\(selection.count) Übungen löschen?")),
+            isPresented: $confirmBulkDelete,
+            titleVisibility: .visible
+        ) {
+            Button(tr("Delete", "Löschen"), role: .destructive) {
+                selectedPractices.forEach { PracticeActions.remove($0, context: context) }
+                finishBulk()
+            }
+        } message: {
+            Text(verbatim: tr("Your own practices disappear from all your devices; built-in ones are only hidden (restore them in Settings).",
+                              "Eigene Übungen verschwinden von all deinen Geräten; mitgelieferte werden nur ausgeblendet (in den Einstellungen wiederherstellbar)."))
+        }
+    }
+
+    private func clearFilters() {
+        kinds = []
+        favoritesOnly = false
+        bucket = .any
+        tag = nil
+        app.libraryCollectionFilter = nil
     }
 
     // MARK: Filter bar
@@ -283,7 +317,8 @@ struct LibraryView: View {
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) { PracticeActions.remove(practice, context: context) } label: {
-                                Label("Delete", systemImage: "trash")
+                                // Built-ins are only hidden (restore in Settings).
+                                Label(practice.source == .builtIn ? "Hide" : "Delete", systemImage: practice.source == .builtIn ? "eye.slash" : "trash")
                             }
                             Button { app.play(practice, context: context) } label: { Label("Play", systemImage: "play.fill") }
                                 .tint(practice.palette.middle)
@@ -322,10 +357,8 @@ struct LibraryView: View {
                 Section {
                     Toggle(isOn: $isSelecting) { Label("Select multiple", systemImage: "checkmark.circle") }
                 }
-                if !kinds.isEmpty || favoritesOnly || bucket != .any || tag != nil {
-                    Button("Clear filters", role: .destructive) {
-                        kinds = []; favoritesOnly = false; bucket = .any; tag = nil
-                    }
+                if hasFilters {
+                    Button("Clear filters", role: .destructive) { clearFilters() }
                 }
             } label: {
                 Image(systemName: "line.3.horizontal.decrease")
@@ -375,8 +408,7 @@ struct LibraryView: View {
                 Label("Export CSV", systemImage: "square.and.arrow.up")
             }
             Button(role: .destructive) {
-                selectedPractices.forEach { PracticeActions.remove($0, context: context) }
-                finishBulk()
+                confirmBulkDelete = true
             } label: { Label("Delete", systemImage: "trash") }
         } label: {
             Label("\(selection.count) selected", systemImage: "ellipsis.circle")

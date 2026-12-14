@@ -43,6 +43,9 @@ final class HeartRateMonitor: NSObject {
     /// The latest pulse, for the live display.
     private(set) var current: Int?
     var onReading: ((Int) -> Void)?
+    /// The workout session failed or the system ended it (e.g. another workout started) – nothing keeps the app
+    /// running with the wrist down any more, so the caller starts its runtime session instead.
+    var onFailure: (() -> Void)?
 
     /// Starts measuring; false when the workout session can't start (then use the runtime session instead).
     func start() -> Bool {
@@ -55,6 +58,7 @@ final class HeartRateMonitor: NSObject {
             let builder = session.associatedWorkoutBuilder()
             builder.dataSource = HKLiveWorkoutDataSource(healthStore: Self.store, workoutConfiguration: configuration)
             builder.delegate = self
+            session.delegate = self
             self.session = session
             self.builder = builder
             let now = Date()
@@ -88,10 +92,31 @@ final class HeartRateMonitor: NSObject {
         }
     }
 
+    /// Only for the session running now – our own `stop()` clears it first, so ending it ourselves isn't a failure.
+    fileprivate func sessionLost(_ lost: ObjectIdentifier) {
+        guard let session, ObjectIdentifier(session) == lost else { return }
+        stop()
+        onFailure?()
+    }
+
     fileprivate func record(_ bpm: Double, at date: Date) {
         readings.append(HeartRateSample(t: date.timeIntervalSince(origin), bpm: bpm))
         current = Int(bpm.rounded())
         onReading?(Int(bpm.rounded()))
+    }
+}
+
+extension HeartRateMonitor: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {
+        guard toState == .ended || toState == .stopped else { return }
+        let lost = ObjectIdentifier(workoutSession)
+        Task { @MainActor in self.sessionLost(lost) }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        print("[Maria] Workout session failed: \(error)")
+        let lost = ObjectIdentifier(workoutSession)
+        Task { @MainActor in self.sessionLost(lost) }
     }
 }
 

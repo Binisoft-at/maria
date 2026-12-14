@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import MediaPlayer
 import Observation
 import SwiftData
 import MariaCore
@@ -119,7 +120,7 @@ final class RoutineRunModel: Identifiable {
     private(set) var streak = 0
     private(set) var didLog = false
     var moodAfter = 0 { didSet { updateLog() } }
-    var note = "" { didSet { updateLog() } }
+    var note = "" { didSet { updateLog(debounced: true) } }
     #if DEBUG
     /// Screenshot mode: a made-up pulse curve (never real Health data).
     var debugHeartSamples: [HeartRateSample]?
@@ -145,8 +146,12 @@ final class RoutineRunModel: Identifiable {
     @ObservationIgnored private var audioStageStart: TimeInterval = 0
     @ObservationIgnored private var audioFiles: [RoutineAudioFile] = []
     @ObservationIgnored private var speechToken = 0
+    /// A prayer part or affirmation is being read (not a title or time cue) – it ends with its step.
+    @ObservationIgnored private var contentSpeaking = false
     @ObservationIgnored private var guidanceQueue: [SpeechItem] = []
     @ObservationIgnored private var log: SessionLog?
+    @ObservationIgnored private var logSaveTask: Task<Void, Never>?
+    @ObservationIgnored private let remote = RoutineRemote()
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pausedByInterruption = false
     /// Screenshot runs stay silent.
@@ -168,6 +173,10 @@ final class RoutineRunModel: Identifiable {
     var currentStep: RoutineStep? { steps.indices.contains(index) ? steps[index] : nil }
     var isActive: Bool { hasStarted && phase == .running }
     var isEmptyRoutine: Bool { steps.isEmpty }
+    /// There is a step before this one to go back to.
+    var canGoBack: Bool { isActive && index > 0 }
+    /// Recordings of the current audio step that are on this device.
+    var audioFileCount: Int { audioFiles.count }
 
     /// Timer: the picked length; challenge: the step's target.
     var target: Int {
@@ -266,14 +275,24 @@ final class RoutineRunModel: Identifiable {
         observeAudioSession()
         startTicker()
         guard !steps.isEmpty else { return }
+        // AirPods, lock screen, Control Center: pause and resume, "next" is the big button (in a prayer the next
+        // part), "previous" the step before.
+        remote.activate(.init(
+            play: { [weak self] in self?.resume() },
+            pause: { [weak self] in self?.pause() },
+            toggle: { [weak self] in self?.togglePause() },
+            next: { [weak self] in self?.remoteNext() },
+            previous: { [weak self] in self?.previousStep() }
+        ))
         if let opening = RoutineSpeech.opening(routine) { speakGuidance(opening) }
         enterStep(0)
     }
 
     private func startTicker() {
         ticker?.invalidate()
+        // The timer runs on the main run loop, so the tick can run right here (no task per tick).
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+            MainActor.assumeIsolated { self?.tick() }
         }
         RunLoop.main.add(timer, forMode: .common)
         ticker = timer
@@ -303,6 +322,7 @@ final class RoutineRunModel: Identifiable {
         chosenTarget = Self.rememberedTarget(for: step)
         guidanceQueue.removeAll()
         if announce { speakGuidance(step.displayTitle, queued: true) }
+        updateNowPlaying()
         Haptics.play(.soft)
         // Water and teeth (and steps with nothing to play yet) simply run until you tick them off.
         if step.kind == .check || step.isEmpty { beginRunning() }
@@ -340,7 +360,9 @@ final class RoutineRunModel: Identifiable {
     private func tick() {
         guard phase == .running, hasStarted, !isPaused else { return }
         let now = Date()
-        totalElapsed = routineClock.elapsed(now)
+        // The routine's clock shows whole seconds – no need to redraw the screen ten times a second for it.
+        let total = routineClock.elapsed(now)
+        if Int(total) != Int(totalElapsed) { totalElapsed = total }
         switch stepState {
         case .ready:
             return
@@ -358,9 +380,12 @@ final class RoutineRunModel: Identifiable {
             break
         }
         guard let step = currentStep else { return }
-        stepElapsed = stepClock.elapsed(now)
+        let elapsed = stepClock.elapsed(now)
+        // Steps you tick off only show whole seconds; the others animate rings and breaths smoothly.
+        let isPlain = step.kind == .check || step.isEmpty
+        if !isPlain || Int(elapsed) != Int(stepElapsed) { stepElapsed = elapsed }
         music.duck(voice.isSpeaking || (filePlayer?.isPlaying ?? false))
-        guard !step.isEmpty else { return }
+        guard !isPlain else { return }
         switch step.kind {
         case .check:
             break
@@ -497,6 +522,7 @@ final class RoutineRunModel: Identifiable {
         music.pause()
         filePlayer?.pause()
         bells.pauseAll()
+        updateNowPlaying()
         Haptics.play(.light)
     }
 
@@ -511,11 +537,40 @@ final class RoutineRunModel: Identifiable {
         music.resume()
         filePlayer?.play()
         bells.resumeAll()
+        updateNowPlaying()
         Haptics.play(.light)
     }
 
     private func resumeIfPaused() {
         if isPaused { resume() }
+    }
+
+    /// "Next" from AirPods or the lock screen: a running prayer goes on by one part (a double press shouldn't end
+    /// the whole prayer); everything else gets the big button.
+    private func remoteNext() {
+        if let step = currentStep, step.kind == .prayer, stepState == .running, !step.isEmpty {
+            nextPart()
+        } else {
+            primary()
+        }
+    }
+
+    /// Back to the step before – after a "Done" or skip by mistake: its result is dropped and it starts again.
+    func previousStep() {
+        guard isActive, index > 0, results.count == index else { return }
+        resumeIfPaused()
+        let current = steps[index]
+        let target = index - 1
+        results.removeSubrange(target...)
+        stopStepSounds()
+        stopContentSpeech()
+        // The same music under the step before plays on; otherwise it fades out.
+        let before = steps[target].music
+        if !(before.isOn && before.source == current.music.source && before.value == current.music.value) {
+            music.stop()
+        }
+        Haptics.play(.light)
+        enterStep(target)
     }
 
     // MARK: Steps
@@ -539,6 +594,9 @@ final class RoutineRunModel: Identifiable {
             holds: step.kind == .breathing ? holds : []
         ))
         stopStepSounds()
+        // "Done" or skip in the middle of a prayer part or affirmation: the reading stops with its step
+        // (otherwise it ran on under the next step and its title waited behind it).
+        stopContentSpeech()
         let nextIndex = index + 1
         // The same music under the next step plays on; otherwise it fades out.
         let nextMusic = steps.indices.contains(nextIndex) ? steps[nextIndex].music : .none
@@ -556,6 +614,13 @@ final class RoutineRunModel: Identifiable {
     private func stopStepSounds() {
         filePlayer?.stop()
         filePlayer = nil
+    }
+
+    private func stopContentSpeech() {
+        guard contentSpeaking else { return }
+        contentSpeaking = false
+        speechToken += 1
+        voice.stop()
     }
 
     /// Ends the routine. With `save`, the run goes to the local records and the journal (when at least one step
@@ -591,6 +656,7 @@ final class RoutineRunModel: Identifiable {
         music.stop()
         ScreenAwake.keepAwake(false)
         removeObservers()
+        remote.deactivate()
         let finishedRun = RoutineRun(routineID: routine.id, startedAt: startedAt, seconds: totalElapsed, steps: results, device: DeviceInfo.name)
         // Records before this run, so the summary can say "New record!".
         previousBest = RoutineHistory.bests(for: routine.id)
@@ -608,6 +674,7 @@ final class RoutineRunModel: Identifiable {
             guidanceQueue.removeAll()
             speakGuidance(RoutineSpeech.closing(routine))
         } else {
+            contentSpeaking = false
             voice.stop()
             bells.ring(.soft)
         }
@@ -618,21 +685,41 @@ final class RoutineRunModel: Identifiable {
         ticker?.invalidate()
         ticker = nil
         speechToken += 1
+        contentSpeaking = false
         guidanceQueue.removeAll()
         voice.stop()
         bells.stopAll()
         stopStepSounds()
         music.stop(fade: false)
         removeObservers()
+        remote.deactivate()
         ScreenAwake.keepAwake(false)
         AudioSessionManager.deactivate()
+        // A note typed just before closing is saved now.
+        if let pending = logSaveTask {
+            pending.cancel()
+            logSaveTask = nil
+            try? context.save()
+        }
     }
 
-    private func updateLog() {
+    /// Mood and note go to the journal entry; typing a note saves once it rests, not on every letter.
+    private func updateLog(debounced: Bool = false) {
         guard let log else { return }
         log.moodAfter = moodAfter
         log.note = note
-        try? context.save()
+        logSaveTask?.cancel()
+        logSaveTask = nil
+        guard debounced else {
+            try? context.save()
+            return
+        }
+        logSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.logSaveTask = nil
+            try? self.context.save()
+        }
     }
 
     // MARK: Breathing
@@ -752,6 +839,8 @@ final class RoutineRunModel: Identifiable {
 
     private func advancePart() {
         guard let step = currentStep else { return }
+        // On to the next part before the reading has finished: it stops here.
+        stopContentSpeech()
         if partIndex + 1 < step.prayer.parts.count {
             startPart(partIndex + 1)
         } else {
@@ -855,9 +944,11 @@ final class RoutineRunModel: Identifiable {
         guard !muted else { return }
         speechToken += 1
         let token = speechToken
+        contentSpeaking = !isGuidance
         music.duck(true)
         voice.speak(item, voiceID: voiceID, volume: volume) { [weak self] in
             guard let self, self.speechToken == token else { return }
+            self.contentSpeaking = false
             if !self.guidanceQueue.isEmpty {
                 let next = self.guidanceQueue.removeFirst()
                 self.caption = next.text
@@ -922,6 +1013,12 @@ final class RoutineRunModel: Identifiable {
     private func removeObservers() {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers.removeAll()
+    }
+
+    /// The step on the lock screen and in Control Center.
+    private func updateNowPlaying() {
+        guard isActive, let step = currentStep else { return }
+        remote.update(title: step.displayTitle, subtitle: routine.displayTitle, playing: !isPaused)
     }
 
     // MARK: Screenshots
@@ -1033,6 +1130,60 @@ final class RoutineRunModel: Identifiable {
     #endif
 }
 
+/// Lock screen, Control Center and AirPods controls while a routine runs.
+@MainActor
+private final class RoutineRemote {
+    struct Actions {
+        var play: () -> Void
+        var pause: () -> Void
+        var toggle: () -> Void
+        var next: () -> Void
+        var previous: () -> Void
+    }
+
+    private var targets: [(MPRemoteCommand, Any)] = []
+
+    func activate(_ actions: Actions) {
+        deactivate()
+        let center = MPRemoteCommandCenter.shared()
+        func add(_ command: MPRemoteCommand, _ action: @escaping () -> Void) {
+            command.isEnabled = true
+            let token = command.addTarget { _ in
+                Task { @MainActor in action() }
+                return .success
+            }
+            targets.append((command, token))
+        }
+        add(center.playCommand, actions.play)
+        add(center.pauseCommand, actions.pause)
+        add(center.togglePlayPauseCommand, actions.toggle)
+        add(center.nextTrackCommand, actions.next)
+        add(center.previousTrackCommand, actions.previous)
+        // A routine has no time line to scrub through.
+        center.changePlaybackPositionCommand.isEnabled = false
+    }
+
+    func update(title: String, subtitle: String, playing: Bool) {
+        guard !targets.isEmpty else { return }
+        let info: [String: Any] = [
+            MPMediaItemPropertyTitle: title,
+            MPMediaItemPropertyArtist: subtitle,
+            MPMediaItemPropertyAlbumTitle: "Maria",
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+        ]
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        MPNowPlayingInfoCenter.default().playbackState = playing ? .playing : .paused
+    }
+
+    func deactivate() {
+        guard !targets.isEmpty else { return }
+        for (command, token) in targets { command.removeTarget(token) }
+        targets.removeAll()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .stopped
+    }
+}
+
 /// Music under a routine step: one of Maria's soundscapes or an audio file, looped and ducked while the voice speaks.
 @MainActor
 final class RoutineMusicPlayer {
@@ -1041,6 +1192,8 @@ final class RoutineMusicPlayer {
     private(set) var current: RoutineMusic?
     private var ducked = false
     private var generation = 0
+    /// The soundscape engine runs (also while it fades out after `stop`).
+    private var ambientOn = false
 
     private var level: Float {
         Float(max(0, min(1, current?.volume ?? 0))) * (ducked ? 0.4 : 1)
@@ -1068,6 +1221,7 @@ final class RoutineMusicPlayer {
             ambient.volume = Float(max(0, min(1, music.volume)))
             ambient.duck(ducked)
             ambient.start(soundscape)
+            ambientOn = true
         case .file:
             guard RoutineAudio.exists(music.value),
                   let player = try? AVAudioPlayer(contentsOf: RoutineAudio.url(music.value)) else {
@@ -1129,7 +1283,9 @@ final class RoutineMusicPlayer {
         generation += 1
         let stopping = generation
         let oldFile = file
-        let hadAmbient = current?.source == .soundscape
+        // Also a soundscape still fading out from an earlier stop – a second stop (end of the last step, then the
+        // end of the routine) used to cancel that fade's stop and left the engine running silently.
+        let hadAmbient = ambientOn
         #if os(iOS)
         if current?.source == .library {
             MusicLibrary.stop()
@@ -1140,7 +1296,10 @@ final class RoutineMusicPlayer {
         current = nil
         guard fade else {
             oldFile?.stop()
-            if hadAmbient { ambient.stop() }
+            if hadAmbient {
+                ambient.stop()
+                ambientOn = false
+            }
             return
         }
         oldFile?.setVolume(0, fadeDuration: 1.2)
@@ -1148,7 +1307,10 @@ final class RoutineMusicPlayer {
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_300_000_000)
             oldFile?.stop()
-            if hadAmbient, let self, self.generation == stopping { self.ambient.stop() }
+            if hadAmbient, let self, self.generation == stopping {
+                self.ambient.stop()
+                self.ambientOn = false
+            }
         }
     }
 }

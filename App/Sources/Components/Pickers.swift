@@ -52,6 +52,7 @@ struct SymbolPicker: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(name)
+                .accessibilityAddTraits(symbol == name ? .isSelected : [])
             }
         }
     }

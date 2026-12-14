@@ -5,8 +5,9 @@ import Observation
 import MariaCore
 
 /// The morning routine on the wrist: one step after another – tick off, timer (cold shower with water lock), the plank
-/// challenge, Wim Hof breathing, prayer and incantations. Date-based clocks and a 0.1 s timer, so nothing drifts while
-/// the wrist is down; a workout session (pulse) or the mindfulness runtime session keeps Maria running meanwhile.
+/// challenge, Wim Hof breathing, prayer and incantations. Date-based clocks and a timer (0.1 s where haptics follow the
+/// beat, slower otherwise), so nothing drifts while the wrist is down; a workout session (pulse) or the mindfulness
+/// runtime session keeps Maria running meanwhile.
 @MainActor
 @Observable
 final class WatchRoutineModel: Identifiable {
@@ -282,15 +283,16 @@ final class WatchRoutineModel: Identifiable {
         // Measuring the pulse runs a workout session, which keeps the routine going with the wrist down (and allows
         // the water lock); without it the mindfulness runtime session does that.
         heart.onReading = { [weak self] bpm in self?.pulse = bpm }
+        // The workout session failed or was ended by the system: keep running with the runtime session instead.
+        heart.onFailure = { [weak self] in
+            guard let self, !self.isFinished else { return }
+            self.runtime.start()
+        }
         if !heart.start() { runtime.start() }
         heart.markStart(startedAt)
         audio.prepareRoutine()
         audio.start()
-        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
+        scheduleTick(0.1)
         guard !steps.isEmpty else {
             finishRoutine(endedEarly: true)
             return
@@ -336,6 +338,7 @@ final class WatchRoutineModel: Identifiable {
             audio.pause()
         }
         WKInterfaceDevice.current().play(.click)
+        adjustTickRate()
     }
 
     /// "Done": the step counts. In the ready state only a check step can be ticked off without timing it.
@@ -421,6 +424,7 @@ final class WatchRoutineModel: Identifiable {
         countdownEnd = Date().addingTimeInterval(3)
         state = .countdown(3)
         WKInterfaceDevice.current().play(.click)
+        adjustTickRate()
     }
 
     private func beginRunning(_ now: Date) {
@@ -456,6 +460,40 @@ final class WatchRoutineModel: Identifiable {
         case .audio:
             startAudioItem(0)
         }
+    }
+
+    /// Ten ticks a second for the countdown and the breathing (haptics on the beat), four otherwise – clocks show
+    /// whole seconds and every cue is timed by the date, so nothing drifts – and two while a step waits for you.
+    private var tickInterval: TimeInterval {
+        switch state {
+        case .ready: return 0.5
+        case .countdown: return 0.1
+        case .running: return mode == .breathing && !isPaused ? 0.1 : 0.25
+        }
+    }
+
+    /// Runs `tick` on the main run loop (in place of the timer before) – right there, not in a new Task each time.
+    private func scheduleTick(_ interval: TimeInterval) {
+        timer?.invalidate()
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                guard let self else {
+                    timer.invalidate()
+                    return
+                }
+                self.tick()
+                self.adjustTickRate()
+            }
+        }
+        t.tolerance = interval / 10
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func adjustTickRate() {
+        guard !isFinished, let current = timer, current.isValid else { return }
+        let wanted = tickInterval
+        if abs(current.timeInterval - wanted) > 0.001 { scheduleTick(wanted) }
     }
 
     private func tick() {
@@ -811,9 +849,14 @@ final class WatchRoutineModel: Identifiable {
             audio.stop()
         } else {
             WKInterfaceDevice.current().play(.success)
-            // The last words play out, then the speaker is released.
+            // The last words play out and the last bowl (the prayer's strike) fades, then the speaker is released.
             let sound = audio
-            say(lines + [RoutineSpeech.closing(routine)]) { sound.stop() }
+            say(lines + [RoutineSpeech.closing(routine)]) {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    sound.stop()
+                }
+            }
         }
     }
 
@@ -891,3 +934,42 @@ enum RoutineHaptics {
         }
     }
 }
+
+#if DEBUG
+extension WatchRoutineModel {
+    /// Screenshot mode: the routine at a step, the steps before it done; `running` starts it `seconds` in.
+    func debugJump(to stepID: String, running: Bool, elapsed seconds: TimeInterval = 0) {
+        guard !isFinished, let goal = steps.firstIndex(where: { $0.id == stepID }) else { return }
+        results = steps.prefix(goal).enumerated().map { offset, step in
+            RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
+                              start: Double(offset) * 90, seconds: 70,
+                              target: step.hasTarget ? Double(step.seconds) : nil, status: .done)
+        }
+        enter(goal, autoStart: false, saying: [])
+        guard running, let step else { return }
+        if mode == .timer || mode == .challenge { target = max(1, step.seconds) }
+        beginRunning(Date().addingTimeInterval(-seconds))
+        adjustTickRate()
+    }
+
+    /// Screenshot mode: the summary of a full morning.
+    func debugShowSummary() {
+        guard !isFinished else { return }
+        let total: TimeInterval = 1_490
+        startedAt = Date().addingTimeInterval(-total)
+        routineClock = RoutineClock()
+        routineClock.start(startedAt)
+        var offset: TimeInterval = 0
+        results = steps.map { step in
+            let seconds: TimeInterval = step.kind == .breathing ? 470 : step.hasTarget ? Double(step.seconds) + 25 : 75
+            defer { offset += seconds + 20 }
+            return RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
+                                     start: offset, seconds: seconds, target: step.hasTarget ? Double(step.seconds) : nil,
+                                     status: .done, breaths: step.kind == .breathing ? 90 : 0,
+                                     holds: step.kind == .breathing ? [64, 81, 97] : [])
+        }
+        index = steps.count
+        finishRoutine(endedEarly: false)
+    }
+}
+#endif

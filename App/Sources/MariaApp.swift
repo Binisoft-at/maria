@@ -80,26 +80,26 @@ struct MariaCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            Button("New Guided Session") { app.sheet = .newPractice(.meditation) }
+            Button("New Guided Session") { app.present(.newPractice(.meditation)) }
                 .keyboardShortcut("n", modifiers: .command)
-            Button("New Break Protocol") { app.sheet = .newPractice(.breakProtocol) }
+            Button("New Break Protocol") { app.present(.newPractice(.breakProtocol)) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-            Button("Import from AI…") { app.sheet = .aiPrompt(nil) }
+            Button("Import from AI…") { app.present(.aiPrompt(nil)) }
                 .keyboardShortcut("i", modifiers: .command)
-            Button("Log a Session…") { app.sheet = .logEntry(nil) }
+            Button("Log a Session…") { app.present(.logEntry(nil)) }
                 .keyboardShortcut("l", modifiers: .command)
         }
         CommandMenu("Practice") {
-            Button("Check In…") { app.sheet = .checkIn }
+            Button("Check In…") { app.present(.checkIn) }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
             Divider()
             Button("Short Ultra-Rest Break") { app.startPractice(externalID: "ultra-rest-short", context: container.mainContext) }
                 .keyboardShortcut("1", modifiers: .command)
             Button("Long Ultra-Rest Break") { app.startPractice(externalID: "ultra-rest-long", context: container.mainContext) }
                 .keyboardShortcut("2", modifiers: .command)
-            Button("Breathe…") { app.sheet = .breathe }
+            Button("Breathe…") { app.present(.breathe) }
                 .keyboardShortcut("b", modifiers: .command)
-            Button("Silent Timer…") { app.sheet = .timer }
+            Button("Silent Timer…") { app.present(.timer) }
                 .keyboardShortcut("t", modifiers: [.command, .option])
             Divider()
             Button("Start Focus Block") { app.focus.start() }
@@ -107,7 +107,7 @@ struct MariaCommands: Commands {
             Button("Stop Focus Block") { app.focus.stop() }
         }
         CommandGroup(replacing: .help) {
-            Button("Maria Guide") { app.sheet = .guide }
+            Button("Maria Guide") { app.present(.guide) }
         }
     }
 }
@@ -129,8 +129,8 @@ struct MenuBarPanel: View {
                     panelButton("Long break", "cup.and.saucer.fill") { start("ultra-rest-long") }
                 }
                 GridRow {
-                    panelButton("Breathe", "wind") { open(); app.sheet = .breathe }
-                    panelButton("Timer", "timer") { open(); app.sheet = .timer }
+                    panelButton("Breathe", "wind") { open(); app.present(.breathe) }
+                    panelButton("Timer", "timer") { open(); app.present(.timer) }
                 }
             }
             if let player = app.player, player.isActive {

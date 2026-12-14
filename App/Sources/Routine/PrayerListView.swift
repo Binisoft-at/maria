@@ -43,6 +43,22 @@ struct PrayerListView: View {
                 Section {
                     ForEach(prayers) { prayer in
                         row(prayer, doneToday: done.contains(prayer.logID))
+                            .contextMenu {
+                                Button {
+                                    app.startRoutine(context: context, id: prayer.id)
+                                } label: {
+                                    Label { Text(verbatim: tr("Start", "Starten")) } icon: { Image(systemName: "play.fill") }
+                                }
+                                .disabled(prayer.prayerStep?.prayer.parts.isEmpty ?? true)
+                                Button {
+                                    if let copy = RoutineStore.shared.duplicatePrayer(prayer.id) { openPrayer = copy.id }
+                                } label: {
+                                    Label { Text(verbatim: tr("Duplicate", "Duplizieren")) } icon: { Image(systemName: "plus.square.on.square") }
+                                }
+                                Button(role: .destructive) { pendingDelete = prayer } label: {
+                                    Label { Text(verbatim: tr("Delete", "Löschen")) } icon: { Image(systemName: "trash") }
+                                }
+                            }
                     }
                     .onMove { from, to in
                         var list = RoutineStore.shared.prayers
@@ -221,9 +237,11 @@ struct PrayerImportSheet: View {
     @State private var morningIndex: Int
 
     init() {
-        // The morning routine takes the first prayer – unless it already uses one of your list.
-        let linked = RoutineStore.shared.morning.steps.contains { $0.kind == .prayer && $0.prayer.isLinked }
-        _morningIndex = State(initialValue: linked ? -1 : 0)
+        // The morning routine takes the first prayer – unless its prayer step already has a text (one of your list
+        // or its own, which linking would replace).
+        let step = RoutineStore.shared.morning.steps.first { $0.kind == .prayer }
+        let hasText = step.map { $0.prayer.isLinked || !$0.prayer.parts.isEmpty } ?? true
+        _morningIndex = State(initialValue: hasText ? -1 : 0)
     }
 
     private var prayers: [PrayerImport] { PrayerText.prayers(from: text) }
@@ -260,6 +278,7 @@ struct PrayerImportSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text(verbatim: tr("Import prayers", "Gebete importieren")))
             .inlineNavigationTitle()
             .toolbar {

@@ -21,6 +21,8 @@ struct ImportView: View {
     @State private var showFileImporter = false
     @State private var prepareVoices = true
     @State private var copied = false
+    /// Why the chosen file couldn't be read (shown under the paste field).
+    @State private var loadError: String?
 
     init(initialText: String?, preset: AIPrompt.Preset?) {
         self.initialText = initialText
@@ -46,6 +48,9 @@ struct ImportView: View {
                 }
                 .padding(20)
             }
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
             .navigationTitle("Import from AI")
             .inlineNavigationTitle()
             .toolbar {
@@ -56,10 +61,14 @@ struct ImportView: View {
                 }
             }
             .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { outcome in
-                if case .success(let url) = outcome { load(url) }
+                switch outcome {
+                case .success(let url): load(url)
+                case .failure(let error): loadError = error.localizedDescription
+                }
             }
             .onChange(of: csvText) { _, text in
                 result = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : MariaCSV.parse(text)
+                if !text.isEmpty { loadError = nil }
             }
         }
     }
@@ -140,6 +149,11 @@ struct ImportView: View {
                 .padding(10)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(0.08)))
                 .autocorrectionDisabled()
+            if let loadError {
+                Label { Text(verbatim: loadError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
             ShareLink(item: LazyCSV(name: "maria-example") { AIPrompt.exampleCSV.trimmingCharacters(in: .whitespacesAndNewlines) + "\n" }, preview: SharePreview("Maria example CSV")) {
                 Label("Example file", systemImage: "doc.text")
                     .font(.caption)
@@ -239,8 +253,26 @@ struct ImportView: View {
     private func load(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { return }
-        csvText = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            loadError = tr("“\(url.lastPathComponent)” couldn’t be read: \(error.localizedDescription)",
+                           "„\(url.lastPathComponent)“ konnte nicht gelesen werden: \(error.localizedDescription)")
+            return
+        }
+        // Spreadsheet apps often save "Unicode text" as UTF-16 (with a byte order mark).
+        let utf16 = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        let text = (utf16 ? String(data: data, encoding: .utf16) : nil)
+            ?? String(data: data, encoding: .utf8)
+            ?? String(data: data, encoding: .isoLatin1)
+            ?? ""
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            loadError = tr("“\(url.lastPathComponent)” is empty.", "„\(url.lastPathComponent)“ ist leer.")
+            return
+        }
+        loadError = nil
+        csvText = text
     }
 
     private func performImport() {

@@ -45,6 +45,8 @@ final class RoutineStore {
                                                           object: NSUbiquitousKeyValueStore.default, queue: .main) { _ in
             MainActor.assumeIsolated { RoutineStore.shared.reloadFromCloud() }
         }
+        // Asks iCloud for what changed while the app wasn't running (arrives through the notification above).
+        NSUbiquitousKeyValueStore.default.synchronize()
         #endif
     }
 
@@ -103,6 +105,8 @@ final class RoutineStore {
     }
 
     func savePrayers(_ list: [Routine]) {
+        // Nothing changed (e.g. a row dropped where it was): no write to iCloud and the watch.
+        guard list != prayers || UserDefaults.standard.data(forKey: Self.prayersKey) == nil else { return }
         prayers = list
         guard let data = Self.encodePrayers(list) else { return }
         UserDefaults.standard.set(data, forKey: Self.prayersKey)
@@ -131,6 +135,27 @@ final class RoutineStore {
             save(routine)
         }
         savePrayers(prayers.filter { $0.id != id })
+    }
+
+    /// A copy of a prayer right after it ("… (copy)"), e.g. for a shorter version – with its own streak.
+    @discardableResult
+    func duplicatePrayer(_ id: String) -> Routine? {
+        guard let i = prayers.firstIndex(where: { $0.id == id }) else { return nil }
+        let original = prayers[i]
+        var copy = original
+        copy.id = "prayer-" + UUID().uuidString.lowercased()
+        copy.title = tr("\(original.displayTitle) (copy)", "\(original.displayTitle) (Kopie)")
+        for s in copy.steps.indices {
+            // The prayer's name is its step's name.
+            copy.steps[s].title = copy.title
+            for p in copy.steps[s].prayer.parts.indices {
+                copy.steps[s].prayer.parts[p].id = UUID().uuidString
+            }
+        }
+        var list = prayers
+        list.insert(copy, at: i + 1)
+        savePrayers(list)
+        return copy
     }
 
     /// A new, empty prayer at the end of the list.
@@ -259,12 +284,13 @@ extension Notification.Name {
 
 /// Audio files for routines (incantations, own music) – on this device only, the iPhone sends them to the watch.
 enum RoutineAudio {
-    static var directory: URL {
+    /// Created once – `exists` and `url` are asked many times (editor rows, the running step, the watch transfer).
+    static let directory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let url = base.appendingPathComponent("RoutineAudio", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
-    }
+    }()
 
     static func url(_ name: String) -> URL { directory.appendingPathComponent(name) }
 

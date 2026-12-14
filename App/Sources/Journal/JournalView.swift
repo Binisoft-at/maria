@@ -6,9 +6,49 @@ import MariaCore
 struct JournalView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+    @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
     @State private var range = 14
     @State private var sourceFilter: LogSource?
+    /// Midnight of the day on screen – moves on when the app comes back on a new day.
+    @State private var today = Calendar.current.startOfDay(for: Date())
+
+    /// Everything the summary and the heatmap need, from one pass over the journal.
+    private struct Overview {
+        var totals: [Date: Double] = [:]
+        var total: Double = 0
+        var avgLift: Double?
+    }
+
+    private func makeOverview() -> Overview {
+        let calendar = Calendar.current
+        var overview = Overview()
+        var liftSum = 0
+        var liftCount = 0
+        for log in logs {
+            overview.totals[calendar.startOfDay(for: log.startedAt), default: 0] += log.durationSeconds
+            overview.total += log.durationSeconds
+            if let delta = log.moodDelta {
+                liftSum += delta
+                liftCount += 1
+            }
+        }
+        overview.avgLift = liftCount == 0 ? nil : Double(liftSum) / Double(liftCount)
+        return overview
+    }
+
+    private func delete(_ log: SessionLog) {
+        context.delete(log)
+        try? context.save()
+        // Widgets and the watch summary must not keep counting it.
+        SharedSummary.update(context: context)
+    }
+
+    private func refreshDay() {
+        let fresh = Calendar.current.startOfDay(for: Date())
+        if fresh != today { today = fresh }
+    }
 
     private var filteredLogs: [SessionLog] {
         guard let sourceFilter else { return logs }
@@ -16,15 +56,16 @@ struct JournalView: View {
     }
 
     var body: some View {
+        let overview = makeOverview()
         List {
             Section {
-                summary
+                summary(overview)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
                 chart
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
-                heatmap
+                heatmap(overview.totals)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
             }
@@ -43,16 +84,21 @@ struct JournalView: View {
                             .buttonStyle(.plain)
                             .swipeActions {
                                 Button(role: .destructive) {
-                                    context.delete(log)
-                                    try? context.save()
+                                    delete(log)
                                 } label: { Label("Delete", systemImage: "trash") }
+                            }
+                            .swipeActions(edge: .leading) {
+                                if !log.practiceExternalID.isEmpty {
+                                    Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
+                                        .tint(log.kind.tint)
+                                }
                             }
                             .contextMenu {
                                 Button { app.sheet = .logEntry(log) } label: { Label("Edit", systemImage: "pencil") }
                                 if !log.practiceExternalID.isEmpty {
                                     Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
                                 }
-                                Button(role: .destructive) { context.delete(log); try? context.save() } label: { Label("Delete", systemImage: "trash") }
+                                Button(role: .destructive) { delete(log) } label: { Label("Delete", systemImage: "trash") }
                             }
                     }
                 } header: {
@@ -65,6 +111,10 @@ struct JournalView: View {
             }
         }
         .navigationTitle("Journal")
+        .onAppear { refreshDay() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { refreshDay() }
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -92,16 +142,15 @@ struct JournalView: View {
 
     // MARK: Summary
 
-    private var summary: some View {
-        let days = Set(logs.map(\.startedAt))
-        let total = logs.reduce(0) { $0 + $1.durationSeconds }
-        let moodLogs = logs.filter { $0.moodDelta != nil }
-        let avgLift = moodLogs.isEmpty ? nil : Double(moodLogs.compactMap(\.moodDelta).reduce(0, +)) / Double(moodLogs.count)
-        let totals = Insights.dailyTotals(logs.map { (date: $0.startedAt, seconds: $0.durationSeconds) })
-        let week = Insights.series(totals, days: 7)
+    private func summary(_ overview: Overview) -> some View {
+        let days = Set(overview.totals.keys)
+        let total = overview.total
+        let avgLift = overview.avgLift
+        let totals = overview.totals
+        let week = Insights.series(totals, days: 7, endingAt: today)
         let weekMinutes = Int(week.reduce(0) { $0 + $1.seconds } / 60)
         let maxDay = max(60, week.map(\.seconds).max() ?? 60)
-        let streak = Insights.currentStreak(days: days)
+        let streak = Insights.currentStreak(days: days, today: today)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -121,7 +170,7 @@ struct JournalView: View {
             }
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(week, id: \.day) { item in
-                    let isToday = Calendar.current.isDateInToday(item.day)
+                    let isToday = Calendar.current.isDate(item.day, inSameDayAs: today)
                     VStack(spacing: 6) {
                         Capsule()
                             .fill(item.seconds > 0 ? AnyShapeStyle(LinearGradient(colors: [Palette.stillwater.middle.opacity(isToday ? 1 : 0.7), Palette.stillwater.bottom.opacity(isToday ? 1 : 0.55)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.secondary.opacity(0.15)))
@@ -169,7 +218,7 @@ struct JournalView: View {
 
     private var chartData: [DayKind] {
         let calendar = Calendar.current
-        let start = calendar.date(byAdding: .day, value: -(range - 1), to: calendar.startOfDay(for: Date())) ?? Date()
+        let start = calendar.date(byAdding: .day, value: -(range - 1), to: today) ?? today
         var totals: [String: DayKind] = [:]
         for log in filteredLogs where log.startedAt >= start {
             let day = calendar.startOfDay(for: log.startedAt)
@@ -181,13 +230,15 @@ struct JournalView: View {
     }
 
     /// Kinds in the chart, in a stable order, so every kind keeps its own colour.
-    private var chartKinds: [PracticeKind] {
-        let present = Set(chartData.map(\.kind))
+    private func chartKinds(_ data: [DayKind]) -> [PracticeKind] {
+        let present = Set(data.map(\.kind))
         return PracticeKind.allCases.filter { present.contains($0) }
     }
 
     private var chart: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let data = chartData
+        let kinds = chartKinds(data)
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Minutes per day").font(.displayTitle3)
                 Spacer()
@@ -199,7 +250,7 @@ struct JournalView: View {
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 180)
             }
-            Chart(chartData) { item in
+            Chart(data) { item in
                 BarMark(
                     x: .value("Day", item.day, unit: .day),
                     y: .value("Minutes", item.minutes)
@@ -207,7 +258,7 @@ struct JournalView: View {
                 .foregroundStyle(by: .value("Kind", item.kind.title))
                 .cornerRadius(4)
             }
-            .chartForegroundStyleScale(domain: chartKinds.map(\.title), range: chartKinds.map(\.tint))
+            .chartForegroundStyleScale(domain: kinds.map(\.title), range: kinds.map(\.tint))
             .chartLegend(position: .bottom, spacing: 8)
             .frame(height: 180)
         }
@@ -217,23 +268,23 @@ struct JournalView: View {
 
     // MARK: Heatmap (last 15 weeks)
 
-    private var heatmap: some View {
+    private func heatmap(_ totals: [Date: Double]) -> some View {
         let calendar = Calendar.current
-        let totals = Insights.dailyTotals(logs.map { (date: $0.startedAt, seconds: $0.durationSeconds) })
         let weeks = 15
-        let today = calendar.startOfDay(for: Date())
+        let today = self.today
         let weekday = calendar.component(.weekday, from: today)
         let offsetToWeekStart = (weekday - calendar.firstWeekday + 7) % 7
         let thisWeekStart = calendar.date(byAdding: .day, value: -offsetToWeekStart, to: today) ?? today
         let firstWeekStart = calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeekStart) ?? today
-        let goal = Double(max(1, Prefs.int(Prefs.dailyGoalMinutes)) * 60)
+        let goal = Double(max(1, goalMinutes) * 60)
         return VStack(alignment: .leading, spacing: 10) {
             Text("Consistency").font(.displayTitle3)
             HStack(alignment: .top, spacing: 4) {
                 ForEach(0..<weeks, id: \.self) { w in
                     VStack(spacing: 4) {
                         ForEach(0..<7, id: \.self) { d in
-                            let day = calendar.date(byAdding: .day, value: w * 7 + d, to: firstWeekStart) ?? today
+                            // startOfDay again: where a clock change falls on midnight, "+ n days" isn't midnight.
+                            let day = calendar.startOfDay(for: calendar.date(byAdding: .day, value: w * 7 + d, to: firstWeekStart) ?? today)
                             let seconds = totals[day] ?? 0
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
                                 .fill(day > today ? Color.clear : (seconds > 0 ? Palette.stillwater.middle.opacity(0.25 + 0.75 * min(1, seconds / goal)) : Color.secondary.opacity(0.12)))
@@ -242,7 +293,7 @@ struct JournalView: View {
                     }
                 }
             }
-            Text("Each square is a day; deeper colour = closer to your \(Prefs.int(Prefs.dailyGoalMinutes))-minute goal.")
+            Text("Each square is a day; deeper colour = closer to your \(goalMinutes)-minute goal.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(18)
@@ -337,7 +388,8 @@ struct LogEditorView: View {
                     TextField("Title (e.g. “Morning sit”)", text: $title)
                 }
                 Section("When & how long") {
-                    DatePicker("Started", selection: $date)
+                    // A session can't start in the future (it would count towards a day that hasn't come yet).
+                    DatePicker("Started", selection: $date, in: ...max(Date(), log?.startedAt ?? Date()))
                     Stepper(value: $minutes, in: 1...240, step: 1) {
                         Text("\(Int(minutes)) min").monospacedDigit()
                     }
@@ -360,6 +412,7 @@ struct LogEditorView: View {
                         Button("Delete entry", role: .destructive) {
                             if let log { context.delete(log) }
                             try? context.save()
+                            SharedSummary.update(context: context)
                             dismiss()
                         }
                     }
@@ -379,8 +432,12 @@ struct LogEditorView: View {
         let finalTitle = title.trimmingCharacters(in: .whitespaces).isEmpty ? "\(kind.title) · \(source.title)" : title
         if let log {
             log.startedAt = date
-            log.durationSeconds = minutes * 60
-            log.plannedSeconds = minutes * 60
+            // Only a changed length is written back: editing a note must not round a 12.5-minute session,
+            // and the planned length of a session that ended early stays what it was.
+            if abs(minutes * 60 - log.durationSeconds) >= 1 {
+                log.durationSeconds = minutes * 60
+                if log.plannedSeconds <= 0 { log.plannedSeconds = minutes * 60 }
+            }
             log.title = finalTitle
             log.kind = kind
             log.source = source

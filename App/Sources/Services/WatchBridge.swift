@@ -23,6 +23,9 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private var routine: Data?
     private var prayers: Data?
     private var routineFiles: [String] = []
+    /// The application context last handed to the system (this launch). The phone calls `sync` on every
+    /// activation and after each clip – an unchanged context isn't sent (and doesn't wake the watch) again.
+    private var lastContext: NSDictionary?
 
     private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
@@ -68,16 +71,21 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             // Reinstalling the watch app starts empty – send everything again then.
             UserDefaults.standard.removeObject(forKey: Self.sentKey)
             UserDefaults.standard.removeObject(forKey: Self.sentAudioKey)
+            lastContext = nil
             return
         }
         var context: [String: Any] = [Self.breathingKey: BreathingStore.all(), Self.languageKey: AppLanguage.current.rawValue]
         if let setup, let data = try? JSONEncoder().encode(setup) { context[Self.contextKey] = data }
         if let routine { context[RoutineStore.contextKey] = routine }
         if let prayers { context[RoutineStore.prayersContextKey] = prayers }
-        do {
-            try session.updateApplicationContext(context)
-        } catch {
-            print("[Maria] Watch context failed: \(error)")
+        let snapshot = context as NSDictionary
+        if lastContext?.isEqual(snapshot) != true {
+            do {
+                try session.updateApplicationContext(context)
+                lastContext = snapshot
+            } catch {
+                print("[Maria] Watch context failed: \(error)")
+            }
         }
         sendClips(session)
         sendRoutineAudio(session)
@@ -100,12 +108,14 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         func modified(_ url: URL) -> Date {
             (try? url.resourceValues(forKeys: keys).contentModificationDate) ?? .distantPast
         }
+        // The date is read once per file (not twice per comparison while sorting).
         let fresh = files
             .filter { $0.pathExtension == "mp3" && !sent.contains($0.lastPathComponent) && !inFlight.contains($0.lastPathComponent) }
-            .sorted { modified($0) > modified($1) }
+            .map { (url: $0, modified: modified($0)) }
+            .sorted { $0.modified > $1.modified }
         let room = max(0, Self.maxQueued - inFlight.count)
-        for url in fresh.prefix(room) {
-            session.transferFile(url, metadata: ["name": url.lastPathComponent])
+        for item in fresh.prefix(room) {
+            session.transferFile(item.url, metadata: ["name": item.url.lastPathComponent])
         }
     }
 
@@ -113,7 +123,11 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         if let error { print("[Maria] Watch session: \(error)") }
-        queue.async { self.flush() }
+        // A (re)activated session – e.g. after switching watches – gets the full context once more.
+        queue.async {
+            self.lastContext = nil
+            self.flush()
+        }
     }
 
     func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {

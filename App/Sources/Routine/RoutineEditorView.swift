@@ -31,7 +31,10 @@ final class RoutineDraft {
         }
     }
 
+    /// Saves an edit that is still on its way. Without one nothing is written – closing the editor must never put an
+    /// older copy back over a change that came from another device meanwhile.
     func saveNow() {
+        guard hasPendingSave else { return }
         saveTask?.cancel()
         saveTask = nil
         hasPendingSave = false
@@ -71,6 +74,8 @@ struct RoutineEditorView: View {
     @State private var draft = RoutineDraft()
     @State private var showReset = false
     @State private var openStep: String?
+    /// Steps waiting for "Delete?" – they hold your own text or recordings.
+    @State private var pendingDelete: [String] = []
 
     var body: some View {
         Form {
@@ -101,6 +106,19 @@ struct RoutineEditorView: View {
             Button(role: .cancel) {} label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
         } message: {
             Text(verbatim: tr("Your own steps and settings are replaced by the default routine.", "Deine eigenen Schritte und Einstellungen werden durch die Standard-Routine ersetzt."))
+        }
+        .confirmationDialog(Text(verbatim: tr("Delete this step?", "Diesen Schritt löschen?")),
+                            isPresented: Binding(get: { !pendingDelete.isEmpty }, set: { if !$0 { pendingDelete = [] } }),
+                            titleVisibility: .visible) {
+            Button(role: .destructive) {
+                let ids = pendingDelete
+                pendingDelete = []
+                remove(ids: ids)
+            } label: { Text(verbatim: tr("Delete", "Löschen")) }
+            Button(role: .cancel) { pendingDelete = [] } label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
+        } message: {
+            Text(verbatim: tr("Its text, recordings and affirmations are deleted too. To keep them, turn the step off instead.",
+                              "Sein Text, Aufnahmen und Affirmationen werden mit gelöscht. Um sie zu behalten, schalte den Schritt stattdessen aus."))
         }
         .onReceive(NotificationCenter.default.publisher(for: .mariaRoutineChanged)) { _ in
             draft.adoptStore()
@@ -148,7 +166,8 @@ struct RoutineEditorView: View {
             HStack {
                 Text(verbatim: tr("Steps", "Schritte"))
                 Spacer()
-                Text(verbatim: "≈ " + TimeCode.minutes(draft.routine.estimatedSeconds))
+                // A prayer step linked to your prayer list counts with that prayer's length.
+                Text(verbatim: "≈ " + TimeCode.minutes(RoutineStore.shared.resolved(draft.routine).estimatedSeconds))
                     .monospacedDigit()
                 #if os(iOS)
                 EditButton()
@@ -163,7 +182,9 @@ struct RoutineEditorView: View {
     }
 
     private func stepRow(_ step: RoutineStep) -> some View {
-        HStack(spacing: 12) {
+        let linked = Self.linkedPrayer(of: step)
+        let isEmpty = linked?.prayerStep.map { $0.prayer.parts.isEmpty } ?? step.isEmpty
+        return HStack(spacing: 12) {
             Button { toggle(step.id) } label: {
                 Image(systemName: step.isEnabled ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
@@ -171,7 +192,9 @@ struct RoutineEditorView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(Text(verbatim: step.isEnabled ? tr("On", "An") : tr("Off", "Aus")))
+            // VoiceOver: which step this switch is for, not just "On".
+            .accessibilityLabel(Text(verbatim: step.displayTitle))
+            .accessibilityValue(Text(verbatim: step.isEnabled ? tr("On", "An") : tr("Off", "Aus")))
             NavigationLink {
                 RoutineStepEditor(draft: draft, stepID: step.id)
             } label: {
@@ -184,9 +207,9 @@ struct RoutineEditorView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: step.displayTitle)
                             .font(.body.weight(.medium))
-                        Text(verbatim: Self.summary(step))
+                        Text(verbatim: Self.summary(step, linked: linked))
                             .font(.caption)
-                            .foregroundStyle(step.isEmpty ? Color.orange : Color.secondary)
+                            .foregroundStyle(isEmpty ? Color.orange : Color.secondary)
                             .lineLimit(2)
                     }
                 }
@@ -195,7 +218,17 @@ struct RoutineEditorView: View {
         }
     }
 
-    static func summary(_ step: RoutineStep) -> String {
+    /// The prayer of your prayer list a prayer step uses.
+    static func linkedPrayer(of step: RoutineStep) -> Routine? {
+        guard step.kind == .prayer, step.prayer.isLinked else { return nil }
+        return RoutineStore.shared.prayers.first { $0.id == step.prayer.source }
+    }
+
+    static func summary(_ step: RoutineStep, linked: Routine? = nil) -> String {
+        // Linked to your prayer list: the step's own parts are empty – show the prayer it uses.
+        if let linked, let source = linked.prayerStep {
+            return linked.displayTitle + " · " + PrayerListView.summary(source)
+        }
         if step.isEmpty {
             return step.kind == .prayer
                 ? tr("No text yet – add it here", "Noch kein Text – hier hinzufügen")
@@ -246,7 +279,25 @@ struct RoutineEditorView: View {
         draft.routine.steps.insert(copy, at: i + 1)
     }
 
+    /// Steps with your own prayer text, recordings or affirmations are only deleted after asking.
     private func delete(ids: [String]) {
+        let steps = draft.routine.steps.filter { ids.contains($0.id) }
+        if steps.contains(where: Self.hasOwnContent) {
+            pendingDelete = ids
+        } else {
+            remove(ids: ids)
+        }
+    }
+
+    private static func hasOwnContent(_ step: RoutineStep) -> Bool {
+        switch step.kind {
+        case .prayer: return !step.prayer.parts.isEmpty
+        case .audio: return !step.affirmations.isEmpty
+        default: return false
+        }
+    }
+
+    private func remove(ids: [String]) {
         let removed = draft.routine.steps.filter { ids.contains($0.id) }
         draft.routine.steps.removeAll { ids.contains($0.id) }
         draft.releaseFiles(removed.flatMap { step in
@@ -426,6 +477,7 @@ private struct RoutineStepForm: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text(verbatim: step.displayTitle))
         .inlineNavigationTitle()
         .navigationDestination(item: $openPart) { id in
@@ -736,6 +788,16 @@ private struct RoutineStepForm: View {
             }
             ForEach(step.prayer.parts) { part in
                 partRow(part)
+                    .contextMenu {
+                        Button { duplicatePart(part) } label: {
+                            Label { Text(verbatim: tr("Duplicate", "Duplizieren")) } icon: { Image(systemName: "plus.square.on.square") }
+                        }
+                        Button(role: .destructive) {
+                            step.prayer.parts.removeAll { $0.id == part.id }
+                        } label: {
+                            Label { Text(verbatim: tr("Delete", "Löschen")) } icon: { Image(systemName: "trash") }
+                        }
+                    }
             }
             .onMove { step.prayer.parts.move(fromOffsets: $0, toOffset: $1) }
             .onDelete { step.prayer.parts.remove(atOffsets: $0) }
@@ -809,6 +871,15 @@ private struct RoutineStepForm: View {
             .buttonStyle(.borderless)
             .accessibilityAddTraits(part.spoken ? [] : .isSelected)
         }
+    }
+
+    /// The same part once more right after it – e.g. a verse said in every cycle.
+    private func duplicatePart(_ part: PrayerPart) {
+        guard let i = step.prayer.parts.firstIndex(where: { $0.id == part.id }) else { return }
+        var copy = step.prayer.parts[i]
+        copy.id = UUID().uuidString
+        step.prayer.parts.insert(copy, at: i + 1)
+        Haptics.play(.selection)
     }
 
     private func partTitle(_ part: PrayerPart) -> String {
@@ -1097,6 +1168,7 @@ private struct PrayerPartEditor: View {
             }
         }
         .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text(verbatim: part.title.isEmpty ? tr("Part", "Teil") : part.title))
         .inlineNavigationTitle()
     }
@@ -1112,10 +1184,11 @@ private struct PrayerPasteSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
 
-    private var parts: [PrayerPart] { PrayerText.parts(from: text) }
-    private var prayers: [PrayerImport] { PrayerText.prayers(from: text) }
-
     var body: some View {
+        // Read once per change – a long pasted text was parsed several times on every key press.
+        let parts = PrayerText.parts(from: text)
+        let prayers = PrayerText.prayers(from: text)
+        let isList = prayers.count > 1 && onImportList != nil
         NavigationStack {
             Form {
                 PrayerTextInput(text: $text)
@@ -1156,6 +1229,7 @@ private struct PrayerPasteSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text(verbatim: tr("Paste text", "Text einfügen")))
             .inlineNavigationTitle()
             .toolbar {
@@ -1165,17 +1239,17 @@ private struct PrayerPasteSheet: View {
                 if hasParts {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
-                            Button { add(replace: false) } label: { Text(verbatim: tr("Add to the parts", "An die Teile anhängen")) }
-                            Button(role: .destructive) { add(replace: true) } label: { Text(verbatim: tr("Replace all parts", "Alle Teile ersetzen")) }
+                            Button { add(parts, replace: false) } label: { Text(verbatim: tr("Add to the parts", "An die Teile anhängen")) }
+                            Button(role: .destructive) { add(parts, replace: true) } label: { Text(verbatim: tr("Replace all parts", "Alle Teile ersetzen")) }
                         } label: {
                             Text(verbatim: tr("Add", "Übernehmen"))
                         }
-                        .disabled(parts.isEmpty || (prayers.count > 1 && onImportList != nil))
+                        .disabled(parts.isEmpty || isList)
                     }
                 } else {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button { add(replace: true) } label: { Text(verbatim: tr("Add", "Übernehmen")) }
-                            .disabled(parts.isEmpty || (prayers.count > 1 && onImportList != nil))
+                        Button { add(parts, replace: true) } label: { Text(verbatim: tr("Add", "Übernehmen")) }
+                            .disabled(parts.isEmpty || isList)
                     }
                 }
             }
@@ -1185,7 +1259,7 @@ private struct PrayerPasteSheet: View {
         #endif
     }
 
-    private func add(replace: Bool) {
+    private func add(_ parts: [PrayerPart], replace: Bool) {
         onAdd(parts, replace)
         dismiss()
     }

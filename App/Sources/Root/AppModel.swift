@@ -81,6 +81,8 @@ final class AppModel {
     var routine: RoutineRunModel?
     var isRoutinePresented = false
     var toast: String?
+    /// A practice of your own waiting for "Delete" to be confirmed (RootView asks).
+    var practicePendingDeletion: Practice?
     var libraryCollectionFilter: String?
     var todayPath = NavigationPath()
     var libraryPath = NavigationPath()
@@ -105,14 +107,18 @@ final class AppModel {
         if let current = player {
             current.tearDown(log: current.isActive)
         }
+        // The routine's full-screen cover has to be gone before the player's can appear.
+        let routineWasShown = isRoutinePresented
         if routine != nil { closeRoutine(save: true) }
         player = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
         Haptics.play(.medium)
-        if sheet != nil {
+        if sheet != nil || routineWasShown {
             // The player can't appear on top of an open sheet: close the sheet first.
             sheet = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
-                self?.isPlayerPresented = true
+                // Closed again in the meantime: never present an empty cover.
+                guard let self, self.player != nil else { return }
+                self.isPlayerPresented = true
             }
         } else {
             isPlayerPresented = true
@@ -145,6 +151,8 @@ final class AppModel {
             show(tr("Couldn’t find this prayer.", "Dieses Gebet wurde nicht gefunden."))
             return
         }
+        // The player's full-screen cover has to be gone before the routine's can appear.
+        let playerWasShown = isPlayerPresented
         if let current = player {
             current.tearDown(log: current.isActive)
             isPlayerPresented = false
@@ -155,11 +163,11 @@ final class AppModel {
         routine = model
         Haptics.play(.medium)
         model.start()
-        presentRoutine()
+        presentRoutine(afterCover: playerWasShown)
     }
 
-    private func presentRoutine() {
-        if sheet != nil {
+    private func presentRoutine(afterCover: Bool = false) {
+        if sheet != nil || afterCover {
             // Full-screen covers can't appear on top of an open sheet: close the sheet first.
             sheet = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
@@ -200,27 +208,49 @@ final class AppModel {
         switch host {
         case "play":
             if let id = rest.first { startPractice(externalID: id, context: context) }
-        case "breathe": sheet = .breathe
-        case "timer": sheet = .timer
-        case "import": sheet = .importCSV(nil)
-        case "checkin": sheet = .checkIn
-        case "focus": focus.start()
+        case "breathe": present(.breathe)
+        case "timer": present(.timer)
+        case "import": present(.importCSV(nil))
+        case "checkin": present(.checkIn)
+        case "focus":
+            // Siri or a shortcut asked again while a block is running: keep the running one.
+            if case .working = focus.state {
+                show(tr("A focus block is already running.", "Ein Fokusblock läuft bereits."))
+            } else {
+                focus.start()
+                show(tr("Focus block started – Maria calls you for the break.", "Fokusblock gestartet – Maria ruft dich zur Pause."))
+            }
         case "journal": tab = .journal; macSelection = .journal
         case "routine":
             if rest.first == "edit" {
-                sheet = .routineEditor
+                present(.routineEditor)
             } else if let id = rest.first {
                 startRoutine(context: context, id: id)
             } else {
                 startRoutine(context: context)
             }
-        case "prayers": sheet = .prayers
+        case "prayers": present(.prayers)
         default: break
+        }
+    }
+
+    /// Opens a sheet from a deep link, Siri or a notification. A sheet can't appear over the full-screen
+    /// player, so a running session shrinks to its pill first (it keeps playing).
+    func present(_ route: SheetRoute) {
+        guard isPlayerPresented else {
+            sheet = route
+            return
+        }
+        isPlayerPresented = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            self?.sheet = route
         }
     }
 
     func show(_ message: String) {
         toast = message
+        // The toast is visual only – VoiceOver users hear it.
+        AccessibilityNotification.Announcement(message).post()
         toastTask?.cancel()
         toastTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_600_000_000)
@@ -234,4 +264,6 @@ final class AppModel {
 enum PendingLaunch {
     static var practiceID: String?
     static var route: String?
+    /// A maria:// link that arrived before RootView finished starting up.
+    static var url: URL?
 }

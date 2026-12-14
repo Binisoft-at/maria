@@ -8,8 +8,13 @@ struct FocusCycleCard: View {
     @Environment(\.modelContext) private var context
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            content(now: timeline.date)
+        // Only a running block needs the second-by-second countdown; idle or break-due, the card stays still.
+        if case .working = app.focus.state {
+            TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                content(now: timeline.date)
+            }
+        } else {
+            content(now: Date())
         }
     }
 

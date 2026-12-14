@@ -158,7 +158,8 @@ struct RoutineSummaryView: View {
                     .opacity(0.8)
             }
             Chart {
-                ForEach(heart.samples, id: \.t) { sample in
+                // Two readings can share a moment (watch and another source) – identified by position.
+                ForEach(Array(heart.samples.enumerated()), id: \.offset) { _, sample in
                     AreaMark(x: .value("t", sample.t / 60), yStart: .value("low", Double(heart.low - 4)), yEnd: .value("bpm", sample.bpm))
                         .interpolationMethod(.catmullRom)
                         .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFF6B6B).opacity(0.45), Color(hex: 0xFF6B6B).opacity(0.02)],

@@ -14,6 +14,14 @@ final class NotificationService: NSObject {
     private static let focusID = "maria.focus.end"
 
     private let center = UNUserNotificationCenter.current()
+    /// Reschedules run one after another; a newer request makes the queued older ones obsolete.
+    /// (Interleaved runs could re-add a reminder another run had just removed – a stale or doubled notification.)
+    private var reminderWork: Task<Void, Never>?
+    private var reminderGeneration = 0
+    private var routineWork: Task<Void, Never>?
+    private var routineGeneration = 0
+    /// Bumped by every start and stop of a focus block, so a slow "schedule" can't outlive a "cancel".
+    private var focusGeneration = 0
 
     func configure() {
         center.delegate = self
@@ -33,14 +41,52 @@ final class NotificationService: NSObject {
         }
     }
 
-    func reschedule(reminders: [Reminder], titles: [String: String]) async {
+    /// The user said no to notifications for Maria (Settings shows how to turn them back on).
+    func isDenied() async -> Bool {
+        await center.notificationSettings().authorizationStatus == .denied
+    }
+
+    /// A reminder as plain values – taken on the main actor right away, so a reminder deleted
+    /// while notifications are being scheduled is never touched afterwards.
+    struct ReminderPlan: Equatable {
+        let id: UUID
+        let title: String
+        let practiceID: String
+        let practiceTitle: String
+        let weekdays: [Int]
+        let hour: Int
+        let minute: Int
+    }
+
+    /// The enabled reminders as plain values. Call it synchronously, before handing the plans to a task.
+    static func plans(for reminders: [Reminder], titles: [String: String]) -> [ReminderPlan] {
+        reminders.filter { !$0.isDeleted && $0.modelContext != nil && $0.isEnabled }.map {
+            ReminderPlan(id: $0.uuid, title: $0.title, practiceID: $0.practiceExternalID,
+                         practiceTitle: titles[$0.practiceExternalID] ?? "", weekdays: $0.weekdays, hour: $0.hour, minute: $0.minute)
+        }
+    }
+
+    func reschedule(_ plans: [ReminderPlan]) async {
+        reminderGeneration += 1
+        let generation = reminderGeneration
+        let previous = reminderWork
+        let work = Task { @MainActor in
+            await previous?.value
+            // A newer request is already queued: it will do the work.
+            guard generation == self.reminderGeneration else { return }
+            await self.apply(plans)
+        }
+        reminderWork = work
+        await work.value
+    }
+
+    private func apply(_ plans: [ReminderPlan]) async {
         let pending = await center.pendingNotificationRequests()
         let old = pending.map(\.identifier).filter { $0.hasPrefix("maria.reminder.") }
         center.removePendingNotificationRequests(withIdentifiers: old)
-        let active = reminders.filter(\.isEnabled)
-        guard !active.isEmpty else { return }
+        guard !plans.isEmpty else { return }
         _ = await requestAuthorization()
-        for reminder in active {
+        for reminder in plans {
             let days = reminder.weekdays.isEmpty ? [0] : reminder.weekdays
             for day in days {
                 var components = DateComponents()
@@ -48,14 +94,14 @@ final class NotificationService: NSObject {
                 components.minute = reminder.minute
                 if day > 0 { components.weekday = day }
                 let content = UNMutableNotificationContent()
-                let practiceTitle = titles[reminder.practiceExternalID] ?? ""
+                let practiceTitle = reminder.practiceTitle
                 content.title = reminder.title.isEmpty ? (practiceTitle.isEmpty ? String(localized: "Time for a pause") : practiceTitle) : reminder.title
                 content.body = practiceTitle.isEmpty ? String(localized: "A few minutes for yourself.") : String(localized: "\(practiceTitle) is ready when you are.")
                 content.sound = .default
                 content.categoryIdentifier = Self.startCategory
-                content.userInfo = ["practice": reminder.practiceExternalID]
+                content.userInfo = ["practice": reminder.practiceID]
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-                let request = UNNotificationRequest(identifier: "maria.reminder.\(reminder.uuid.uuidString).\(day)", content: content, trigger: trigger)
+                let request = UNNotificationRequest(identifier: "maria.reminder.\(reminder.id.uuidString).\(day)", content: content, trigger: trigger)
                 try? await center.add(request)
             }
         }
@@ -63,6 +109,19 @@ final class NotificationService: NSObject {
 
     /// The morning routine's reminder: one repeating notification per chosen weekday (or one for every day).
     func rescheduleRoutine(_ routine: Routine) async {
+        routineGeneration += 1
+        let generation = routineGeneration
+        let previous = routineWork
+        let work = Task { @MainActor in
+            await previous?.value
+            guard generation == self.routineGeneration else { return }
+            await self.applyRoutine(routine)
+        }
+        routineWork = work
+        await work.value
+    }
+
+    private func applyRoutine(_ routine: Routine) async {
         let pending = await center.pendingNotificationRequests()
         let old = pending.map(\.identifier).filter { $0.hasPrefix(Self.routinePrefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
@@ -89,8 +148,12 @@ final class NotificationService: NSObject {
     }
 
     func scheduleFocusEnd(at date: Date, practiceID: String, isLong: Bool) async {
+        focusGeneration += 1
+        let generation = focusGeneration
+        removeFocusRequest()
         _ = await requestAuthorization()
-        cancelFocus()
+        // The block was stopped (or restarted) while we waited for the permission.
+        guard generation == focusGeneration else { return }
         let interval = date.timeIntervalSinceNow
         guard interval > 1 else { return }
         let content = UNMutableNotificationContent()
@@ -101,9 +164,16 @@ final class NotificationService: NSObject {
         content.userInfo = ["practice": practiceID]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: Self.focusID, content: content, trigger: trigger))
+        // Stopped while the request was being added: take it out again.
+        if generation != focusGeneration { removeFocusRequest() }
     }
 
     func cancelFocus() {
+        focusGeneration += 1
+        removeFocusRequest()
+    }
+
+    private func removeFocusRequest() {
         center.removePendingNotificationRequests(withIdentifiers: [Self.focusID])
     }
 }
@@ -119,7 +189,7 @@ extension NotificationService: UNUserNotificationCenterDelegate {
         let dismissed = response.actionIdentifier == UNNotificationDismissActionIdentifier
         // Works even when the tap launched the app: RootView picks this up as soon as it appears.
         Task { @MainActor in
-            if !practiceID.isEmpty {
+            if !practiceID.isEmpty, !dismissed {
                 PendingLaunch.practiceID = practiceID
                 NotificationCenter.default.post(name: .mariaLaunchPractice, object: nil)
             } else if !route.isEmpty, !dismissed {

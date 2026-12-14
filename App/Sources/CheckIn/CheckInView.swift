@@ -148,6 +148,7 @@ struct CheckInView: View {
             }
             .animation(.snappy, value: step)
             .padding(.bottom, 6)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Step \(step.rawValue + 1) of 5")
             Text(question)
                 .font(.display(30))
@@ -521,6 +522,15 @@ struct MoodPad: View {
             @unknown default: break
             }
         }
+        // Swiping up/down only changes pleasantness – energy gets its own actions.
+        .accessibilityAction(named: Text(verbatim: tr("More energy", "Mehr Energie"))) {
+            onTouch()
+            point.y = min(1, point.y + 0.25)
+        }
+        .accessibilityAction(named: Text(verbatim: tr("Less energy", "Weniger Energie"))) {
+            onTouch()
+            point.y = max(0, point.y - 0.25)
+        }
     }
 
     private func answers(_ p: CGPoint) -> CheckInAnswers {
@@ -633,6 +643,8 @@ struct CheckInCard: View {
     var body: some View {
         let last = CheckInStore.load(from: lastData)
         let recent = last.flatMap { $0.date.timeIntervalSinceNow > -3 * 3600 ? $0 : nil }
+        // Looked up once per update, not once per use.
+        let pickTitle = recent?.result.primary.map { title($0.practiceID) } ?? ""
         HStack(spacing: 14) {
             Button { app.sheet = .checkIn } label: {
                 HStack(spacing: 14) {
@@ -642,7 +654,7 @@ struct CheckInCard: View {
                         Text(recent == nil ? "How are you, really?" : "Check in again")
                             .font(.displayTitle3)
                         if let recent, let pick = recent.result.primary {
-                            Text("\(recent.result.quadrant.title) at \(recent.date.formatted(date: .omitted, time: .shortened)) · \(title(pick.practiceID)) · \(pick.minutes) min")
+                            Text("\(recent.result.quadrant.title) at \(recent.date.formatted(date: .omitted, time: .shortened)) · \(pickTitle) · \(pick.minutes) min")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
@@ -664,7 +676,10 @@ struct CheckInCard: View {
             if let recent, let pick = recent.result.primary {
                 Button {
                     app.startPractice(externalID: pick.practiceID, context: context)
-                    app.player?.moodBefore = recent.answers.mood.rawValue
+                    // Only on the session just started (if the practice is gone, a running one stays untouched).
+                    if let player = app.player, player.spec.id == pick.practiceID {
+                        player.moodBefore = recent.answers.mood.rawValue
+                    }
                 } label: {
                     Image(systemName: "play.fill")
                         .font(.headline)
@@ -673,7 +688,7 @@ struct CheckInCard: View {
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
                 .tint(recent.result.quadrant.palette.middle)
-                .accessibilityLabel("Begin \(title(pick.practiceID))")
+                .accessibilityLabel("Begin \(pickTitle)")
             }
         }
         .padding(16)

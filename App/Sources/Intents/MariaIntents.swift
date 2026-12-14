@@ -68,6 +68,19 @@ struct StartRoutineIntent: AppIntent {
     }
 }
 
+struct CheckInIntent: AppIntent {
+    static let title: LocalizedStringResource = "Check In"
+    static let description = IntentDescription("Opens Maria’s check-in: a few quick questions, then the practice that fits and how long.")
+    static let openAppWhenRun: Bool = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        PendingLaunch.route = "checkin"
+        NotificationCenter.default.post(name: .mariaLaunchRoute, object: nil)
+        return .result()
+    }
+}
+
 struct PracticeEntity: AppEntity {
     let id: String
     let title: String
@@ -137,6 +150,15 @@ struct MariaShortcuts: AppShortcutsProvider {
             phrases: ["Breathe with \(.applicationName)"],
             shortTitle: "Breathe",
             systemImageName: "wind"
+        )
+        AppShortcut(
+            intent: CheckInIntent(),
+            phrases: [
+                "Check in with \(.applicationName)",
+                "Start a check-in in \(.applicationName)",
+            ],
+            shortTitle: "Check In",
+            systemImageName: "heart.text.square"
         )
         AppShortcut(
             intent: FocusBlockIntent(),
