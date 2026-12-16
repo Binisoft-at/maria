@@ -2,6 +2,9 @@
 # Builds Maria for an iPhone simulator, opens every main screen (Debug-only launch arguments,
 # see App/Sources/Root/ScreenshotMode.swift) and saves light + dark screenshots to build/screenshots.
 set -euo pipefail
+
+# A hung simctl call (a sluggish simulator) must cost one shot, not the whole job: SIGALRM ends it.
+limit() { local seconds=$1; shift; perl -e 'alarm shift; exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"' "$seconds" "$@"; }
 out="build/screenshots"
 mkdir -p "$out" build/logs
 
@@ -66,11 +69,11 @@ xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
 
 shoot() {   # shoot <name> <settle seconds> <screen> [extra launch args…]
   local name=$1 settle=$2 screen=$3; shift 3
-  xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
+  limit 30 xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
   rm -f "$ready"
   local before
   before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
-  xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
+  limit 90 xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
     -MariaScreenshot "$screen" -MariaDemoData \
     -onboarding.done YES -session.countdown 0 -session.autoDim NO -voice.provider apple "$@" > "$out/logs/$name.launch.txt" 2>&1 \
     || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
@@ -78,7 +81,7 @@ shoot() {   # shoot <name> <settle seconds> <screen> [extra launch args…]
   local waited=0
   while [ ! -f "$ready" ] && [ "$waited" -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
   sleep "$settle"
-  xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1
+  limit 60 xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1 || echo "    screenshot failed"
   if [ -f "$ready" ]; then echo "  $name (ready after ${waited}s)"; else echo "  $name (NOT READY after ${waited}s)"; fi
   local after
   after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')

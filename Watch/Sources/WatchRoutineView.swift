@@ -67,6 +67,13 @@ struct WatchRoutineView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
+                // A prayer's position sits on the title line – the text below gets every other line.
+                if model.state == .running && model.mode == .prayer && model.partCount > 1 {
+                    Text(verbatim: "\(model.partIndex + 1)/\(model.partCount)")
+                        .font(.caption2.monospacedDigit())
+                        .opacity(0.8)
+                        .contentTransition(.numericText())
+                }
             }
             center(step)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -466,55 +473,63 @@ struct WatchRoutineView: View {
         return Int((holdEnd - model.blockElapsed).rounded(.up))
     }
 
-    /// The prayer part: position, title and text (scrolls with the crown).
+    /// The prayer part: title with posture and repeats, then the text – all of it scrolls with the crown,
+    /// so on the smallest watch the words get the room between title and buttons.
+    @ViewBuilder
     private func prayer(_ step: RoutineStep) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 4) {
-                if let part = model.part, !part.posture.isEmpty {
-                    Text(verbatim: part.posture)
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(.white.opacity(0.2)))
-                }
-                if let part = model.part, part.repeats > 1 {
-                    Text(verbatim: "\(part.repeats)×")
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(.white.opacity(0.2)))
-                }
-                if let part = model.part, step.prayer.mode == .audio, !part.spoken {
-                    Label {
-                        Text(verbatim: tr("By heart", "Auswendig"))
-                    } icon: {
-                        Image(systemName: "brain.head.profile")
-                    }
-                    .font(.caption2)
-                    .opacity(0.8)
-                }
-                Spacer(minLength: 0)
-                Text(verbatim: "\(model.partIndex + 1)/\(model.partCount)")
-                    .font(.caption2.monospacedDigit())
-                    .opacity(0.8)
-            }
-            if let part = model.part {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if !part.title.isEmpty {
-                            Text(verbatim: part.title).font(.footnote.weight(.semibold))
-                        }
-                        if !part.text.isEmpty {
-                            Text(verbatim: part.text)
-                                .font(step.prayer.mode == .text ? .body : .footnote)
-                                .opacity(step.prayer.mode == .audio && !part.spoken ? 0.7 : 1)
+        if let part = model.part {
+            let byHeart = step.prayer.mode == .audio && !part.spoken
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    if !part.title.isEmpty || !part.posture.isEmpty || part.repeats > 1 || byHeart {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            if !part.title.isEmpty {
+                                Text(verbatim: part.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .lineLimit(2)
+                            }
+                            Spacer(minLength: 0)
+                            if !part.posture.isEmpty {
+                                Text(verbatim: part.posture)
+                                    .font(.caption2.weight(.semibold))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(.white.opacity(0.2)))
+                                    .fixedSize()
+                            }
+                            if part.repeats > 1 {
+                                Text(verbatim: "\(part.repeats)×")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(.white.opacity(0.2)))
+                                    .fixedSize()
+                            }
+                            if byHeart {
+                                Image(systemName: "brain.head.profile")
+                                    .font(.caption2)
+                                    .opacity(0.8)
+                                    .accessibilityLabel(Text(verbatim: tr("By heart", "Auswendig")))
+                            }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !part.text.isEmpty {
+                        Text(verbatim: part.text)
+                            .font(step.prayer.mode == .text ? .body : .footnote)
+                            .opacity(byHeart ? 0.7 : 1)
+                    }
                 }
-                .id(model.partIndex)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // The last line can scroll clear of the fade above the buttons.
+                .padding(.bottom, 12)
             }
+            .mask {
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.84),
+                                       .init(color: .black.opacity(0), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .id(model.partIndex)
         }
     }
 

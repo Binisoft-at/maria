@@ -3,6 +3,9 @@
 # every main watch screen (Debug-only launch arguments, see Watch/Sources/WatchScreenshotMode.swift)
 # and saves screenshots to build/screenshots/watch.
 set -euo pipefail
+
+# A hung simctl call (a sluggish simulator) must cost one shot, not the whole job: SIGALRM ends it.
+limit() { local seconds=$1; shift; perl -e 'alarm shift; exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"' "$seconds" "$@"; }
 out="build/screenshots/watch"
 mkdir -p "$out/logs" build/logs
 
@@ -58,17 +61,17 @@ echo "$devices" | while read -r udid size; do
 
   shoot() {   # shoot <name> <settle seconds> <screen>
     local name="$size-$1" settle=$2 screen=$3
-    xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
+    limit 30 xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     rm -f "$ready"
     local before
     before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
-    xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
+    limit 90 xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
       -MariaScreenshot "$screen" -MariaDemoData -watch.heartRate NO > "$out/logs/$name.launch.txt" 2>&1 \
       || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
     local waited=0
     while [ ! -f "$ready" ] && [ "$waited" -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
     sleep "$settle"
-    xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1 || echo "    screenshot failed"
+    limit 60 xcrun simctl io "$udid" screenshot "$out/$name.png" >/dev/null 2>&1 || echo "    screenshot failed"
     if [ -f "$ready" ]; then echo "  $name (ready after ${waited}s)"; else echo "  $name (NOT READY after ${waited}s)"; fi
     local after
     after=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
