@@ -218,6 +218,116 @@ struct MetaPill: View {
     }
 }
 
+// MARK: - Press physics
+
+/// Cards that are buttons or links: a small, springy give under the finger – the card feels like an object.
+struct PressableCardStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .brightness(configuration.isPressed ? -0.03 : 0)
+            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// Shelf cards settle in as they scroll into the middle and step back a little at the edges.
+    func shelfScrollTransition() -> some View {
+        scrollTransition(.interactive, axis: .horizontal) { content, phase in
+            content
+                .scaleEffect(phase.isIdentity ? 1 : 0.94)
+                .opacity(phase.isIdentity ? 1 : 0.82)
+        }
+    }
+}
+
+// MARK: - Ritual rails
+
+/// Prayers and incantations on Today: a quiet label with today's count, then one row of capsules – the next one lit.
+struct RitualRail<Item: Identifiable, Content: View>: View {
+    let title: String
+    let items: [Item]
+    let done: Int
+    let onAll: () -> Void
+    @ViewBuilder var capsule: (Item) -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: title)
+                    .eyebrowStyle()
+                    .foregroundStyle(.secondary)
+                if done > 0 {
+                    Text(verbatim: "\(done)/\(items.count)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                        .contentTransition(.numericText())
+                }
+                Spacer()
+                Button(action: onAll) {
+                    Text(verbatim: tr("All", "Alle"))
+                        .font(.subheadline.weight(.medium))
+                }
+                .buttonStyle(.borderless)
+            }
+            ScrollView(.horizontal) {
+                GlassEffectContainer(spacing: 8) {
+                    HStack(spacing: 8) {
+                        ForEach(items) { capsule($0) }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+        }
+    }
+}
+
+/// One prayer or incantation in a rail: play (or done) mark, name, length.
+struct RitualCapsule: View {
+    let title: String
+    let seconds: Double
+    let done: Bool
+    /// The one to do next – its mark is filled.
+    let isNext: Bool
+    let tint: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: done ? "checkmark" : "play.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(isNext ? Color.white : tint))
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(done ? Color.clear : tint.opacity(isNext ? 1 : 0.14)))
+                    .overlay(Circle().strokeBorder(.secondary.opacity(done ? 0.4 : 0), lineWidth: 1))
+                Text(verbatim: title)
+                    .font(.subheadline.weight(isNext ? .semibold : .medium))
+                    .foregroundStyle(done ? .secondary : .primary)
+                    .lineLimit(1)
+                Text(verbatim: TimeCode.minutes(seconds))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.leading, 7)
+            .padding(.trailing, 14)
+            .padding(.vertical, 7)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: title + (done ? ", " + tr("done today", "heute erledigt") : "")))
+    }
+
+    /// "Dawn · Morning prayer" → "Dawn": a rail shows the short name.
+    static func shortTitle(_ title: String) -> String {
+        title.components(separatedBy: " · ").first.map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 } ?? title
+    }
+}
+
 // MARK: - Zoom transitions (iOS)
 
 extension View {

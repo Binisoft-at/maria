@@ -180,6 +180,8 @@ struct PrayerListSheet: View {
                     }
                 }
         }
+        // Five prayers fit in half the screen; pull up to edit or import.
+        .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 600, idealHeight: 720)
         #endif
@@ -402,7 +404,7 @@ struct PrayerTextInput: View {
 
 // MARK: - Today
 
-/// Your prayers on Today: done today, start with one tap.
+/// Your prayers on Today: one quiet rail – done ones checked, the next one lit, a tap starts one.
 struct PrayersCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
@@ -418,66 +420,16 @@ struct PrayersCard: View {
         let prayers = RoutineStore.shared.prayers.filter { !($0.prayerStep?.prayer.parts.isEmpty ?? true) }
         if !prayers.isEmpty {
             let done = Set(todayLogs.map(\.practiceExternalID))
-            let doneCount = prayers.filter { done.contains($0.logID) }.count
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: tr("Prayers", "Gebete"))
-                            .eyebrowStyle()
-                            .foregroundStyle(.secondary)
-                        Text(verbatim: tr("\(doneCount) of \(prayers.count) today", "\(doneCount) von \(prayers.count) heute"))
-                            .font(.displayTitle3)
-                    }
-                    Spacer()
-                    Button { app.sheet = .prayers } label: {
-                        Text(verbatim: tr("All", "Alle"))
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.glass)
+            let next = prayers.first { !done.contains($0.logID) }?.id
+            RitualRail(title: tr("Prayers", "Gebete"), items: prayers,
+                       done: prayers.filter { done.contains($0.logID) }.count,
+                       onAll: { app.sheet = .prayers }) { prayer in
+                RitualCapsule(title: RitualCapsule.shortTitle(prayer.displayTitle), seconds: prayer.estimatedSeconds,
+                              done: done.contains(prayer.logID), isNext: prayer.id == next, tint: Color.accentColor) {
+                    app.startRoutine(context: context, id: prayer.id)
                 }
-                VStack(spacing: 4) {
-                    ForEach(prayers) { prayer in
-                        Button {
-                            app.startRoutine(context: context, id: prayer.id)
-                        } label: {
-                            row(prayer, done: done.contains(prayer.logID))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                .accessibilityHint(Text(verbatim: tr("Starts the prayer", "Startet das Gebet")))
             }
-            .padding(16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-    }
-
-    private func row(_ prayer: Routine, done: Bool) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(done ? Color.accentColor : Color.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: prayer.displayTitle)
-                    .font(.body.weight(.medium))
-                if let note = prayer.prayerStep?.note, !note.isEmpty {
-                    Text(verbatim: note)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            Spacer(minLength: 8)
-            Text(verbatim: TimeCode.minutes(prayer.estimatedSeconds))
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-            Image(systemName: "play.circle.fill")
-                .font(.title2)
-                .foregroundStyle(Color.accentColor)
-        }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(verbatim: prayer.displayTitle + (done ? ", " + tr("done today", "heute erledigt") : "")))
-        .accessibilityHint(Text(verbatim: tr("Starts the prayer", "Startet das Gebet")))
     }
 }

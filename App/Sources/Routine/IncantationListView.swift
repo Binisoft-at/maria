@@ -207,6 +207,8 @@ struct IncantationListSheet: View {
                     }
                 }
         }
+        // A short list: half height first, pull up for more.
+        .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 520, idealHeight: 640)
         #endif
@@ -253,7 +255,7 @@ struct IncantationEditorView: View {
 
 // MARK: - Today
 
-/// Your incantations on Today: one quiet row of capsules – tap one to play it.
+/// Your incantations on Today: the same quiet rail as the prayers – a tap plays one.
 struct IncantationsCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
@@ -268,54 +270,15 @@ struct IncantationsCard: View {
         let incantations = RoutineStore.shared.incantations.filter { RoutineStore.shared.isPlayable($0) }
         if !incantations.isEmpty {
             let done = Set(todayLogs.map(\.practiceExternalID))
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: tr("Incantations", "Incantations"))
-                        .eyebrowStyle()
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button { app.sheet = .incantations } label: {
-                        Text(verbatim: tr("All", "Alle"))
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .buttonStyle(.borderless)
+            RitualRail(title: tr("Incantations", "Incantations"), items: incantations,
+                       done: incantations.filter { done.contains($0.logID) }.count,
+                       onAll: { app.sheet = .incantations }) { incantation in
+                RitualCapsule(title: incantation.displayTitle, seconds: incantation.estimatedSeconds,
+                              done: done.contains(incantation.logID), isNext: false, tint: Color(hex: 0xC8553D)) {
+                    app.startRoutine(context: context, id: incantation.id)
                 }
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(incantations) { incantation in
-                            capsule(incantation, done: done.contains(incantation.logID))
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-                .scrollIndicators(.hidden)
-                .scrollClipDisabled()
+                .accessibilityHint(Text(verbatim: tr("Plays the incantation", "Spielt die Incantation ab")))
             }
         }
-    }
-
-    private func capsule(_ incantation: Routine, done: Bool) -> some View {
-        Button {
-            app.startRoutine(context: context, id: incantation.id)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: done ? "checkmark" : "play.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(done ? Color.secondary : Color.accentColor)
-                Text(verbatim: incantation.displayTitle)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                Text(verbatim: TimeCode.minutes(incantation.estimatedSeconds))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .accessibilityLabel(Text(verbatim: incantation.displayTitle + (done ? ", " + tr("done today", "heute erledigt") : "")))
-        .accessibilityHint(Text(verbatim: tr("Plays the incantation", "Spielt die Incantation ab")))
     }
 }

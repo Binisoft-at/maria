@@ -17,24 +17,34 @@ struct TodayView: View {
         let moment = DayMoment(date: now)
         let suggestions = rankedSuggestions(for: moment)
         ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
+            // Four movements, each tight inside and with air between them: your rituals, this moment,
+            // your rhythm, your library.
+            VStack(alignment: .leading, spacing: 40) {
                 header(moment)
-                RoutineCard()
-                PrayersCard(day: now)
-                IncantationsCard(day: now)
-                CheckInCard()
-                if !suggestions.isEmpty {
-                    heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)
+                VStack(alignment: .leading, spacing: 22) {
+                    RoutineCard()
+                    PrayersCard(day: now)
+                    IncantationsCard(day: now)
                 }
-                quickStarts
-                RhythmStrip(today: Calendar.current.startOfDay(for: now))
-                FocusCycleCard()
-                upNext
-                shelf(String(localized: "Favorites"), subtitle: String(localized: "The ones you come back to"), items: practices.filter(\.isFavorite))
-                shelf(String(localized: "Recently played"), subtitle: nil, items: recent)
-                if practices.isEmpty {
-                    EmptyHint(symbol: "sparkles", title: "Your library is empty", message: "Restore the built-in practices or import your own from an AI.", actionTitle: "Restore built-ins") {
-                        LibraryService.seedIfNeeded(context, force: true)
+                VStack(alignment: .leading, spacing: 18) {
+                    CheckInCard()
+                    if !suggestions.isEmpty {
+                        heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)
+                    }
+                    quickStarts
+                }
+                VStack(alignment: .leading, spacing: 14) {
+                    RhythmStrip(today: Calendar.current.startOfDay(for: now))
+                    FocusCycleCard()
+                }
+                VStack(alignment: .leading, spacing: 32) {
+                    upNext
+                    shelf(String(localized: "Favorites"), subtitle: String(localized: "The ones you come back to"), items: practices.filter(\.isFavorite))
+                    shelf(String(localized: "Recently played"), subtitle: nil, items: recent)
+                    if practices.isEmpty {
+                        EmptyHint(symbol: "sparkles", title: "Your library is empty", message: "Restore the built-in practices or import your own from an AI.", actionTitle: "Restore built-ins") {
+                            LibraryService.seedIfNeeded(context, force: true)
+                        }
                     }
                 }
             }
@@ -259,8 +269,9 @@ struct TodayView: View {
                                     .frame(width: 210)
                                     .zoomSource(id: practice.persistentModelID, in: zoom)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableCardStyle())
                             .contextMenu { PracticeContextMenu(practice: practice) }
+                            .shelfScrollTransition()
                         }
                     }
                     .padding(.vertical, 10)

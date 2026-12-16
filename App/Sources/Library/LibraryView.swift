@@ -188,7 +188,7 @@ struct LibraryView: View {
                                     ArtCard(practice: practice, size: .regular)
                                         .zoomSource(id: practice.persistentModelID, in: zoom)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressableCardStyle())
                                 .contextMenu { PracticeContextMenu(practice: practice) }
                             }
                         }
@@ -212,8 +212,9 @@ struct LibraryView: View {
                                                 .frame(width: 168)
                                                 .zoomSource(id: practice.persistentModelID, in: zoom)
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(PressableCardStyle())
                                         .contextMenu { PracticeContextMenu(practice: practice) }
+                                        .shelfScrollTransition()
                                     }
                                 }
                                 .padding(.vertical, 8)
@@ -250,7 +251,7 @@ struct LibraryView: View {
                                     ArtCard(practice: practice, size: .regular)
                                         .zoomSource(id: practice.persistentModelID, in: zoom)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(PressableCardStyle())
                                 .contextMenu { PracticeContextMenu(practice: practice) }
                             }
                         }
