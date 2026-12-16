@@ -24,6 +24,7 @@ enum ScreenshotMode {
         switch screen {
         case "today":
             fillDemoPrayers()
+            ScreenshotDemo.fillIncantations()
             app.tab = .today
         case "library": app.tab = .library
         case "detail":
@@ -90,6 +91,9 @@ enum ScreenshotMode {
         case "prayers":
             fillDemoPrayers()
             app.sheet = .prayers
+        case "incantations":
+            ScreenshotDemo.fillIncantations()
+            app.sheet = .incantations
         case "prayer-run":
             fillDemoPrayers()
             if let first = RoutineStore.shared.prayers.first {

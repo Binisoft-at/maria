@@ -18,6 +18,8 @@ struct WatchRootView: View {
     @AppStorage(HeartRateMonitor.enabledKey) private var measurePulse = true
     @State private var session: WatchSessionModel?
     @State private var routineRun: WatchRoutineModel?
+    /// Bumped when a routine or a recording arrived from the iPhone – an incantation may be playable now.
+    @State private var routineTick = 0
 
     var body: some View {
         NavigationStack {
@@ -42,6 +44,19 @@ struct WatchRootView: View {
                     } header: {
                         Text(verbatim: tr("Prayers", "Gebete"))
                     }
+                }
+                // Your incantations (recordings sent by the iPhone): one tap plays one.
+                if !incantations.isEmpty {
+                    Section {
+                        ForEach(incantations) { incantation in
+                            let ready = soundOn && RoutineStore.shared.isPlayable(incantation)
+                            Button { startRoutine(incantation) } label: { incantationRow(incantation, ready: ready) }
+                                .disabled(!ready)
+                        }
+                    } header: {
+                        Text(verbatim: tr("Incantations", "Incantations"))
+                    }
+                    .id(routineTick)
                 }
                 Section {
                     // Breathing first: the most used breathing of the last two weeks – tap, then Start.
@@ -158,15 +173,20 @@ struct WatchRootView: View {
             // A routine reminder tapped on the watch (it may also have launched the app).
             .onReceive(NotificationCenter.default.publisher(for: .mariaWatchOpenRoutine)) { _ in openPendingRoutine() }
             .onAppear { openPendingRoutine() }
+            .onReceive(NotificationCenter.default.publisher(for: .mariaRoutineChanged)) { _ in routineTick += 1 }
             // Asks once for the pulse during sessions (before the first one, not in the middle of it).
             .task { await HeartRateMonitor.requestAuthorizationIfNeeded() }
             .fullScreenCover(item: $session) { model in
-                WatchSessionView(model: model, onClose: { session = nil }, onAgain: { again(model) })
+                WatchRunContainer {
+                    WatchSessionView(model: model, onClose: { session = nil }, onAgain: { again(model) })
+                }
             }
         }
         // On the stack, not the list: the list already presents sessions.
         .fullScreenCover(item: $routineRun) { model in
-            WatchRoutineView(model: model) { routineRun = nil }
+            WatchRunContainer {
+                WatchRoutineView(model: model) { routineRun = nil }
+            }
         }
     }
 
@@ -174,6 +194,38 @@ struct WatchRootView: View {
 
     private var prayers: [Routine] {
         RoutineStore.shared.prayers.filter { !($0.prayerStep?.prayer.parts.isEmpty ?? true) }
+    }
+
+    private var incantations: [Routine] {
+        RoutineStore.shared.incantations.filter { !($0.audioStep?.affirmations.isEmpty ?? true) }
+    }
+
+    private func incantationRow(_ incantation: Routine, ready: Bool) -> some View {
+        let start = Calendar.current.startOfDay(for: Date())
+        let id = incantation.logID
+        let done = logs.contains { $0.practiceExternalID == id && $0.completed && $0.startedAt >= start }
+        let caption: String
+        if !soundOn {
+            caption = tr("Sound is off", "Ton ist aus")
+        } else if !ready {
+            caption = tr("Coming from your iPhone …", "Kommt vom iPhone …")
+        } else {
+            caption = TimeCode.minutes(incantation.estimatedSeconds)
+        }
+        return HStack(spacing: 8) {
+            Image(systemName: done ? "checkmark.circle.fill" : "megaphone.fill")
+                .foregroundStyle(done ? Color.green : Color.yellow)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: incantation.displayTitle)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text(verbatim: caption)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: done ? tr("done today", "heute erledigt") : ""))
     }
 
     private func prayerRow(_ prayer: Routine) -> some View {
@@ -209,7 +261,7 @@ struct WatchRootView: View {
         return routineDays.contains { $0 >= start }
     }
 
-    /// The morning routine – or a prayer of your list.
+    /// The morning routine – or a prayer or incantation of your lists.
     private func startRoutine(_ chosen: Routine? = nil) {
         guard session == nil, routineRun == nil else { return }
         let routine = RoutineStore.shared.resolved(chosen ?? RoutineStore.shared.morning)
@@ -649,5 +701,15 @@ struct WatchLibraryView: View {
             }
         }
         .navigationTitle("Library")
+    }
+}
+
+/// A running session or routine: full screen, in its own navigation stack – so the watch shows the time top right
+/// and the run its own close button top left, which asks before ending.
+struct WatchRunContainer<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        NavigationStack { content }
     }
 }

@@ -466,7 +466,7 @@ private struct RoutineStepForm: View {
             if step.kind == .timer || step.kind == .challenge || step.kind == .audio {
                 musicSection
             }
-            if !draft.routine.isPrayer {
+            if !draft.routine.isPrayer && !draft.routine.isIncantation {
                 Section {
                     Toggle(isOn: $step.isEnabled) {
                         Text(verbatim: tr("Part of the routine", "Teil der Routine"))
@@ -1076,7 +1076,7 @@ private struct RoutineStepForm: View {
                     do {
                         let name = try RoutineAudio.importFile(from: url)
                         let title = url.deletingPathExtension().lastPathComponent
-                        let seconds = await Self.duration(of: RoutineAudio.url(name))
+                        let seconds = await RoutineAudio.duration(of: RoutineAudio.url(name))
                         if target == .music {
                             setMusic(RoutineMusic(source: .file, value: name, title: title, volume: currentVolume))
                             break
@@ -1089,13 +1089,6 @@ private struct RoutineStepForm: View {
                 if !added.isEmpty { step.affirmations.files += added }
             }
         }
-    }
-
-    static func duration(of url: URL) async -> Double {
-        let asset = AVURLAsset(url: url)
-        guard let time = try? await asset.load(.duration) else { return 0 }
-        let seconds = CMTimeGetSeconds(time)
-        return seconds.isFinite && seconds > 0 ? seconds : 0
     }
 }
 

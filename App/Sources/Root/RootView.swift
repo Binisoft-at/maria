@@ -267,6 +267,7 @@ struct SheetHost: View {
             case .checkInPreset(let answers): CheckInView(preset: answers)
             case .routineEditor: RoutineEditorSheet()
             case .prayers: PrayerListSheet()
+            case .incantations: IncantationListSheet()
             }
         }
         #if os(macOS)

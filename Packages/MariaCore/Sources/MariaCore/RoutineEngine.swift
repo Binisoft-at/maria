@@ -27,12 +27,17 @@ public enum RoutineSpeech {
     public static var start: String { tr("Good morning. Let’s go.", "Guten Morgen. Los geht’s.") }
     public static var finished: String { tr("Routine complete. A strong start to the day!", "Routine geschafft. Starker Start in den Tag!") }
     public static var prayerFinished: String { tr("Prayer complete.", "Gebet vollendet.") }
+    public static var incantationFinished: String { tr("Incantation complete.", "Incantation abgeschlossen.") }
 
-    /// The first line: "Good morning" for the morning routine – a prayer starts with its own name.
-    public static func opening(_ routine: Routine) -> String? { routine.isPrayer ? nil : start }
+    /// The first line: "Good morning" for the morning routine – a prayer or an incantation (maybe in the evening)
+    /// starts with its own name.
+    public static func opening(_ routine: Routine) -> String? { routine.isPrayer || routine.isIncantation ? nil : start }
 
     /// The last line.
-    public static func closing(_ routine: Routine) -> String { routine.isPrayer ? prayerFinished : finished }
+    public static func closing(_ routine: Routine) -> String {
+        if routine.isPrayer { return prayerFinished }
+        return routine.isIncantation ? incantationFinished : finished
+    }
 
     /// Lines for the time past the target – one after another, every 30 seconds.
     public static var motivation: [String] {

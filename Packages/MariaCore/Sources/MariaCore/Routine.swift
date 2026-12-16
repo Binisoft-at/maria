@@ -548,7 +548,8 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
         let own = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if !own.isEmpty { return own }
         if id == Routine.morningID { return tr("Morning routine", "Morgenroutine") }
-        return isPrayer ? tr("Prayer", "Gebet") : tr("Routine", "Routine")
+        if isPrayer { return tr("Prayer", "Gebet") }
+        return isIncantation ? tr("Incantation", "Incantation") : tr("Routine", "Routine")
     }
 
     public var activeSteps: [RoutineStep] { steps.filter(\.isEnabled) }
@@ -612,6 +613,36 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
 
     /// The prayer step of a prayer.
     public var prayerStep: RoutineStep? { steps.first { $0.kind == .prayer } }
+
+    /// An incantation of your list: a routine with one audio step playing your recording – its own streak,
+    /// its own journal entries. The recording lives on the device (routine audio folder), never in iCloud.
+    public static func incantation(id: String = "incantation-" + UUID().uuidString.lowercased(), title: String,
+                                   files: [RoutineAudioFile] = []) -> Routine {
+        Routine(id: id, title: title, steps: [
+            RoutineStep(id: "incantation", kind: .audio, effect: .affirmation, title: title, symbol: "megaphone.fill",
+                        affirmations: AffirmationOptions(files: files)),
+        ])
+    }
+
+    /// An incantation of your list (not the morning routine).
+    public var isIncantation: Bool {
+        id != Routine.morningID && !steps.isEmpty && steps.allSatisfy { $0.kind == .audio }
+    }
+
+    /// The audio step of an incantation.
+    public var audioStep: RoutineStep? { steps.first { $0.kind == .audio } }
+
+    /// "End routine" / "End prayer" / "End incantation" – the end button.
+    public var endTitle: String {
+        if isPrayer { return tr("End prayer", "Gebet beenden") }
+        return isIncantation ? tr("End incantation", "Incantation beenden") : tr("End routine", "Routine beenden")
+    }
+
+    /// The question before ending early.
+    public var endQuestion: String {
+        if isPrayer { return tr("End the prayer?", "Gebet beenden?") }
+        return isIncantation ? tr("End the incantation?", "Incantation beenden?") : tr("End the routine?", "Routine beenden?")
+    }
 
     /// How its sessions are filed in the journal: a prayer as prayer, everything else as routine.
     public var logKind: PracticeKind { isPrayer ? .prayer : .routine }

@@ -163,10 +163,13 @@ public enum RoutineReport {
     /// Habits become automatic after about this many days on average (Lally 2010).
     public static let habitDays = 66
 
-    public static func headline(_ run: RoutineRun, isPrayer: Bool = false) -> String {
+    public static func headline(_ run: RoutineRun, isPrayer: Bool = false, isIncantation: Bool = false) -> String {
         let total = max(1, run.steps.count)
         if isPrayer {
             return run.doneCount >= total ? tr("Prayer complete", "Gebet vollendet") : tr("Every moment counts", "Jeder Moment zählt")
+        }
+        if isIncantation {
+            return run.doneCount >= total ? tr("Incantation complete", "Incantation abgeschlossen") : tr("Every moment counts", "Jeder Moment zählt")
         }
         if run.doneCount >= total { return tr("Morning won!", "Morgen gewonnen!") }
         if run.doneCount * 2 >= total { return tr("Good start", "Guter Start") }

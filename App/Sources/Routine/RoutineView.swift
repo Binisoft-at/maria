@@ -55,7 +55,7 @@ struct RoutineView: View {
         .environment(\.colorScheme, .dark)
         .animation(.easeInOut(duration: 0.45), value: model.index)
         .animation(.easeInOut(duration: 0.6), value: model.phase)
-        .confirmationDialog(Text(verbatim: model.routine.isPrayer ? tr("End the prayer?", "Gebet beenden?") : tr("End the routine?", "Routine beenden?")), isPresented: $showEndConfirm, titleVisibility: .visible) {
+        .confirmationDialog(Text(verbatim: model.routine.endQuestion), isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button { model.finish(save: true) } label: { Text(verbatim: tr("End and save", "Beenden und speichern")) }
             Button(role: .destructive) { app.closeRoutine() } label: { Text(verbatim: tr("End without saving", "Beenden ohne Speichern")) }
             Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
@@ -69,9 +69,7 @@ struct RoutineView: View {
         #endif
     }
 
-    private var endTitle: String {
-        model.routine.isPrayer ? tr("End prayer", "Gebet beenden") : tr("End routine", "Routine beenden")
-    }
+    private var endTitle: String { model.routine.endTitle }
 
     private var endMessage: String {
         let done = model.results.filter(\.isDone).count
@@ -80,6 +78,9 @@ struct RoutineView: View {
         }
         if model.routine.isPrayer {
             return tr("Saved, the prayer counts for your streak.", "Gespeichert zählt das Gebet für deine Serie.")
+        }
+        if model.routine.isIncantation {
+            return tr("Saved, it counts for its streak.", "Gespeichert zählt sie für ihre Serie.")
         }
         return tr("\(done) of \(model.steps.count) steps done. Saved, the morning counts for your streak.",
                   "\(done) von \(model.steps.count) Schritten erledigt. Gespeichert zählt der Morgen für deine Serie.")

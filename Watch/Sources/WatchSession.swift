@@ -306,10 +306,32 @@ struct WatchSessionView: View {
     let onClose: () -> Void
     /// The same session once more, straight from the summary.
     var onAgain: (() -> Void)? = nil
+    @State private var asksToEnd = false
 
     var body: some View {
+        content
+            .toolbar {
+                // Replaces the system's close button: a tap on X never ends the session by accident.
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        if model.isFinished { onClose() } else { asksToEnd = true }
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel(Text(verbatim: model.isFinished ? tr("Close", "Schließen") : tr("End", "Beenden")))
+                }
+            }
+            .confirmationDialog(Text(verbatim: tr("End the session?", "Übung beenden?")), isPresented: $asksToEnd, titleVisibility: .visible) {
+                Button(role: .destructive) { model.finish(completed: false) } label: { Text(verbatim: tr("End", "Beenden")) }
+                Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
+            } message: {
+                Text(verbatim: tr("The time so far is kept.", "Die Zeit bis jetzt bleibt gespeichert."))
+            }
+    }
+
+    private var content: some View {
         let palette = model.spec.palette
-        ZStack {
+        return ZStack {
             PracticeArt(seed: model.spec.id, palette: palette, motif: model.spec.artMotif, showsOrb: false)
                 .ignoresSafeArea()
             Color.black.opacity(0.28).ignoresSafeArea()
@@ -370,7 +392,7 @@ struct WatchSessionView: View {
                         .buttonStyle(.glass)
                         .accessibilityLabel(Text(verbatim: model.isPaused ? tr("Resume", "Fortsetzen") : tr("Pause", "Pause")))
                         Button {
-                            model.finish(completed: false)
+                            asksToEnd = true
                         } label: {
                             Image(systemName: "stop.fill")
                         }

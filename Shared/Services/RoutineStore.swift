@@ -14,12 +14,16 @@ final class RoutineStore {
     nonisolated static let morningKey = "routine.morning"
     /// Your prayer list (each prayer a routine with one prayer step).
     nonisolated static let prayersKey = "routine.prayers"
+    /// Your incantations (each a routine with one audio step; the recordings stay on the device).
+    nonisolated static let incantationsKey = "routine.incantations"
     /// Sent to the watch in the application context.
     nonisolated static let contextKey = "routine"
     nonisolated static let prayersContextKey = "prayers"
+    nonisolated static let incantationsContextKey = "incantations"
 
     private(set) var morning: Routine
     private(set) var prayers: [Routine]
+    private(set) var incantations: [Routine]
 
     @ObservationIgnored private var observer: NSObjectProtocol?
 
@@ -29,7 +33,8 @@ final class RoutineStore {
         } else {
             morning = Routine.morning
         }
-        prayers = UserDefaults.standard.data(forKey: Self.prayersKey).flatMap(Self.decodePrayers) ?? []
+        prayers = UserDefaults.standard.data(forKey: Self.prayersKey).flatMap(Self.decodeList) ?? []
+        incantations = UserDefaults.standard.data(forKey: Self.incantationsKey).flatMap(Self.decodeList) ?? []
         #if !os(watchOS)
         guard Self.usesCloud else { return }
         // A newer copy from the other device wins.
@@ -37,9 +42,13 @@ final class RoutineStore {
             morning = routine
             UserDefaults.standard.set(data, forKey: Self.morningKey)
         }
-        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.prayersKey), let list = Self.decodePrayers(data) {
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.prayersKey), let list = Self.decodeList(data) {
             prayers = list
             UserDefaults.standard.set(data, forKey: Self.prayersKey)
+        }
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.incantationsKey), let list = Self.decodeList(data) {
+            incantations = list
+            UserDefaults.standard.set(data, forKey: Self.incantationsKey)
         }
         observer = NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
                                                           object: NSUbiquitousKeyValueStore.default, queue: .main) { note in
@@ -59,9 +68,10 @@ final class RoutineStore {
     /// Screenshot runs have no entitlements – stay local there.
     private static var usesCloud: Bool { !MariaStore.isScreenshotRun }
 
-    /// The morning routine or a prayer of your list.
+    /// The morning routine, a prayer or an incantation of your lists.
     func routine(_ id: String) -> Routine? {
-        id == Routine.morningID ? morning : prayers.first { $0.id == id }
+        if id == Routine.morningID { return morning }
+        return prayers.first { $0.id == id } ?? incantations.first { $0.id == id }
     }
 
     /// Ready to run: prayer steps linked to your prayer list carry that prayer's text.
@@ -71,7 +81,11 @@ final class RoutineStore {
 
     func save(_ routine: Routine) {
         guard routine.id == Routine.morningID else {
-            savePrayer(routine)
+            if incantations.contains(where: { $0.id == routine.id }) {
+                saveIncantation(routine)
+            } else {
+                savePrayer(routine)
+            }
             return
         }
         guard routine != morning || UserDefaults.standard.data(forKey: Self.morningKey) == nil else { return }
@@ -114,7 +128,7 @@ final class RoutineStore {
         // Nothing changed (e.g. a row dropped where it was): no write to iCloud and the watch.
         guard list != prayers || UserDefaults.standard.data(forKey: Self.prayersKey) == nil else { return }
         prayers = list
-        guard let data = Self.encodePrayers(list) else { return }
+        guard let data = Self.encodeList(list) else { return }
         UserDefaults.standard.set(data, forKey: Self.prayersKey)
         #if !os(watchOS)
         if Self.usesCloud {
@@ -214,13 +228,94 @@ final class RoutineStore {
         return result
     }
 
-    nonisolated static func encodePrayers(_ list: [Routine]) -> Data? {
+    // MARK: Incantations
+
+    private func saveIncantation(_ incantation: Routine) {
+        var incantation = incantation
+        if let step = incantation.audioStep, !step.title.isEmpty { incantation.title = step.title }
+        var list = incantations
+        guard let i = list.firstIndex(where: { $0.id == incantation.id }), list[i] != incantation else { return }
+        list[i] = incantation
+        saveIncantations(list)
+    }
+
+    func saveIncantations(_ list: [Routine]) {
+        guard list != incantations || UserDefaults.standard.data(forKey: Self.incantationsKey) == nil else { return }
+        incantations = list
+        guard let data = Self.encodeList(list) else { return }
+        UserDefaults.standard.set(data, forKey: Self.incantationsKey)
+        #if !os(watchOS)
+        if Self.usesCloud {
+            NSUbiquitousKeyValueStore.default.set(data, forKey: Self.incantationsKey)
+            NSUbiquitousKeyValueStore.default.synchronize()
+        }
+        #endif
+        NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
+        #if os(iOS)
+        WatchBridge.shared.syncRoutine()
+        #endif
+    }
+
+    /// Removes an incantation – and its recording, unless the morning routine or another incantation plays it.
+    func deleteIncantation(_ id: String) {
+        guard let incantation = incantations.first(where: { $0.id == id }) else { return }
+        let rest = incantations.filter { $0.id != id }
+        saveIncantations(rest)
+        let used = Set(RoutineAudio.names(in: morning) + rest.flatMap { RoutineAudio.names(in: $0) })
+        for name in RoutineAudio.names(in: incantation) where !used.contains(name) {
+            RoutineAudio.remove(name)
+        }
+    }
+
+    /// Recordings as incantations: one with the same name gets the new recording (the old file goes), the others
+    /// are added. `morning`: the morning routine's incantation step plays this recording from now on.
+    @discardableResult
+    func importIncantations(_ files: [RoutineAudioFile], morning morningFile: RoutineAudioFile? = nil) -> [Routine] {
+        var list = incantations
+        var replaced: [String] = []
+        var result: [Routine] = []
+        for file in files {
+            let title = file.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let i = list.firstIndex(where: { $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }),
+               let s = list[i].steps.firstIndex(where: { $0.kind == .audio }) {
+                replaced += list[i].steps[s].affirmations.files.map(\.id)
+                list[i].steps[s].affirmations.files = [file]
+                result.append(list[i])
+            } else {
+                let incantation = Routine.incantation(title: title.isEmpty ? tr("Incantation \(list.count + 1)", "Incantation \(list.count + 1)") : title,
+                                                      files: [file])
+                list.append(incantation)
+                result.append(incantation)
+            }
+        }
+        saveIncantations(list)
+        if let morningFile, let s = morning.steps.firstIndex(where: { $0.kind == .audio }) {
+            var routine = morning
+            replaced += routine.steps[s].affirmations.files.map(\.id)
+            routine.steps[s].affirmations.files = [morningFile]
+            routine.steps[s].isEnabled = true
+            save(routine)
+        }
+        let used = Set(RoutineAudio.names(in: morning) + incantations.flatMap { RoutineAudio.names(in: $0) })
+        for name in Set(replaced) where !used.contains(name) {
+            RoutineAudio.remove(name)
+        }
+        return result
+    }
+
+    /// An incantation runs only where its recording is (the Mac may not have it, the watch gets it a bit later).
+    func isPlayable(_ incantation: Routine) -> Bool {
+        guard let step = incantation.audioStep else { return false }
+        return step.affirmations.files.contains { RoutineAudio.exists($0.id) } || !step.affirmations.lines.isEmpty
+    }
+
+    nonisolated static func encodeList(_ list: [Routine]) -> Data? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try? encoder.encode(list)
     }
 
-    nonisolated static func decodePrayers(_ data: Data) -> [Routine]? {
+    nonisolated static func decodeList(_ data: Data) -> [Routine]? {
         try? JSONDecoder().decode([Routine].self, from: data)
     }
 
@@ -230,9 +325,20 @@ final class RoutineStore {
     var contextData: Data? { morning.encoded() }
 
     /// The prayer list for the watch – compressed, the application context is small.
-    var prayersContextData: Data? {
-        guard !prayers.isEmpty, let data = Self.encodePrayers(prayers) else { return nil }
+    var prayersContextData: Data? { Self.compressed(prayers) }
+
+    /// The incantation list for the watch.
+    var incantationsContextData: Data? { Self.compressed(incantations) }
+
+    private static func compressed(_ list: [Routine]) -> Data? {
+        guard !list.isEmpty, let data = encodeList(list) else { return nil }
         return try? (data as NSData).compressed(using: .lzfse) as Data
+    }
+
+    private static func decompressed(_ compressed: Data?) -> [Routine]? {
+        guard let compressed else { return [] }
+        guard let data = try? (compressed as NSData).decompressed(using: .lzfse) as Data else { return nil }
+        return decodeList(data)
     }
 
     /// The watch got a routine from the iPhone.
@@ -245,17 +351,17 @@ final class RoutineStore {
 
     /// The watch got the prayer list from the iPhone (nil: the list is empty there).
     func applyPrayers(_ compressed: Data?) {
-        let list: [Routine]
-        if let compressed {
-            guard let data = try? (compressed as NSData).decompressed(using: .lzfse) as Data,
-                  let decoded = Self.decodePrayers(data) else { return }
-            list = decoded
-        } else {
-            list = []
-        }
-        guard list != prayers else { return }
+        guard let list = Self.decompressed(compressed), list != prayers else { return }
         prayers = list
-        if let data = Self.encodePrayers(list) { UserDefaults.standard.set(data, forKey: Self.prayersKey) }
+        if let data = Self.encodeList(list) { UserDefaults.standard.set(data, forKey: Self.prayersKey) }
+        NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
+    }
+
+    /// The watch got the incantation list from the iPhone (nil: the list is empty there).
+    func applyIncantations(_ compressed: Data?) {
+        guard let list = Self.decompressed(compressed), list != incantations else { return }
+        incantations = list
+        if let data = Self.encodeList(list) { UserDefaults.standard.set(data, forKey: Self.incantationsKey) }
         NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
     }
 
@@ -269,9 +375,15 @@ final class RoutineStore {
             changed = true
         }
         if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.prayersKey),
-           let list = Self.decodePrayers(data), list != prayers {
+           let list = Self.decodeList(data), list != prayers {
             prayers = list
             UserDefaults.standard.set(data, forKey: Self.prayersKey)
+            changed = true
+        }
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: Self.incantationsKey),
+           let list = Self.decodeList(data), list != incantations {
+            incantations = list
+            UserDefaults.standard.set(data, forKey: Self.incantationsKey)
             changed = true
         }
         guard changed else { return }

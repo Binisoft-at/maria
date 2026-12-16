@@ -100,6 +100,25 @@ enum ScreenshotDemo {
         RoutineStore.shared.importPrayers(PrayerText.prayers(from: text))
     }
 
+    /// Made-up incantations (spoken affirmations, no recording – real recordings are only ever imported by the user).
+    @MainActor
+    static func fillIncantations() {
+        guard RoutineStore.shared.incantations.isEmpty else { return }
+        let samples: [(String, String, String, String)] = [
+            ("Evening", "Abend", "Today was enough.\nI let the day go.\nI rest well.", "Der Tag war genug.\nIch lasse ihn los.\nIch ruhe gut."),
+            ("Focus", "Fokus", "One thing at a time.\nI am clear and calm.", "Eins nach dem anderen.\nIch bin klar und ruhig."),
+            ("Sport", "Sport", "I move with power.\nI enjoy the game.", "Ich bewege mich mit Kraft.\nIch genieße das Spiel."),
+        ]
+        var list: [Routine] = []
+        for (en, de, textEN, textDE) in samples {
+            var incantation = Routine.incantation(title: tr(en, de))
+            incantation.steps[0].affirmations.text = tr(textEN, textDE)
+            incantation.steps[0].affirmations.repeats = 2
+            list.append(incantation)
+        }
+        RoutineStore.shared.saveIncantations(list)
+    }
+
     /// Tells `screenshots.sh` that the screen is open: it polls for this file in the app's data container.
     static func signalReady(_ screen: String) {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

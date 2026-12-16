@@ -305,6 +305,32 @@ final class RoutineTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(PrayerOptions.self, from: old).source, "")
     }
 
+    func testIncantationList() throws {
+        let file = RoutineAudioFile(id: "A1B2.mp3", title: "Evening", seconds: 185)
+        let incantation = Routine.incantation(id: "incantation-a", title: "Evening", files: [file])
+        XCTAssertTrue(incantation.isIncantation)
+        XCTAssertFalse(incantation.isPrayer)
+        XCTAssertFalse(Routine.morning.isIncantation)
+        XCTAssertFalse(Routine.prayer(title: "P").isIncantation)
+        XCTAssertEqual(incantation.logID, "routine.incantation-a")
+        XCTAssertEqual(incantation.displayTitle, "Evening")
+        XCTAssertEqual(incantation.audioStep?.affirmations.files, [file])
+        XCTAssertEqual(incantation.estimatedSeconds, 185, accuracy: 0.1)
+        XCTAssertEqual(Routine.incantation(title: "").displayTitle, tr("Incantation", "Incantation"))
+        // An evening incantation doesn't say "Good morning" – and doesn't win the morning.
+        XCTAssertNil(RoutineSpeech.opening(incantation))
+        XCTAssertEqual(RoutineSpeech.closing(incantation), RoutineSpeech.incantationFinished)
+        let run = RoutineRun(routineID: incantation.id, startedAt: Date(), seconds: 185,
+                             steps: [RoutineStepResult(stepID: "incantation", kind: .audio, effect: .affirmation, title: "Evening",
+                                                       start: 0, seconds: 185, status: .done)])
+        XCTAssertNotEqual(RoutineReport.headline(run, isIncantation: true), RoutineReport.headline(run))
+        XCTAssertEqual(incantation.endTitle, tr("End incantation", "Incantation beenden"))
+        XCTAssertEqual(Routine.morning.endQuestion, tr("End the routine?", "Routine beenden?"))
+
+        let data = try JSONEncoder().encode([incantation])
+        XCTAssertEqual(try JSONDecoder().decode([Routine].self, from: data), [incantation])
+    }
+
     func testMusicFromTheMusicApp() throws {
         let music = RoutineMusic.library(.playlist, id: 1234567890123, title: "Morning mix")
         XCTAssertTrue(music.isOn)

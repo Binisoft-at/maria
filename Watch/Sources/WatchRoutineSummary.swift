@@ -50,7 +50,7 @@ struct WatchRoutineSummary: View {
             Image(systemName: complete ? "sun.max.fill" : "sunrise.fill")
                 .font(.title2)
                 .foregroundStyle(.yellow)
-            Text(verbatim: RoutineReport.headline(run, isPrayer: model.routine.isPrayer))
+            Text(verbatim: RoutineReport.headline(run, isPrayer: model.routine.isPrayer, isIncantation: model.routine.isIncantation))
                 .font(.system(.title3, design: .rounded).weight(.bold))
                 .multilineTextAlignment(.center)
             Text(verbatim: model.routine.displayTitle)

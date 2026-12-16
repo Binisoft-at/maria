@@ -92,6 +92,8 @@ echo "$devices" | while read -r udid size; do
   shoot "10-routine-prayer" 4 routine-prayer
   shoot "11-routine-summary" 4 routine-summary
   shoot "12-prayer-run" 4 prayer-run
+  shoot "13-routine-end-confirm" 5 routine-end-confirm
+  shoot "14-incantation-run" 4 incantation-run
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 ls -la "$out"

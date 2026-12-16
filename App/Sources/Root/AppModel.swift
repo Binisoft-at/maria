@@ -45,6 +45,7 @@ enum SheetRoute: Identifiable {
     case checkInPreset(CheckInAnswers)
     case routineEditor
     case prayers
+    case incantations
 
     var id: String {
         switch self {
@@ -64,6 +65,7 @@ enum SheetRoute: Identifiable {
         case .checkInPreset: return "checkin-preset"
         case .routineEditor: return "routine-editor"
         case .prayers: return "prayers"
+        case .incantations: return "incantations"
         }
     }
 }
@@ -148,7 +150,7 @@ final class AppModel {
             return
         }
         guard let chosen = RoutineStore.shared.routine(id) else {
-            show(tr("Couldn’t find this prayer.", "Dieses Gebet wurde nicht gefunden."))
+            show(tr("Couldn’t find it – maybe it was deleted.", "Nicht gefunden – vielleicht wurde es gelöscht."))
             return
         }
         // The player's full-screen cover has to be gone before the routine's can appear.
@@ -202,6 +204,10 @@ final class AppModel {
     // maria://routine, maria://routine/edit, maria://routine/<prayer id>, maria://prayers
 
     func handle(url: URL, context: ModelContext) {
+        if ContentPack.canOpen(url) {
+            openContentPack(url)
+            return
+        }
         guard url.scheme == "maria" else { return }
         let host = url.host() ?? ""
         let rest = url.pathComponents.filter { $0 != "/" }
@@ -230,6 +236,7 @@ final class AppModel {
                 startRoutine(context: context)
             }
         case "prayers": present(.prayers)
+        case "incantations": present(.incantations)
         default: break
         }
     }
@@ -244,6 +251,19 @@ final class AppModel {
         isPlayerPresented = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
             self?.sheet = route
+        }
+    }
+
+    /// Your own prayers and recordings, opened from the share sheet, Files or Finder.
+    func openContentPack(_ url: URL) {
+        Task { @MainActor in
+            do {
+                let summary = try await ContentPack.open(url)
+                Haptics.play(.success)
+                show(summary.message)
+            } catch {
+                show(error.localizedDescription)
+            }
         }
     }
 

@@ -8,24 +8,50 @@ struct WatchRoutineView: View {
     let onClose: () -> Void
     @Environment(\.isLuminanceReduced) private var dimmed
     @State private var showsMore = false
+    @State private var asksToEnd = false
 
     var body: some View {
         ZStack {
             RoutineBackdrop(model: model, dimmed: dimmed)
                 .ignoresSafeArea()
             if model.isFinished {
-                WatchRoutineSummary(model: model) {
-                    model.close()
-                    onClose()
-                }
+                WatchRoutineSummary(model: model) { close() }
             } else if let step = model.step {
                 stepScreen(step)
             }
         }
         .onAppear { model.start() }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .mariaDebugAskToEnd)) { _ in asksToEnd = true }
+        #endif
         .confirmationDialog(Text(verbatim: model.step?.displayTitle ?? ""), isPresented: $showsMore, titleVisibility: .visible) {
             moreActions
         }
+        .toolbar {
+            // Replaces the system's close button: a tap on X never ends the routine by accident.
+            ToolbarItem(placement: .cancellationAction) {
+                Button {
+                    if model.isFinished { close() } else { asksToEnd = true }
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .accessibilityLabel(Text(verbatim: model.isFinished ? tr("Close", "Schließen") : model.routine.endTitle))
+            }
+        }
+        .background {
+            Color.clear
+                .confirmationDialog(Text(verbatim: model.routine.endQuestion), isPresented: $asksToEnd, titleVisibility: .visible) {
+                    Button(role: .destructive) { model.end() } label: { Text(verbatim: model.routine.endTitle) }
+                    Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
+                } message: {
+                    Text(verbatim: tr("What you did so far is kept.", "Was du bisher geschafft hast, bleibt gespeichert."))
+                }
+        }
+    }
+
+    private func close() {
+        model.close()
+        onClose()
     }
 
     // MARK: Layout
@@ -669,7 +695,7 @@ struct WatchRoutineView: View {
             Button { model.next() } label: { Text(verbatim: tr("Next part", "Nächster Teil")) }
         }
         Button { model.skip() } label: { Text(verbatim: tr("Skip step", "Schritt überspringen")) }
-        Button(role: .destructive) { model.end() } label: { Text(verbatim: model.routine.isPrayer ? tr("End prayer", "Gebet beenden") : tr("End routine", "Routine beenden")) }
+        Button(role: .destructive) { model.end() } label: { Text(verbatim: model.routine.endTitle) }
         Button(role: .cancel) {} label: { Text(verbatim: tr("Back", "Zurück")) }
     }
 

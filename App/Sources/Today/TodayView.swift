@@ -21,6 +21,7 @@ struct TodayView: View {
                 header(moment)
                 RoutineCard()
                 PrayersCard(day: now)
+                IncantationsCard(day: now)
                 CheckInCard()
                 if !suggestions.isEmpty {
                     heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)

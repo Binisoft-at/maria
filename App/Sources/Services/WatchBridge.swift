@@ -22,6 +22,8 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// The morning routine as JSON and the audio files it uses.
     private var routine: Data?
     private var prayers: Data?
+    private var incantations: Data?
+    /// The recordings of the morning routine and of your incantations.
     private var routineFiles: [String] = []
     /// The application context last handed to the system (this launch). The phone calls `sync` on every
     /// activation and after each clip – an unchanged context isn't sent (and doesn't wake the watch) again.
@@ -48,11 +50,17 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     @MainActor
     func syncRoutine() {
         let data = RoutineStore.shared.contextData
-        let prayers = RoutineStore.shared.prayersContextData
-        let files = RoutineAudio.names(in: RoutineStore.shared.morning, includeMusic: false)
+        let store = RoutineStore.shared
+        let prayers = store.prayersContextData
+        let incantations = store.incantationsContextData
+        var files = RoutineAudio.names(in: store.morning, includeMusic: false)
+        for incantation in store.incantations {
+            files += RoutineAudio.names(in: incantation, includeMusic: false).filter { !files.contains($0) }
+        }
         queue.async {
             self.routine = data
             self.prayers = prayers
+            self.incantations = incantations
             self.routineFiles = files
             self.flush()
         }
@@ -78,6 +86,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         if let setup, let data = try? JSONEncoder().encode(setup) { context[Self.contextKey] = data }
         if let routine { context[RoutineStore.contextKey] = routine }
         if let prayers { context[RoutineStore.prayersContextKey] = prayers }
+        if let incantations { context[RoutineStore.incantationsContextKey] = incantations }
         let snapshot = context as NSDictionary
         if lastContext?.isEqual(snapshot) != true {
             do {

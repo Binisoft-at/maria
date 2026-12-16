@@ -64,12 +64,14 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
         // The morning routine, edited on the iPhone.
         if let routine = context[RoutineStore.contextKey] as? Data {
-            // The prayer list comes with it (missing = empty on the iPhone).
+            // The prayer and incantation lists come with it (missing = empty on the iPhone).
             let prayers = context[RoutineStore.prayersContextKey] as? Data
+            let incantations = context[RoutineStore.incantationsContextKey] as? Data
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     RoutineStore.shared.apply(routine)
                     RoutineStore.shared.applyPrayers(prayers)
+                    RoutineStore.shared.applyIncantations(incantations)
                 }
             }
         }
@@ -97,6 +99,10 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             try? FileManager.default.removeItem(at: destination)
             do {
                 try FileManager.default.moveItem(at: file.fileURL, to: destination)
+                // An incantation waiting for its recording can start now.
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .mariaRoutineChanged, object: nil)
+                }
             } catch {
                 print("[Maria] Could not keep routine audio: \(error)")
             }
