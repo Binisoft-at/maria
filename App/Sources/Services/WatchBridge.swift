@@ -9,6 +9,7 @@ import MariaCore
 final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchBridge()
 
+    /// Where the names of the files the watch already has used to be kept (moved into `sentFile`).
     private static let sentKey = "watch.sentClips"
     private static let sentAudioKey = "watch.sentRoutineAudio"
     private static let contextKey = "voiceSetup"
@@ -30,6 +31,13 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     private var lastContext: NSDictionary?
     /// More clips than fit in one go (a long practice, a whole prayer list): the next ones follow as transfers finish.
     private var moreClipsWaiting = false
+    /// The files the watch already has – in memory, saved (debounced) as one small JSON file. Only used on `queue`.
+    private var sent: SentFiles?
+    private var saveScheduled = false
+    /// `ClipIndex.generation` at the last scan of the clip folder: no new clip since, nothing to look for.
+    private var scannedGeneration = -1
+    /// A transfer failed or the watch was reset: the next flush scans the folder even without new clips.
+    private var needsScan = true
 
     private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
@@ -49,28 +57,90 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     /// Call on launch and whenever the routine changed: the watch gets the routine and its audio files.
+    /// Only takes the routines (plain values) on the main thread – encoding and compressing them happens on `queue`,
+    /// so the call at launch costs nothing before the first frame.
     @MainActor
     func syncRoutine() {
-        let data = RoutineStore.shared.contextData
         let store = RoutineStore.shared
-        let prayers = store.prayersContextData
-        let incantations = store.incantationsContextData
-        var files = RoutineAudio.names(in: store.morning, includeMusic: false)
-        for incantation in store.incantations {
-            files += RoutineAudio.names(in: incantation, includeMusic: false).filter { !files.contains($0) }
-        }
+        let morning = store.morning
+        let prayerList = store.prayers
+        let incantationList = store.incantations
         queue.async {
-            self.routine = data
-            self.prayers = prayers
-            self.incantations = incantations
+            // The same data RoutineStore's `contextData`, `prayersContextData` and `incantationsContextData` give.
+            self.routine = morning.encoded()
+            self.prayers = Self.compressed(prayerList)
+            self.incantations = Self.compressed(incantationList)
+            var files = RoutineAudio.names(in: morning, includeMusic: false)
+            for incantation in incantationList {
+                files += RoutineAudio.names(in: incantation, includeMusic: false).filter { !files.contains($0) }
+            }
             self.routineFiles = files
             self.flush()
         }
     }
 
+    /// A list for the application context: JSON, compressed (the context is small); nil for an empty list.
+    private static func compressed(_ list: [Routine]) -> Data? {
+        guard !list.isEmpty, let data = RoutineStore.encodeList(list) else { return nil }
+        return try? (data as NSData).compressed(using: .lzfse) as Data
+    }
+
     /// The phone's cache was cleared – clips generated again will be sent again.
     func forgetSentClips() {
-        queue.async { UserDefaults.standard.removeObject(forKey: Self.sentKey) }
+        queue.async {
+            self.sentFiles.clips.removeAll()
+            self.needsScan = true
+            self.saveSentSoon()
+        }
+    }
+
+    // MARK: What the watch has
+
+    private struct SentFiles: Codable {
+        var clips: Set<String> = []
+        var audio: Set<String> = []
+    }
+
+    private static var sentFile: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base.appendingPathComponent("watch-sent.json")
+    }
+
+    /// Loaded on first use; the lists that used to live in UserDefaults move into the file once.
+    private var sentFiles: SentFiles {
+        get {
+            if let sent { return sent }
+            var loaded = SentFiles()
+            if let data = try? Data(contentsOf: Self.sentFile), let decoded = try? JSONDecoder().decode(SentFiles.self, from: data) {
+                loaded = decoded
+            } else {
+                let defaults = UserDefaults.standard
+                loaded.clips = Set(defaults.stringArray(forKey: Self.sentKey) ?? [])
+                loaded.audio = Set(defaults.stringArray(forKey: Self.sentAudioKey) ?? [])
+                if !loaded.clips.isEmpty || !loaded.audio.isEmpty { saveSentSoon() }
+            }
+            sent = loaded
+            return loaded
+        }
+        set { sent = newValue }
+    }
+
+    /// Hundreds of transfers finish in a row: written once, a moment after the last.
+    private func saveSentSoon() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        queue.asyncAfter(deadline: .now() + 2) {
+            self.saveScheduled = false
+            guard let sent = self.sent, let data = try? JSONEncoder().encode(sent) else { return }
+            do {
+                try data.write(to: Self.sentFile, options: .atomic)
+                UserDefaults.standard.removeObject(forKey: Self.sentKey)
+                UserDefaults.standard.removeObject(forKey: Self.sentAudioKey)
+            } catch {
+                print("[Maria] Watch transfer list not saved: \(error)")
+            }
+        }
     }
 
     // MARK: Sending
@@ -79,8 +149,11 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         guard let session, session.activationState == .activated else { return }
         guard session.isPaired, session.isWatchAppInstalled else {
             // Reinstalling the watch app starts empty – send everything again then.
-            UserDefaults.standard.removeObject(forKey: Self.sentKey)
-            UserDefaults.standard.removeObject(forKey: Self.sentAudioKey)
+            if !sentFiles.clips.isEmpty || !sentFiles.audio.isEmpty {
+                sentFiles = SentFiles()
+                saveSentSoon()
+            }
+            needsScan = true
             lastContext = nil
             return
         }
@@ -104,7 +177,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
 
     /// Incantations and music you added – sent once each; a file you replace gets a new name.
     private func sendRoutineAudio(_ session: WCSession) {
-        let sent = Set(UserDefaults.standard.stringArray(forKey: Self.sentAudioKey) ?? [])
+        let sent = sentFiles.audio
         let inFlight = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["name"] as? String })
         for name in routineFiles where !sent.contains(name) && !inFlight.contains(name) && RoutineAudio.exists(name) {
             session.transferFile(RoutineAudio.url(name), metadata: ["name": name, "kind": "routineAudio"])
@@ -112,7 +185,12 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     }
 
     private func sendClips(_ session: WCSession) {
-        let sent = Set(UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? [])
+        // Nothing generated since the last look and nothing left over: the folder (thousands of clips) isn't listed.
+        let generation = ClipIndex.shared.generation
+        guard needsScan || moreClipsWaiting || generation != scannedGeneration else { return }
+        scannedGeneration = generation
+        needsScan = false
+        let sent = sentFiles.clips
         let inFlight = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["name"] as? String })
         let keys: Set<URLResourceKey> = [.contentModificationDateKey]
         let files = (try? FileManager.default.contentsOfDirectory(at: VoiceService.cacheDirectory, includingPropertiesForKeys: Array(keys))) ?? []
@@ -138,6 +216,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         // A (re)activated session – e.g. after switching watches – gets the full context once more.
         queue.async {
             self.lastContext = nil
+            self.needsScan = true
             self.flush()
         }
     }
@@ -146,14 +225,16 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         guard let name = fileTransfer.file.metadata?["name"] as? String else { return }
         if let error {
             print("[Maria] Clip transfer failed: \(error)")
+            // Sent again with the next flush.
+            queue.async { self.needsScan = true }
             return
         }
-        let key = fileTransfer.file.metadata?["kind"] as? String == "routineAudio" ? Self.sentAudioKey : Self.sentKey
+        let isAudio = fileTransfer.file.metadata?["kind"] as? String == "routineAudio"
         queue.async {
-            var sent = UserDefaults.standard.stringArray(forKey: key) ?? []
-            if !sent.contains(name) {
-                sent.append(name)
-                UserDefaults.standard.set(sent, forKey: key)
+            if isAudio {
+                if self.sentFiles.audio.insert(name).inserted { self.saveSentSoon() }
+            } else {
+                if self.sentFiles.clips.insert(name).inserted { self.saveSentSoon() }
             }
             if self.moreClipsWaiting, session.outstandingFileTransfers.count < Self.maxQueued / 2 {
                 self.sendClips(session)

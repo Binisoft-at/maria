@@ -2,14 +2,41 @@ import Foundation
 import UserNotifications
 import MariaCore
 
-/// Local notifications: reminders and the end of a focus block.
+/// What a Maria notification is about – its `filterCriteria`, so a Focus filter (`MariaFocusFilter`) can let some
+/// through and hold others back, and its thread in Notification Center.
+enum MariaNotificationKind: String {
+    /// A practice reminder you set up.
+    case reminder
+    /// The morning routine's wake-up call.
+    case routine
+    /// The end of a focus block: time for the break.
+    case focus
+
+    var threadIdentifier: String { "maria.\(rawValue)" }
+
+    /// How the system ranks it in the notification summary and the stack.
+    var relevanceScore: Double {
+        switch self {
+        case .routine: return 1.0
+        case .focus: return 0.8
+        case .reminder: return 0.4
+        }
+    }
+}
+
+/// Local notifications: reminders, the morning routine and the end of a focus block – each with "in 10 minutes".
 @MainActor
 final class NotificationService: NSObject {
     static let shared = NotificationService()
-    static let startCategory = "maria.start"
-    static let startAction = "maria.start.now"
-    static let routineCategory = "maria.routine"
-    static let routineAction = "maria.routine.start"
+    nonisolated static let startCategory = "maria.start"
+    nonisolated static let startAction = "maria.start.now"
+    nonisolated static let routineCategory = "maria.routine"
+    nonisolated static let routineAction = "maria.routine.start"
+    nonisolated static let focusCategory = "maria.focus"
+    /// "In 10 minutes": the same notification again later – nothing starts.
+    nonisolated static let snoozeAction = "maria.snooze"
+    nonisolated static let snoozeMinutes = 10
+    private nonisolated static let snoozePrefix = "maria.snooze."
     private static let routinePrefix = "maria.routine."
     private static let focusID = "maria.focus.end"
 
@@ -25,11 +52,19 @@ final class NotificationService: NSObject {
 
     func configure() {
         center.delegate = self
-        let start = UNNotificationAction(identifier: Self.startAction, title: String(localized: "Start now"), options: [.foreground])
-        let category = UNNotificationCategory(identifier: Self.startCategory, actions: [start], intentIdentifiers: [], options: [])
-        let startRoutine = UNNotificationAction(identifier: Self.routineAction, title: tr("Start", "Starten"), options: [.foreground])
-        let routine = UNNotificationCategory(identifier: Self.routineCategory, actions: [startRoutine], intentIdentifiers: [], options: [])
-        center.setNotificationCategories([category, routine])
+        let snooze = UNNotificationAction(identifier: Self.snoozeAction, title: tr("In 10 minutes", "In 10 Minuten"), options: [],
+                                          icon: UNNotificationActionIcon(systemImageName: "clock.arrow.circlepath"))
+        let start = UNNotificationAction(identifier: Self.startAction, title: String(localized: "Start now"), options: [.foreground],
+                                         icon: UNNotificationActionIcon(systemImageName: "play.fill"))
+        let startBreak = UNNotificationAction(identifier: Self.startAction, title: tr("Start the break", "Pause starten"), options: [.foreground],
+                                              icon: UNNotificationActionIcon(systemImageName: "cup.and.saucer.fill"))
+        let startRoutine = UNNotificationAction(identifier: Self.routineAction, title: tr("Start", "Starten"), options: [.foreground],
+                                                icon: UNNotificationActionIcon(systemImageName: "sunrise.fill"))
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: Self.startCategory, actions: [start, snooze], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: Self.routineCategory, actions: [startRoutine, snooze], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: Self.focusCategory, actions: [startBreak, snooze], intentIdentifiers: [], options: []),
+        ])
     }
 
     @discardableResult
@@ -44,6 +79,15 @@ final class NotificationService: NSObject {
     /// The user said no to notifications for Maria (Settings shows how to turn them back on).
     func isDenied() async -> Bool {
         await center.notificationSettings().authorizationStatus == .denied
+    }
+
+    /// Thread, Focus-filter criteria, ranking – the same for every notification of a kind. "Active" (not Time
+    /// Sensitive): Maria has no Time Sensitive entitlement; the morning routine can ring as an alarm instead.
+    private static func tag(_ content: UNMutableNotificationContent, as kind: MariaNotificationKind) {
+        content.threadIdentifier = kind.threadIdentifier
+        content.filterCriteria = kind.rawValue
+        content.interruptionLevel = .active
+        content.relevanceScore = kind.relevanceScore
     }
 
     /// A reminder as plain values – taken on the main actor right away, so a reminder deleted
@@ -100,6 +144,7 @@ final class NotificationService: NSObject {
                 content.sound = .default
                 content.categoryIdentifier = Self.startCategory
                 content.userInfo = ["practice": reminder.practiceID]
+                Self.tag(content, as: .reminder)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
                 let request = UNNotificationRequest(identifier: "maria.reminder.\(reminder.id.uuidString).\(day)", content: content, trigger: trigger)
                 try? await center.add(request)
@@ -107,7 +152,8 @@ final class NotificationService: NSObject {
         }
     }
 
-    /// The morning routine's reminder: one repeating notification per chosen weekday (or one for every day).
+    /// The morning routine's reminder: one repeating notification per chosen weekday (or one for every day) – or,
+    /// with "As alarm" on this iPhone, an AlarmKit alarm instead (never both).
     func rescheduleRoutine(_ routine: Routine) async {
         routineGeneration += 1
         let generation = routineGeneration
@@ -125,6 +171,9 @@ final class NotificationService: NSObject {
         let pending = await center.pendingNotificationRequests()
         let old = pending.map(\.identifier).filter { $0.hasPrefix(Self.routinePrefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
+        // The alarm is set (or taken away) first; while it rings for the routine, no notification is scheduled.
+        await RoutineAlarm.apply(routine)
+        guard !RoutineAlarm.replacesNotification else { return }
         let reminder = routine.reminder
         guard reminder.isEnabled, !routine.activeSteps.isEmpty else { return }
         _ = await requestAuthorization()
@@ -141,9 +190,25 @@ final class NotificationService: NSObject {
             content.sound = .default
             content.categoryIdentifier = Self.routineCategory
             content.userInfo = ["route": "routine"]
+            Self.tag(content, as: .routine)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
             let request = UNNotificationRequest(identifier: "\(Self.routinePrefix)\(day)", content: content, trigger: trigger)
             try? await center.add(request)
+        }
+    }
+
+    /// The routine started (from anywhere): its wake-up notifications already shown and a snoozed one still to come
+    /// are taken away.
+    func routineStarted() {
+        center.getDeliveredNotifications { delivered in
+            let ids = delivered.map(\.request.identifier).filter {
+                $0.hasPrefix("maria.routine.") || $0.hasPrefix("maria.snooze.maria.routine.")
+            }
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        }
+        center.getPendingNotificationRequests { pending in
+            let ids = pending.map(\.identifier).filter { $0.hasPrefix("maria.snooze.maria.routine.") }
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         }
     }
 
@@ -160,12 +225,25 @@ final class NotificationService: NSObject {
         content.title = isLong ? String(localized: "Time for a long break") : String(localized: "Time for a short break")
         content.body = isLong ? String(localized: "100 minutes of work done. 16 min Ultra-Rest + workout.") : String(localized: "50 minutes of work done. 8 min Ultra-Rest + workout.")
         content.sound = .default
-        content.categoryIdentifier = Self.startCategory
+        content.categoryIdentifier = Self.focusCategory
         content.userInfo = ["practice": practiceID]
+        Self.tag(content, as: .focus)
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: Self.focusID, content: content, trigger: trigger))
         // Stopped while the request was being added: take it out again.
         if generation != focusGeneration { removeFocusRequest() }
+    }
+
+    /// True once the focus block's break call is queued – waits up to `timeout` for it (`FocusTimer.start` schedules
+    /// it in a task; an intent that started the block returns only then, as the app may be suspended right after).
+    func waitForFocusEnd(timeout: TimeInterval = 2) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            let pending = await center.pendingNotificationRequests()
+            if pending.contains(where: { $0.identifier == Self.focusID }) { return true }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        } while Date() < deadline
+        return false
     }
 
     func cancelFocus() {
@@ -174,29 +252,64 @@ final class NotificationService: NSObject {
     }
 
     private func removeFocusRequest() {
-        center.removePendingNotificationRequests(withIdentifiers: [Self.focusID])
+        // A break call put off with "in 10 minutes" belongs to the old block too.
+        center.removePendingNotificationRequests(withIdentifiers: [Self.focusID, Self.snoozePrefix + Self.focusID])
+    }
+
+    /// The same notification once more in `snoozeMinutes` (replacing an earlier snooze of it). Nothing starts.
+    nonisolated private static func snooze(_ request: UNNotificationRequest, center: UNUserNotificationCenter, completion: @escaping () -> Void) {
+        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
+            completion()
+            return
+        }
+        let original = request.identifier.hasPrefix(snoozePrefix) ? String(request.identifier.dropFirst(snoozePrefix.count)) : request.identifier
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(snoozeMinutes * 60), repeats: false)
+        center.add(UNNotificationRequest(identifier: snoozePrefix + original, content: content, trigger: trigger)) { error in
+            if let error { print("[Maria] Snooze failed: \(error)") }
+            completion()
+        }
     }
 }
 
 extension NotificationService: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound, .list])
+        let category = notification.request.content.categoryIdentifier
+        Task { @MainActor in
+            let app = IntentBridge.app
+            // The routine is already running: its wake-up call has nothing to add.
+            if category == NotificationService.routineCategory, let routine = app?.routine, routine.phase == .running {
+                completionHandler([])
+                return
+            }
+            // A session is playing: no banner or sound over the guidance – the call waits in Notification Center.
+            if app?.player?.isActive == true || app?.routine?.isActive == true {
+                completionHandler([.list])
+                return
+            }
+            completionHandler([.banner, .sound, .list])
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        let practiceID = response.notification.request.content.userInfo["practice"] as? String ?? ""
-        let route = response.notification.request.content.userInfo["route"] as? String ?? ""
-        let dismissed = response.actionIdentifier == UNNotificationDismissActionIdentifier
-        // Works even when the tap launched the app: RootView picks this up as soon as it appears.
-        Task { @MainActor in
-            if !practiceID.isEmpty, !dismissed {
-                PendingLaunch.practiceID = practiceID
-                NotificationCenter.default.post(name: .mariaLaunchPractice, object: nil)
-            } else if !route.isEmpty, !dismissed {
-                PendingLaunch.route = route
-                NotificationCenter.default.post(name: .mariaLaunchRoute, object: nil)
+        let request = response.notification.request
+        switch response.actionIdentifier {
+        case UNNotificationDismissActionIdentifier:
+            completionHandler()
+        case NotificationService.snoozeAction:
+            NotificationService.snooze(request, center: center, completion: completionHandler)
+        default:
+            // A tap on the notification, "Start now", "Start the break" or "Start".
+            let practiceID = request.content.userInfo["practice"] as? String ?? ""
+            let route = request.content.userInfo["route"] as? String ?? ""
+            // Works even when the tap launched the app: RootView picks this up as soon as it appears.
+            Task { @MainActor in
+                if !practiceID.isEmpty {
+                    IntentBridge.launch(practiceID: practiceID)
+                } else if !route.isEmpty {
+                    IntentBridge.launch(route: route)
+                }
             }
+            completionHandler()
         }
-        completionHandler()
     }
 }

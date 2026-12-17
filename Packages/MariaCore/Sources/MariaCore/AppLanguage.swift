@@ -12,12 +12,24 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public static let overrideKey = "maria.language"
 
-    /// The language in use right now.
+    /// The language in use right now. Asked for every `tr()` – dozens of times per screen – so it is worked out once
+    /// and kept until `chosen` changes (or `reload()` is called).
     public static var current: AppLanguage {
+        LanguageCache.shared.value(resolve)
+    }
+
+    /// The choice as stored right now (no cache).
+    static func resolve() -> AppLanguage {
         if let raw = UserDefaults.standard.string(forKey: overrideKey), let chosen = AppLanguage(rawValue: raw) {
             return chosen
         }
         return deviceDefault
+    }
+
+    /// Forgets the kept language: the next `current` reads the setting again – e.g. after the device's languages
+    /// changed while the app was running, or after `maria.language` was written without `chosen`.
+    public static func reload() {
+        LanguageCache.shared.invalidate()
     }
 
     /// German if any of the device's preferred languages is German, otherwise English.
@@ -34,6 +46,7 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable, Identifiable {
             } else {
                 UserDefaults.standard.removeObject(forKey: overrideKey)
             }
+            LanguageCache.shared.invalidate()
         }
     }
 
@@ -73,6 +86,29 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable, Identifiable {
 /// Picks the English or German text for the current language (for texts that live in MariaCore).
 public func tr(_ en: String, _ de: String) -> String {
     AppLanguage.current == .de ? de : en
+}
+
+/// `AppLanguage.current`, worked out once. Thread-safe: `tr()` runs on the main thread and in background work alike.
+final class LanguageCache: @unchecked Sendable {
+    static let shared = LanguageCache()
+
+    private let lock = NSLock()
+    private var cached: AppLanguage?
+
+    func value(_ make: () -> AppLanguage) -> AppLanguage {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached { return cached }
+        let fresh = make()
+        cached = fresh
+        return fresh
+    }
+
+    func invalidate() {
+        lock.lock()
+        cached = nil
+        lock.unlock()
+    }
 }
 
 enum NumberWords {

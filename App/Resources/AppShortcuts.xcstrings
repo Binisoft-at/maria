@@ -1,0 +1,251 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Breathe with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Atme mit ${applicationName}",
+              "Atmen mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Check in with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Check-in mit ${applicationName}",
+              "Einchecken mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Focus with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Fokussieren mit ${applicationName}",
+              "Konzentrieren mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Good morning ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Guten Morgen ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "How long did I meditate today in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Wie lange habe ich heute mit ${applicationName} meditiert",
+              "Wie lange habe ich heute in ${applicationName} meditiert"
+            ]
+          }
+        }
+      }
+    },
+    "Log my mood as ${mood} in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Trag meine Stimmung als ${mood} in ${applicationName} ein",
+              "Meine Stimmung ist ${mood} in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Log my mood in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Trag meine Stimmung in ${applicationName} ein",
+              "Stimmung in ${applicationName} eintragen"
+            ]
+          }
+        }
+      }
+    },
+    "Play ${practice} with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiele ${practice} mit ${applicationName}",
+              "${practice} mit ${applicationName} abspielen"
+            ]
+          }
+        }
+      }
+    },
+    "Pray ${routine} with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Bete ${routine} mit ${applicationName}",
+              "${routine} mit ${applicationName} beten"
+            ]
+          }
+        }
+      }
+    },
+    "Show my mindful minutes in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeig meine Achtsamkeitsminuten in ${applicationName}",
+              "Achtsamkeitsminuten heute in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start ${practice} in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte ${practice} in ${applicationName}",
+              "${practice} in ${applicationName} starten"
+            ]
+          }
+        }
+      }
+    },
+    "Start ${routine} with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte ${routine} mit ${applicationName}",
+              "${routine} mit ${applicationName} starten"
+            ]
+          }
+        }
+      }
+    },
+    "Start a break in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte eine Pause in ${applicationName}",
+              "Mach eine Pause mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start a breathing exercise in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte eine Atemübung in ${applicationName}",
+              "Atemübung in ${applicationName} starten"
+            ]
+          }
+        }
+      }
+    },
+    "Start a check-in in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte einen Check-in in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start a focus block in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte einen Fokusblock in ${applicationName}",
+              "Fokusblock in ${applicationName} starten"
+            ]
+          }
+        }
+      }
+    },
+    "Start my morning routine in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte meine Morgenroutine in ${applicationName}",
+              "Morgenroutine in ${applicationName} starten"
+            ]
+          }
+        }
+      }
+    },
+    "Start the morning routine with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte die Morgenroutine mit ${applicationName}",
+              "Morgenroutine mit ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Take an Ultra-Rest break with ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mach eine Ultra-Rest-Pause mit ${applicationName}",
+              "Ultra-Rest-Pause in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
