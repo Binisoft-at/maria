@@ -21,7 +21,33 @@ struct WatchRootView: View {
     /// Bumped when a routine or a recording arrived from the iPhone – an incantation may be playable now.
     @State private var routineTick = 0
 
+    /// A run takes the place of the home screen – no sheet or full-screen cover, so there is no system close button
+    /// that could end it by accident, and the time stays visible top right. Back home when it is closed.
     var body: some View {
+        Group {
+            if let model = routineRun {
+                NavigationStack {
+                    WatchRoutineView(model: model) { routineRun = nil }
+                }
+                .id(model.id)
+                .transition(.opacity)
+            } else if let model = session {
+                NavigationStack {
+                    WatchSessionView(model: model, onClose: { session = nil }, onAgain: { again(model) })
+                }
+                // "Again" brings a new model: a new run with its own pages and start.
+                .id(model.id)
+                .transition(.opacity)
+            } else {
+                home
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: routineRun?.id)
+        .animation(.easeInOut(duration: 0.3), value: session?.id)
+    }
+
+    private var home: some View {
         NavigationStack {
             List {
                 // The morning routine first: one tap starts it (check steps run right away).
@@ -176,17 +202,6 @@ struct WatchRootView: View {
             .onReceive(NotificationCenter.default.publisher(for: .mariaRoutineChanged)) { _ in routineTick += 1 }
             // Asks once for the pulse during sessions (before the first one, not in the middle of it).
             .task { await HeartRateMonitor.requestAuthorizationIfNeeded() }
-            .fullScreenCover(item: $session) { model in
-                WatchRunContainer {
-                    WatchSessionView(model: model, onClose: { session = nil }, onAgain: { again(model) })
-                }
-            }
-        }
-        // On the stack, not the list: the list already presents sessions.
-        .fullScreenCover(item: $routineRun) { model in
-            WatchRunContainer {
-                WatchRoutineView(model: model) { routineRun = nil }
-            }
         }
     }
 
@@ -701,15 +716,5 @@ struct WatchLibraryView: View {
             }
         }
         .navigationTitle("Library")
-    }
-}
-
-/// A running session or routine: full screen, in its own navigation stack – so the watch shows the time top right
-/// and the run its own close button top left, which asks before ending.
-struct WatchRunContainer<Content: View>: View {
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        NavigationStack { content }
     }
 }

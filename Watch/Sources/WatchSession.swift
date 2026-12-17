@@ -306,30 +306,12 @@ struct WatchSessionView: View {
     let onClose: () -> Void
     /// The same session once more, straight from the summary.
     var onAgain: (() -> Void)? = nil
+    @State private var page: WatchRunPage = .main
     @State private var asksToEnd = false
 
+    /// The session on the middle page alone; pause and end one swipe to the right (no close button – ending
+    /// always asks first).
     var body: some View {
-        content
-            .toolbar {
-                // Replaces the system's close button: a tap on X never ends the session by accident.
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        if model.isFinished { onClose() } else { asksToEnd = true }
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel(Text(verbatim: model.isFinished ? tr("Close", "Schließen") : tr("End", "Beenden")))
-                }
-            }
-            .confirmationDialog(Text(verbatim: tr("End the session?", "Übung beenden?")), isPresented: $asksToEnd, titleVisibility: .visible) {
-                Button(role: .destructive) { model.finish(completed: false) } label: { Text(verbatim: tr("End", "Beenden")) }
-                Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
-            } message: {
-                Text(verbatim: tr("The time so far is kept.", "Die Zeit bis jetzt bleibt gespeichert."))
-            }
-    }
-
-    private var content: some View {
         let palette = model.spec.palette
         return ZStack {
             PracticeArt(seed: model.spec.id, palette: palette, motif: model.spec.artMotif, showsOrb: false)
@@ -337,90 +319,142 @@ struct WatchSessionView: View {
             Color.black.opacity(0.28).ignoresSafeArea()
             if model.isFinished {
                 WatchSessionSummary(model: model, onClose: onClose, onAgain: onAgain)
-            } else if let count = model.countdown {
-                VStack(spacing: 4) {
-                    Text("\(count)")
-                        .font(.system(size: 64, weight: .light, design: .rounded))
-                        .monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                        .animation(.easeOut(duration: 0.25), value: count)
-                    Text(BreathPhase.inhale.title)
-                        .font(.caption)
-                        .opacity(0.8)
-                }
-                .foregroundStyle(.white)
             } else {
-                VStack(spacing: 6) {
-                    if let breath = model.breath {
-                        Circle()
-                            .fill(.white.opacity(0.25))
-                            .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
-                            // 96 pt where there is room; smaller on 40 / 41 mm when a line is shown, so the
-                            // buttons below stay on screen.
-                            .aspectRatio(1, contentMode: .fit)
-                            .frame(minWidth: 60, maxWidth: 96, minHeight: 60, maxHeight: 96)
-                            .scaleEffect(breath.orbScale)
-                            .animation(.easeInOut(duration: 0.15), value: breath.orbScale)
-                            .overlay(
-                                Text(breath.phase.title)
-                                    .font(.system(.headline, design: .rounded))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.6)
-                                    .padding(.horizontal, 6)
-                            )
-                    } else {
-                        Text(model.segment?.title ?? "")
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                        Text(TimeCode.clock(model.segmentRemaining))
-                            .font(.system(size: 34, weight: .light, design: .rounded))
-                            .monospacedDigit()
-                    }
-                    if !model.line.isEmpty {
-                        Text(model.line)
-                            .font(.caption2)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(3)
-                            .opacity(0.85)
-                    }
-                    HStack {
-                        Button {
-                            model.togglePause()
-                        } label: {
-                            Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
-                        }
-                        .buttonStyle(.glass)
-                        .accessibilityLabel(Text(verbatim: model.isPaused ? tr("Resume", "Fortsetzen") : tr("Pause", "Pause")))
-                        Button {
-                            asksToEnd = true
-                        } label: {
-                            Image(systemName: "stop.fill")
-                        }
-                        .buttonStyle(.glass)
-                        .accessibilityLabel(Text(verbatim: tr("End", "Beenden")))
-                    }
-                    HStack(spacing: 6) {
-                        if model.isPaused {
-                            Text(verbatim: tr("Paused", "Pausiert"))
-                                .fontWeight(.semibold)
-                        } else if let pulse = model.pulse {
-                            Label {
-                                Text(verbatim: "\(pulse)")
-                            } icon: {
-                                Image(systemName: "heart.fill").foregroundStyle(.red)
-                            }
-                            .labelStyle(.titleAndIcon)
-                        }
-                        Text(verbatim: "−" + TimeCode.clock(model.remaining))
-                    }
-                    .font(.caption2.monospacedDigit())
-                    .opacity(0.75)
+                TabView(selection: $page) {
+                    controlsPage
+                        .tag(WatchRunPage.controls)
+                    main
+                        .tag(WatchRunPage.main)
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 4)
+                .tabViewStyle(.page)
             }
         }
         .onAppear { model.start() }
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .mariaDebugShowPage)) { note in
+            page = WatchRunPage.debug(note.object as? String)
+        }
+        #endif
+        .confirmationDialog(Text(verbatim: tr("End the session?", "Übung beenden?")), isPresented: $asksToEnd, titleVisibility: .visible) {
+            Button(role: .destructive) { model.finish(completed: false) } label: { Text(verbatim: tr("End", "Beenden")) }
+            Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
+        } message: {
+            Text(verbatim: tr("The time so far is kept.", "Die Zeit bis jetzt bleibt gespeichert."))
+        }
+    }
+
+    // MARK: The session (middle page)
+
+    @ViewBuilder
+    private var main: some View {
+        if let count = model.countdown {
+            VStack(spacing: 4) {
+                Text("\(count)")
+                    .font(.system(size: 64, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.easeOut(duration: 0.25), value: count)
+                Text(BreathPhase.inhale.title)
+                    .font(.caption)
+                    .opacity(0.8)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(spacing: 6) {
+                Spacer(minLength: 0)
+                if let breath = model.breath {
+                    // The orb takes the room the buttons had: as big as the screen allows.
+                    Circle()
+                        .fill(.white.opacity(0.25))
+                        .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(minWidth: 70, maxWidth: 124, minHeight: 70, maxHeight: 124)
+                        .scaleEffect(breath.orbScale)
+                        .animation(.easeInOut(duration: 0.15), value: breath.orbScale)
+                        .overlay(
+                            Text(breath.phase.title)
+                                .font(.system(.title3, design: .rounded).weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .padding(.horizontal, 8)
+                        )
+                } else {
+                    Text(model.segment?.title ?? "")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    Text(TimeCode.clock(model.segmentRemaining))
+                        .font(.system(size: 48, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                if !model.line.isEmpty {
+                    Text(model.line)
+                        .font(.caption2)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .opacity(0.85)
+                }
+                Spacer(minLength: 0)
+                footer
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
+            .overlay {
+                // Paused: one tap on the word goes on.
+                if model.isPaused {
+                    Button { model.togglePause() } label: {
+                        Label {
+                            Text(verbatim: tr("Paused", "Pausiert"))
+                        } icon: {
+                            Image(systemName: "play.fill")
+                        }
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(.black.opacity(0.6)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: tr("Resume", "Fortsetzen")))
+                }
+            }
+        }
+    }
+
+    /// Pulse and the time left – small, under everything.
+    private var footer: some View {
+        HStack(spacing: 6) {
+            if let pulse = model.pulse {
+                Label {
+                    Text(verbatim: "\(pulse)")
+                } icon: {
+                    Image(systemName: "heart.fill").foregroundStyle(.red)
+                }
+                .labelStyle(.titleAndIcon)
+            }
+            Text(verbatim: "−" + TimeCode.clock(model.remaining))
+        }
+        .font(.caption2.monospacedDigit())
+        .opacity(0.75)
+    }
+
+    // MARK: Controls (left page)
+
+    private var controlsPage: some View {
+        HStack(spacing: 8) {
+            WatchRunControl(title: tr("End", "Beenden"), symbol: "xmark", tint: .red) { asksToEnd = true }
+            WatchRunControl(title: model.isPaused ? tr("Resume", "Weiter") : tr("Pause", "Pause"),
+                            symbol: model.isPaused ? "play.fill" : "pause.fill", tint: .yellow) {
+                model.togglePause()
+                withAnimation(.easeInOut(duration: 0.3)) { page = .main }
+            }
+            .disabled(model.countdown != nil)
+        }
+        .padding(.horizontal, 4)
+        .frame(maxHeight: .infinity)
     }
 }
 

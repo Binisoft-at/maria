@@ -274,7 +274,8 @@ struct IncantationsCard: View {
                        done: incantations.filter { done.contains($0.logID) }.count,
                        onAll: { app.sheet = .incantations }) { incantation in
                 RitualCapsule(title: incantation.displayTitle, seconds: incantation.estimatedSeconds,
-                              done: done.contains(incantation.logID), isNext: false, tint: Color(hex: 0xC8553D)) {
+                              done: done.contains(incantation.logID), isNext: false, tint: Color(hex: 0xC8553D),
+                              isVisible: !app.isRoutinePresented) {
                     app.startRoutine(context: context, id: incantation.id)
                 }
                 .accessibilityHint(Text(verbatim: tr("Plays the incantation", "Spielt die Incantation ab")))

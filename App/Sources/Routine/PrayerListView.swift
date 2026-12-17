@@ -425,7 +425,8 @@ struct PrayersCard: View {
                        done: prayers.filter { done.contains($0.logID) }.count,
                        onAll: { app.sheet = .prayers }) { prayer in
                 RitualCapsule(title: RitualCapsule.shortTitle(prayer.displayTitle), seconds: prayer.estimatedSeconds,
-                              done: done.contains(prayer.logID), isNext: prayer.id == next, tint: Color.accentColor) {
+                              done: done.contains(prayer.logID), isNext: prayer.id == next, tint: Color.accentColor,
+                              isVisible: !app.isRoutinePresented) {
                     app.startRoutine(context: context, id: prayer.id)
                 }
                 .accessibilityHint(Text(verbatim: tr("Starts the prayer", "Startet das Gebet")))

@@ -292,7 +292,11 @@ struct RitualCapsule: View {
     /// The one to do next – its mark is filled.
     let isNext: Bool
     let tint: Color
+    /// False while the run covers Today: the check mark waits to land until you are back and can see it.
+    var isVisible = true
     let action: () -> Void
+    @State private var landed = 0
+    @State private var landsWhenVisible = false
 
     var body: some View {
         Button(action: action) {
@@ -300,6 +304,8 @@ struct RitualCapsule: View {
                 Image(systemName: done ? "checkmark" : "play.fill")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(isNext ? Color.white : tint))
+                    .contentTransition(.symbolEffect(.replace))
+                    .symbolEffect(.bounce, value: landed)
                     .frame(width: 24, height: 24)
                     .background(Circle().fill(done ? Color.clear : tint.opacity(isNext ? 1 : 0.14)))
                     .overlay(Circle().strokeBorder(.secondary.opacity(done ? 0.4 : 0), lineWidth: 1))
@@ -320,6 +326,24 @@ struct RitualCapsule: View {
         .glassEffect(.regular.interactive(), in: .capsule)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: title + (done ? ", " + tr("done today", "heute erledigt") : "")))
+        // Done today: the check mark lands with a small bounce and a tap on the wrist – once you see it.
+        .sensoryFeedback(.success, trigger: landed)
+        .onChange(of: done) { old, new in
+            guard new, !old else { return }
+            if isVisible { land() } else { landsWhenVisible = true }
+        }
+        .onChange(of: isVisible) { _, visible in
+            guard visible, landsWhenVisible else { return }
+            landsWhenVisible = false
+            land()
+        }
+    }
+
+    private func land() {
+        // After the cover has slid away.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            withAnimation(.snappy) { landed += 1 }
+        }
     }
 
     /// "Dawn · Morning prayer" → "Dawn": a rail shows the short name.

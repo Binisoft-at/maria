@@ -50,6 +50,10 @@ struct RoutineCard: View {
                                 .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFE29A), Color(hex: 0xFF7A3D)], startPoint: .top, endPoint: .bottom))
                             Text(verbatim: "\(streak)")
                                 .font(.timer(17, weight: .semibold))
+                                .monospacedDigit()
+                                // A new day in the streak counts up instead of jumping.
+                                .contentTransition(.numericText(value: Double(streak)))
+                                .animation(.snappy, value: streak)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
