@@ -76,15 +76,17 @@ enum RoutineAlarm {
     }
 
     /// Sets the alarm for the routine's reminder – or takes it away (reminder off, "As alarm" off, no permission).
-    /// Called by `NotificationService.rescheduleRoutine`, which schedules the notification only when this doesn't ring.
-    static func apply(_ routine: Routine) async {
+    /// True when the alarm is set and rings for the routine. Called by `NotificationService.rescheduleRoutine`, which
+    /// schedules the notification only when this returns false – also when AlarmKit refused the alarm.
+    @discardableResult
+    static func apply(_ routine: Routine) async -> Bool {
         #if os(iOS) && canImport(AlarmKit)
         let reminder = routine.reminder
         let wanted = replacesNotification && reminder.isEnabled && !routine.activeSteps.isEmpty
         guard wanted else {
             // AlarmKit is only touched on a device that ever used "As alarm".
             if isEnabled || UserDefaults.standard.string(forKey: alarmIDKey) != nil { cancelAll() }
-            return
+            return false
         }
         let title = routine.displayTitle
         let signature = "\(reminder.hour):\(reminder.minute)|\(reminder.weekdays.map(String.init).joined(separator: ","))|\(title)|\(AppLanguage.current.rawValue)"
@@ -92,7 +94,7 @@ enum RoutineAlarm {
         if UserDefaults.standard.string(forKey: signatureKey) == signature,
            let stored = UserDefaults.standard.string(forKey: alarmIDKey),
            scheduled.contains(where: { $0.id.uuidString == stored }) {
-            return
+            return true
         }
         cancelAll()
         do {
@@ -100,10 +102,14 @@ enum RoutineAlarm {
             _ = try await AlarmManager.shared.schedule(id: id, configuration: configuration(reminder: reminder, title: title))
             UserDefaults.standard.set(id.uuidString, forKey: alarmIDKey)
             UserDefaults.standard.set(signature, forKey: signatureKey)
+            return true
         } catch {
             print("[Maria] Routine alarm not set: \(error)")
             UserDefaults.standard.removeObject(forKey: signatureKey)
+            return false
         }
+        #else
+        return false
         #endif
     }
 

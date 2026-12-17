@@ -96,8 +96,12 @@ enum VoicePrefetch {
 
         var generated = false
         for job in todo {
-            // A session is starting or running: it gets ElevenLabs to itself.
-            guard !Task.isCancelled, app.player == nil, app.routine == nil else { break }
+            // A session is starting or running: it gets ElevenLabs to itself – the rest follows on the next activation
+            // (not only after the quiet period).
+            guard !Task.isCancelled, app.player == nil, app.routine == nil else {
+                lastSignature = nil
+                break
+            }
             let result = await voice.prepare(job.items, voiceID: job.voiceID, parallel: 1) { _ in }
             generated = true
             // Offline, quota used up or key rejected: try again next time (a changed journal, or after the quiet

@@ -410,6 +410,10 @@ struct CheckInView: View {
         let made = CheckIn.recommend(current, catalog: CheckInStore.catalog(practices))
         result = made
         CheckInStore.save(CheckInRecord(date: Date(), answers: current, result: made))
+        #if os(iOS)
+        // As State of Mind in Apple Health – only with the switch in Settings on.
+        Task { await HealthService.shared.saveCheckIn(current) }
+        #endif
         Haptics.play(.success)
     }
 

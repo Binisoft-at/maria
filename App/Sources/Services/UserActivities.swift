@@ -10,14 +10,14 @@ import MariaCore
 /// Both activity types are declared in the Info.plist (`NSUserActivityTypes`) of the iPhone and the Mac app.
 @MainActor
 enum MariaActivity {
-    static let practiceType = activityType("practice")
-    static let routineType = activityType("routine")
+    nonisolated static let practiceType = activityType("practice")
+    nonisolated static let routineType = activityType("routine")
 
     private static let idKey = "id"
     private static var current: NSUserActivity?
 
     /// The declared type with this suffix – the bundle id comes from the build settings, never from code.
-    private static func activityType(_ suffix: String) -> String {
+    nonisolated private static func activityType(_ suffix: String) -> String {
         let declared = (Bundle.main.object(forInfoDictionaryKey: "NSUserActivityTypes") as? [String]) ?? []
         if let match = declared.first(where: { $0.hasSuffix("." + suffix) }) { return match }
         return AppConfig.bundleIdentifier + "." + suffix
@@ -25,9 +25,13 @@ enum MariaActivity {
 
     // MARK: Telling the system
 
-    /// A practice started (PlayerModel).
+    /// A practice started (AppModel.play). One without an id (a breathing session or a timer from a sheet) ends the
+    /// activity of what ran before.
     static func beginPractice(id: String, title: String) {
-        guard !id.isEmpty, IntentBridge.isRealRun else { return }
+        guard !id.isEmpty, IntentBridge.isRealRun else {
+            end()
+            return
+        }
         let activity = NSUserActivity(activityType: practiceType)
         activity.title = title
         activity.userInfo = [idKey: id]
@@ -41,7 +45,7 @@ enum MariaActivity {
         become(activity)
     }
 
-    /// The morning routine, a prayer or an incantation started (RoutineRunModel).
+    /// The morning routine, a prayer or an incantation started (AppModel.startRoutine).
     static func beginRoutine(_ routine: Routine) {
         guard IntentBridge.isRealRun else { return }
         let isMorning = routine.id == Routine.morningID

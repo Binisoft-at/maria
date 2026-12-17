@@ -34,7 +34,12 @@ final class PlayerModel: Identifiable {
     private(set) var voiceChoice: VoiceChoice
     private(set) var soundscape: Soundscape
     var moodBefore: Int = 0
-    var moodAfter: Int = 0 { didSet { updateLog() } }
+    var moodAfter: Int = 0 {
+        didSet {
+            updateLog()
+            if moodAfter != oldValue { saveMoodToHealth() }
+        }
+    }
     var note: String = "" { didSet { updateLog() } }
     var eyesClosed = false
     /// "Show spoken words" in the player menu is remembered like the switch in Settings.
@@ -576,6 +581,18 @@ final class PlayerModel: Identifiable {
             self.saveTask = nil
             try? self.context.save()
         }
+    }
+
+    /// The mood after the session as State of Mind in Apple Health (only with the switch in Settings on) – one sample
+    /// per session, replaced when the mood is changed.
+    private func saveMoodToHealth() {
+        #if os(iOS)
+        guard let log, (1...5).contains(moodAfter) else { return }
+        let mood = moodAfter
+        let syncID = "maria.mood.\(log.uuid.uuidString).after"
+        let spiritual = baseSpec.kind == .prayer
+        Task { await HealthService.shared.saveMood(mood, date: Date(), syncID: syncID, spiritual: spiritual) }
+        #endif
     }
 
     /// Writes a pending mood/note change right away (closing the player, "Again").

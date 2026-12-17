@@ -119,7 +119,12 @@ final class RoutineRunModel: Identifiable {
     private(set) var previousBest = RoutineBests()
     private(set) var streak = 0
     private(set) var didLog = false
-    var moodAfter = 0 { didSet { updateLog() } }
+    var moodAfter = 0 {
+        didSet {
+            updateLog()
+            if moodAfter != oldValue { saveMoodToHealth() }
+        }
+    }
     var note = "" { didSet { updateLog(debounced: true) } }
     #if DEBUG
     /// Screenshot mode: a made-up pulse curve (never real Health data).
@@ -756,6 +761,18 @@ final class RoutineRunModel: Identifiable {
             logSaveTask = nil
             try? context.save()
         }
+    }
+
+    /// The mood after the run as State of Mind in Apple Health (only with the switch in Settings on) – one sample per
+    /// run, replaced when the mood is changed. A prayer counts as spirituality.
+    private func saveMoodToHealth() {
+        #if os(iOS)
+        guard let log, (1...5).contains(moodAfter) else { return }
+        let mood = moodAfter
+        let syncID = "maria.mood.\(log.uuid.uuidString).after"
+        let spiritual = routine.isPrayer
+        Task { await HealthService.shared.saveMood(mood, date: Date(), syncID: syncID, spiritual: spiritual) }
+        #endif
     }
 
     /// Mood and note go to the journal entry; typing a note saves once it rests, not on every letter.

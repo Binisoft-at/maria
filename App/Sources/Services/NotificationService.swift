@@ -172,8 +172,9 @@ final class NotificationService: NSObject {
         let old = pending.map(\.identifier).filter { $0.hasPrefix(Self.routinePrefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
         // The alarm is set (or taken away) first; while it rings for the routine, no notification is scheduled.
-        await RoutineAlarm.apply(routine)
-        guard !RoutineAlarm.replacesNotification else { return }
+        // (AlarmKit refused it: the notification rings instead.)
+        let alarmRings = await RoutineAlarm.apply(routine)
+        guard !alarmRings else { return }
         let reminder = routine.reminder
         guard reminder.isEnabled, !routine.activeSteps.isEmpty else { return }
         _ = await requestAuthorization()

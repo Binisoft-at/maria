@@ -113,6 +113,8 @@ final class AppModel {
         let routineWasShown = isRoutinePresented
         if routine != nil { closeRoutine(save: true) }
         player = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
+        // Handoff to the other devices and, on the iPhone, Siri suggestions.
+        MariaActivity.beginPractice(id: practice?.externalID ?? "", title: practice?.title ?? spec.title)
         Haptics.play(.medium)
         if sheet != nil || routineWasShown {
             // The player can't appear on top of an open sheet: close the sheet first.
@@ -129,6 +131,7 @@ final class AppModel {
 
     /// `discard: true` ends a running session without writing it to the journal or Health.
     func closePlayer(discard: Bool = false) {
+        if player != nil { MariaActivity.end() }
         player?.tearDown(log: !discard)
         isPlayerPresented = false
         player = nil
@@ -163,6 +166,9 @@ final class AppModel {
         routine?.tearDown()
         let model = RoutineRunModel(routine: RoutineStore.shared.resolved(chosen), voice: voice, context: context)
         routine = model
+        MariaActivity.beginRoutine(chosen)
+        // Its wake-up call (shown, or put off "in 10 minutes") has done its job.
+        if chosen.id == Routine.morningID { NotificationService.shared.routineStarted() }
         Haptics.play(.medium)
         // Makes the voice first if lines are missing (shown on the routine screen), then starts.
         model.prepareAndStart()
@@ -187,14 +193,18 @@ final class AppModel {
         if save, let routine, routine.phase == .running, routine.hasStarted {
             routine.finish(save: true)
         }
+        if routine != nil { MariaActivity.end() }
         routine?.tearDown()
         isRoutinePresented = false
         routine = nil
     }
 
     func startPractice(externalID: String, context: ModelContext) {
+        // Siri or a shortcut said "start right away": no stop on the ready screen.
+        let beginNow = IntentBridge.takeAutoBegin(for: externalID)
         if let practice = LibraryService.practice(externalID: externalID, in: context) {
             play(practice, context: context)
+            if beginNow { player?.begin() }
             if externalID == focus.dueBreakPracticeID { focus.completeBreak() }
         } else {
             show(String(localized: "Couldn’t find “\(externalID)”."))

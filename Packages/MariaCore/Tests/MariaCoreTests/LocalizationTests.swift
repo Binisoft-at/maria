@@ -85,17 +85,31 @@ final class LocalizationTests: XCTestCase {
 
     func testLanguageCacheIsSafeAcrossThreads() {
         AppLanguage.chosen = .de
-        let lock = NSLock()
-        var answers: [String] = []
+        let answers = Answers()
         DispatchQueue.concurrentPerform(iterations: 64) { i in
             if i % 16 == 0 { AppLanguage.reload() }
-            let text = tr("en", "de")
+            answers.append(tr("en", "de"))
+        }
+        XCTAssertEqual(answers.all.count, 64)
+        XCTAssertEqual(Set(answers.all), ["de"])
+    }
+
+    /// Collects answers from many threads (a class, so the concurrent closure never mutates a captured var).
+    private final class Answers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [String] = []
+
+        func append(_ text: String) {
             lock.lock()
-            answers.append(text)
+            list.append(text)
             lock.unlock()
         }
-        XCTAssertEqual(answers.count, 64)
-        XCTAssertEqual(Set(answers), ["de"])
+
+        var all: [String] {
+            lock.lock()
+            defer { lock.unlock() }
+            return list
+        }
     }
 
     func testAIPromptAsksForGermanContentWithEnglishKeywords() {
