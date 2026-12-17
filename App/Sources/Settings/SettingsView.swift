@@ -180,6 +180,17 @@ struct SettingsForm: View {
                     LabeledContent("API key", value: app.voice.maskedKey)
                     if let sub = app.voice.subscription {
                         LabeledContent("Credits left", value: String(localized: "\(sub.remaining.formatted()) of \(sub.limit.formatted()) characters"))
+                        if sub.remaining < 500 {
+                            // The usual reason a text is suddenly read by the Apple voice.
+                            Label {
+                                Text(verbatim: tr("Almost no characters left this month – new lines use the Apple voice until they renew.",
+                                                  "Kaum noch Zeichen für diesen Monat – neue Sätze spricht die Apple-Stimme, bis sie sich erneuern."))
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                            }
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                        }
                     }
                     if app.voice.isLoadingVoices { ProgressView() }
                     voicePicker(title: "Main voice", id: app.voice.primaryVoiceID) { v in

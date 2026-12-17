@@ -164,7 +164,8 @@ final class AppModel {
         let model = RoutineRunModel(routine: RoutineStore.shared.resolved(chosen), voice: voice, context: context)
         routine = model
         Haptics.play(.medium)
-        model.start()
+        // Makes the voice first if lines are missing (shown on the routine screen), then starts.
+        model.prepareAndStart()
         presentRoutine(afterCover: playerWasShown)
     }
 

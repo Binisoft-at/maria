@@ -58,7 +58,6 @@ final class PlayerModel: Identifiable {
     @ObservationIgnored private var lastBreathPhase: BreathPhase?
     @ObservationIgnored private var lastBreathKey = ""
     @ObservationIgnored private var runTask: Task<Void, Never>?
-    @ObservationIgnored private var backgroundPrepare: Task<Void, Never>?
     @ObservationIgnored private var lastInteraction = Date()
     @ObservationIgnored private let explicitVoiceID: String?
     @ObservationIgnored private var lastNowPlayingUpdate: TimeInterval = -10
@@ -213,6 +212,8 @@ final class PlayerModel: Identifiable {
         // Closed, or started without waiting: the lines still missing are not worth a note.
         if Task.isCancelled { return }
         if result.failed > 0 {
+            // ElevenLabs was busy for a few lines: they're asked for again while you listen and used once ready.
+            if !result.stopped { prefetchInBackground() }
             prepareNote = (result.failed == 1 ? String(localized: "1 line will use the Apple voice.") : String(localized: "\(result.failed) lines will use the Apple voice.")) + " \(result.error ?? "")"
         }
     }
@@ -501,13 +502,10 @@ final class PlayerModel: Identifiable {
         }
     }
 
+    /// The lines still missing are made in the background – and finished even after the session closes, so the
+    /// next time (and on the watch) the whole practice speaks in this voice.
     private func prefetchInBackground() {
-        backgroundPrepare?.cancel()
-        let items = allSpeechItems
-        guard let voiceID = resolvedVoiceID else { return }
-        backgroundPrepare = Task { @MainActor [weak self] in
-            _ = await self?.voice.prepare(items, voiceID: voiceID) { _ in }
-        }
+        voice.ensureInBackground(allSpeechItems, voiceID: resolvedVoiceID)
     }
 
     /// Ends the session and (unless `log` is false) writes the journal entry and Apple Health mindful minutes.
@@ -556,7 +554,8 @@ final class PlayerModel: Identifiable {
         }
         removeObservers()
         runTask?.cancel()
-        backgroundPrepare?.cancel()
+        // Played (or started without waiting): what is still missing is made in the background.
+        if generation > 0 { prefetchInBackground() }
         ticker?.invalidate()
         voice.stop()
         bells.stopAll()

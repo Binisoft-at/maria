@@ -260,11 +260,61 @@ final class RoutineRunModel: Identifiable {
         }
     }
 
+    // MARK: Voice before the start
+
+    /// 0 … 1 while the voice is being made before the first line; nil otherwise.
+    private(set) var voiceProgress: Double?
+    /// Lines that couldn't be made (and why) – shown under the routine, the Apple voice speaks them.
+    private(set) var voiceNote: String?
+    @ObservationIgnored private var voiceTask: Task<Void, Never>?
+
+    /// Every line this routine can say, in the order it says them.
+    private var voiceItems: [SpeechItem] { RoutinePhrases.items(for: routine) }
+
+    /// Starts – after making the voice when lines are missing (a prayer read for the first time, a line you
+    /// edited), so the routine speaks in one voice from the first word. Made once, kept for good, sent to the watch.
+    func prepareAndStart() {
+        guard !hasStarted, voiceTask == nil else { return }
+        let items = voiceItems
+        guard routine.voice, let voiceID, voice.usesElevenLabs, !voice.missingClips(items, voiceID: voiceID).isEmpty else {
+            start()
+            return
+        }
+        voiceProgress = 0
+        voiceTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let result = await self.voice.prepare(items, voiceID: voiceID) { [weak self] value in
+                self?.voiceProgress = value
+            }
+            guard !Task.isCancelled else { return }
+            self.voiceTask = nil
+            self.voiceProgress = nil
+            if result.failed > 0 {
+                self.voiceNote = (result.failed == 1 ? tr("1 line uses the Apple voice.", "1 Satz spricht die Apple-Stimme.")
+                                  : tr("\(result.failed) lines use the Apple voice.", "\(result.failed) Sätze spricht die Apple-Stimme."))
+                    + " " + (result.error ?? "")
+            }
+            self.start()
+        }
+    }
+
+    /// "Start now" while the voice is still being made: lines not ready yet use the Apple voice, the rest is
+    /// finished in the background for next time.
+    func startWithoutWaiting() {
+        guard voiceTask != nil else { return }
+        voiceTask?.cancel()
+        voiceTask = nil
+        voiceProgress = nil
+        start()
+    }
+
     // MARK: Lifecycle
 
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
+        // Whatever is still missing (started without waiting, a line that failed) is made in the background.
+        if routine.voice { voice.ensureInBackground(voiceItems, voiceID: voiceID) }
         startedAt = Date()
         routineClock = RoutineClock()
         routineClock.start(startedAt)
@@ -682,6 +732,11 @@ final class RoutineRunModel: Identifiable {
 
     /// Closing the routine: everything stops at once.
     func tearDown() {
+        // Closed while the voice was being made: it keeps going in the background, ready for next time.
+        if voiceTask != nil, routine.voice { voice.ensureInBackground(voiceItems, voiceID: voiceID) }
+        voiceTask?.cancel()
+        voiceTask = nil
+        voiceProgress = nil
         ticker?.invalidate()
         ticker = nil
         speechToken += 1

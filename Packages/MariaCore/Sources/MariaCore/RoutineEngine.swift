@@ -411,37 +411,39 @@ public struct RoutineClock: Equatable, Sendable {
 
 /// Every line a routine can say – the iPhone prepares them as voice clips and sends them to the watch.
 public enum RoutinePhrases {
+    /// Every line a routine can say, in the order it says them – so the voice made before the start (and in the
+    /// background) is ready for the first lines first. Each line once.
     public static func items(for routine: Routine) -> [SpeechItem] {
-        // "Done!" also ends breathing and prayer – always in the iPhone's voice.
-        var texts: [String] = [RoutineSpeech.closing(routine), RoutineSpeech.done]
-        if let opening = RoutineSpeech.opening(routine) { texts.insert(opening, at: 0) }
-        var extra: [SpeechItem] = []
+        var items: [SpeechItem] = []
+        if let opening = RoutineSpeech.opening(routine) { items.append(RoutineSpeech.item(opening)) }
         for step in routine.activeSteps {
-            texts.append(step.displayTitle)
+            items.append(RoutineSpeech.item(step.displayTitle))
             switch step.kind {
             case .timer:
                 let targets = Set([step.seconds] + step.quickSeconds)
                 for target in targets.sorted() {
                     let cues = RoutineCues.timer(target: target, every: step.cueEvery, autoFinish: step.autoFinish, limit: target + 300)
-                    texts += cues.compactMap(\.text)
+                    items += cues.compactMap(\.text).map { RoutineSpeech.item($0) }
                 }
             case .challenge:
-                texts += RoutineCues.challenge(target: step.seconds, every: step.cueEvery, limit: step.seconds + 600).compactMap(\.text)
+                items += RoutineCues.challenge(target: step.seconds, every: step.cueEvery, limit: step.seconds + 600)
+                    .compactMap(\.text).map { RoutineSpeech.item($0) }
             case .breathing:
-                texts += WimHofPlan(step.breathing).phrases
+                items += WimHofPlan(step.breathing).phrases.map { RoutineSpeech.item($0) }
             case .prayer:
                 // Read aloud slowly; parts you know by heart are not spoken.
-                extra += step.prayer.parts.filter { $0.spoken && !$0.text.isEmpty }.map { prayerItem($0) }
+                items += step.prayer.parts.filter { $0.spoken && !$0.text.isEmpty }.map { prayerItem($0) }
             case .audio:
-                extra += step.affirmations.lines.map { RoutineSpeech.item($0) }
+                items += step.affirmations.lines.map { RoutineSpeech.item($0) }
             case .check:
                 break
             }
         }
+        // "Done!" also ends breathing and prayer – always in the iPhone's voice.
+        items.append(RoutineSpeech.item(RoutineSpeech.done))
+        items.append(RoutineSpeech.item(RoutineSpeech.closing(routine)))
         var seen = Set<String>()
-        let lines = texts.filter { seen.insert($0).inserted }.map { RoutineSpeech.item($0) }
-        var seenExtra = Set(lines.map(\.id))
-        return lines + extra.filter { seenExtra.insert($0.id).inserted }
+        return items.filter { seen.insert($0.id).inserted }
     }
 
     /// A prayer part as Maria reads it.

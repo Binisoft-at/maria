@@ -8,6 +8,7 @@ struct RoutineView: View {
     @Bindable var model: RoutineRunModel
     @Environment(AppModel.self) private var app
     @State private var showEndConfirm = false
+    @State private var shownVoiceNote: String?
 
     private var palette: Palette {
         if model.phase == .finished { return .dawn }
@@ -26,6 +27,9 @@ struct RoutineView: View {
                     .transition(.opacity)
             } else if model.isEmptyRoutine {
                 emptyRoutine
+            } else if let progress = model.voiceProgress {
+                voicePreparation(progress)
+                    .transition(.opacity)
             } else if let step = model.currentStep {
                 VStack(spacing: 0) {
                     topBar
@@ -62,6 +66,29 @@ struct RoutineView: View {
         } message: {
             Text(verbatim: endMessage)
         }
+        .overlay(alignment: .top) {
+            // A line that couldn't be made: said once, quietly, then gone.
+            if let note = shownVoiceNote {
+                Text(verbatim: note)
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 64)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .onChange(of: model.voiceNote) { _, note in
+            guard let note else { return }
+            withAnimation(.snappy) { shownVoiceNote = note }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 8_000_000_000)
+                withAnimation(.easeOut) { shownVoiceNote = nil }
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: model.voiceProgress == nil)
         .background(keyboardShortcuts)
         .interactiveDismissDisabled()
         #if os(iOS)
@@ -755,6 +782,72 @@ struct RoutineView: View {
         }
     }
 
+    // MARK: Voice before the start
+
+    /// The voice is being made for lines it hasn't spoken yet – a prayer read for the first time, a line you edited.
+    private func voicePreparation(_ progress: Double) -> some View {
+        let choice = VoiceChoice(rawValue: app.voice.setup.defaultChoice.rawValue) ?? .primary
+        return VStack(spacing: 0) {
+            HStack {
+                // Nothing has started yet: X just closes.
+                Button { app.closeRoutine() } label: {
+                    Image(systemName: "xmark")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .accessibilityLabel(Text(verbatim: tr("Close", "Schließen")))
+                Spacer()
+            }
+            Spacer()
+            VStack(spacing: 20) {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.18), lineWidth: 3)
+                    Circle().trim(from: 0, to: progress)
+                        .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeInOut, value: progress)
+                    Image(systemName: "waveform")
+                        .font(.title)
+                        .symbolEffect(.variableColor.iterative, options: .repeating)
+                }
+                .frame(width: 110, height: 110)
+                VStack(spacing: 6) {
+                    Text(verbatim: model.routine.displayTitle)
+                        .eyebrowStyle()
+                        .opacity(0.8)
+                    Text(verbatim: tr("Preparing \(app.voice.displayName(for: choice))", "\(app.voice.displayName(for: choice)) wird vorbereitet"))
+                        .font(.display(26, weight: .regular))
+                        .multilineTextAlignment(.center)
+                    Text(verbatim: tr("Only the first time – then it speaks offline and on your watch too.",
+                                      "Nur beim ersten Mal – danach spricht die Stimme auch offline und auf der Watch."))
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .opacity(0.75)
+                }
+                Button { model.startWithoutWaiting() } label: {
+                    Label { Text(verbatim: tr("Start now", "Jetzt starten")) } icon: { Image(systemName: "play.fill") }
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                Text(verbatim: tr("Lines that aren’t ready yet use the Apple voice.", "Noch nicht fertige Sätze spricht die Apple-Stimme."))
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+                    .opacity(0.6)
+            }
+            .frame(maxWidth: 420)
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
     // MARK: Empty routine
 
     private var emptyRoutine: some View {
@@ -798,7 +891,7 @@ struct RoutineView: View {
                 Button("") { model.previousStep() }.keyboardShortcut(.leftArrow, modifiers: [])
             }
             Button("") {
-                if model.phase == .finished { app.closeRoutine() } else { showEndConfirm = true }
+                if model.phase == .finished || model.voiceProgress != nil { app.closeRoutine() } else { showEndConfirm = true }
             }
             .keyboardShortcut(.escape, modifiers: [])
         }

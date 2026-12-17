@@ -22,16 +22,34 @@ struct ElevenLabsSubscription: Hashable {
 
 enum ElevenLabsError: LocalizedError {
     case missingKey
-    case http(Int, String)
+    /// Status code, message and ElevenLabs' own status word ("quota_exceeded", "system_busy", …).
+    case http(Int, String, status: String = "")
     case emptyAudio
 
+    /// The month's characters are used up (ElevenLabs answers 401 with "quota_exceeded").
+    var isQuotaExceeded: Bool {
+        guard case .http(let code, let message, let status) = self else { return false }
+        return status == "quota_exceeded" || ((code == 401 || code == 402) && message.localizedCaseInsensitiveContains("quota"))
+    }
+
+    /// Too many requests at once or ElevenLabs busy – worth another try in a moment.
+    var isTransient: Bool {
+        guard case .http(let code, _, _) = self, !isQuotaExceeded else { return false }
+        return code == 429 || code == 408 || (500...599).contains(code)
+    }
+
     var errorDescription: String? {
+        if isQuotaExceeded {
+            return tr("Your ElevenLabs characters for this month are used up – the Apple voice fills in until they renew (Settings → Voice).",
+                      "Deine ElevenLabs-Zeichen für diesen Monat sind aufgebraucht – bis sie sich erneuern, spricht die Apple-Stimme (Einstellungen → Stimme).")
+        }
         switch self {
         case .missingKey: return String(localized: "Add your ElevenLabs API key in Settings → Voice.")
-        case .http(let code, let message):
+        case .http(let code, let message, _):
             switch code {
             case 401: return String(localized: "ElevenLabs rejected the API key (401). Check it in Settings → Voice.")
-            case 402, 429: return String(localized: "ElevenLabs quota reached (\(code)). \(message)")
+            case 402: return tr("This voice needs a paid ElevenLabs plan (402). \(message)", "Diese Stimme braucht einen bezahlten ElevenLabs-Plan (402). \(message)")
+            case 429: return tr("ElevenLabs is busy right now (429) – the rest follows later.", "ElevenLabs ist gerade ausgelastet (429) – der Rest kommt später.")
             default: return String(localized: "ElevenLabs error \(code): \(message)")
             }
         case .emptyAudio: return String(localized: "ElevenLabs returned no audio.")
@@ -62,11 +80,13 @@ struct ElevenLabsClient {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
             var message = String(data: data, encoding: .utf8) ?? ""
+            var status = ""
             if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let detail = json["detail"] as? [String: Any], let text = detail["message"] as? String {
-                message = text
+               let detail = json["detail"] as? [String: Any] {
+                if let text = detail["message"] as? String { message = text }
+                status = detail["status"] as? String ?? ""
             }
-            throw ElevenLabsError.http(code, String(message.prefix(200)))
+            throw ElevenLabsError.http(code, String(message.prefix(200)), status: status)
         }
         return data
     }

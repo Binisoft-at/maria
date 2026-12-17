@@ -26,11 +26,12 @@ enum VoicePrefetch {
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)]
         )
         let logs = (try? context.fetch(descriptor)) ?? []
+        // Everything used in the window (prayers and incantations too); the practices themselves, newest first, up
+        // to `maxPractices`.
         var seen = Set<String>()
         var ids: [String] = []
         for log in logs where !log.practiceExternalID.isEmpty && seen.insert(log.practiceExternalID).inserted {
-            ids.append(log.practiceExternalID)
-            if ids.count >= maxPractices { break }
+            if ids.count < maxPractices, !log.practiceExternalID.hasPrefix("routine.") { ids.append(log.practiceExternalID) }
         }
 
         var generated = false
@@ -44,16 +45,17 @@ enum VoicePrefetch {
                   !voice.missingClips(items, voiceID: voiceID).isEmpty else { continue }
             let result = await voice.prepare(items, voiceID: voiceID, parallel: 1) { _ in }
             generated = true
-            // Offline, quota used up or key rejected: try again next time.
-            if result.failed > 0 { break }
+            // Offline, quota used up or key rejected: try again next time. A line ElevenLabs was too busy for
+            // doesn't stop the others.
+            if result.stopped { return finish(generated: generated, voice: voice) }
         }
         // The morning routine's lines (time, breathing cues, prayer, affirmations) and the prayers you used – here
         // and, sent on, on the watch. Only what is missing: an edited prayer or affirmation regenerates just that line.
         if !Task.isCancelled, app.player == nil, app.routine == nil, let voiceID = voice.setup.voiceID(forPracticeVoice: "") {
             let store = RoutineStore.shared
             var items = RoutinePhrases.items(for: store.resolved(store.morning))
-            for prayer in store.prayers where seen.contains(prayer.logID) {
-                items += RoutinePhrases.items(for: prayer)
+            for routine in store.prayers + store.incantations where seen.contains(routine.logID) {
+                items += RoutinePhrases.items(for: routine)
             }
             var unique = Set<String>()
             // The same words come back in every cycle of a prayer – one clip is enough.
@@ -63,6 +65,10 @@ enum VoicePrefetch {
                 generated = true
             }
         }
+        finish(generated: generated, voice: voice)
+    }
+
+    private static func finish(generated: Bool, voice: VoiceService) {
         if generated { voice.syncToWatch() }
     }
 }

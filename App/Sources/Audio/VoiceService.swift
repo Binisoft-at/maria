@@ -1,4 +1,7 @@
 import AVFoundation
+#if os(iOS)
+import UIKit
+#endif
 import Observation
 import MariaCore
 
@@ -259,13 +262,14 @@ final class VoiceService {
 
     /// Generates every missing clip, `parallel` at a time (two while you wait, one in the background), and keeps it
     /// for good: clips are stored by their text, voice and style, so a sentence is only generated again after an edit.
-    /// Returns the number of failures; offline, a rejected key or a used-up quota stop at once.
-    func prepare(_ items: [SpeechItem], voiceID: String?, parallel: Int = 2, progress: @escaping (Double) -> Void) async -> (failed: Int, error: String?) {
-        guard let voiceID, let key = apiKey else { return (0, nil) }
+    /// Returns the number of failures; offline, a rejected key or a used-up quota stop at once (`stopped`). A busy
+    /// ElevenLabs is asked again a few times first.
+    func prepare(_ items: [SpeechItem], voiceID: String?, parallel: Int = 2, progress: @escaping (Double) -> Void) async -> (failed: Int, error: String?, stopped: Bool) {
+        guard let voiceID, let key = apiKey else { return (0, nil, false) }
         let missing = missingClips(items, voiceID: voiceID)
         guard !missing.isEmpty else {
             progress(1)
-            return (0, nil)
+            return (0, nil, false)
         }
         let client = ElevenLabsClient(apiKey: key)
         let model = modelID
@@ -307,7 +311,35 @@ final class VoiceService {
         if stopped { failed += missing.count - finished }
         self.lastError = lastError
         syncToWatch()
-        return (failed, lastError)
+        return (failed, lastError, stopped)
+    }
+
+    // MARK: Background generation
+
+    /// Voices still to make for things you used, one job after another. Unlike a session's own preparation this
+    /// isn't cancelled when the session closes: what you ran once on the iPhone speaks in your voice from then on –
+    /// here and, sent on, on the watch.
+    @ObservationIgnored private var backgroundJobs: [(items: [SpeechItem], voiceID: String)] = []
+    @ObservationIgnored private var backgroundRunner: Task<Void, Never>?
+
+    func ensureInBackground(_ items: [SpeechItem], voiceID: String?) {
+        guard let voiceID, usesElevenLabs, !items.isEmpty, !missingClips(items, voiceID: voiceID).isEmpty else { return }
+        backgroundJobs.append((items, voiceID))
+        guard backgroundRunner == nil else { return }
+        backgroundRunner = Task { @MainActor [weak self] in
+            #if os(iOS)
+            // Closing the app right after a session: a little time to finish the clip in flight.
+            let assertion = BackgroundAssertion(name: "Maria voice")
+            defer { assertion.end() }
+            #endif
+            while let self, !self.backgroundJobs.isEmpty {
+                let job = self.backgroundJobs.removeFirst()
+                let result = await self.prepare(job.items, voiceID: job.voiceID) { _ in }
+                // Offline, quota or key: the next start of the app tries again (VoicePrefetch).
+                if result.stopped { self.backgroundJobs.removeAll() }
+            }
+            self?.backgroundRunner = nil
+        }
     }
 
     /// ElevenLabs allows only a few requests at a time (two on the free plan) – more are answered with 429,
@@ -367,25 +399,41 @@ final class VoiceService {
         .dataNotAllowed, .internationalRoamingOff, .dnsLookupFailed,
     ]
 
+    /// One clip. A busy ElevenLabs (429, 5xx) or a dropped connection gets three more tries a few seconds apart; a
+    /// rejected key, a used-up quota or no network stop the whole batch (`fatal`).
     private nonisolated static func generate(_ request: ClipRequest, url: URL, client: ElevenLabsClient, voiceID: String, model: String) async -> ClipOutcome {
-        do {
-            let data = try await client.speech(
-                text: request.text, voiceID: voiceID, modelID: model, style: request.style,
-                previousText: request.previous, nextText: request.next
-            )
-            try data.write(to: url, options: .atomic)
-            return ClipOutcome()
-        } catch {
-            var fatal = false
-            if case ElevenLabsError.http(let code, _)? = error as? ElevenLabsError, code == 401 || code == 402 || code == 429 {
-                fatal = true
+        let delays: [UInt64] = [2, 6, 15]
+        var attempt = 0
+        while true {
+            do {
+                let data = try await client.speech(
+                    text: request.text, voiceID: voiceID, modelID: model, style: request.style,
+                    previousText: request.previous, nextText: request.next
+                )
+                try data.write(to: url, options: .atomic)
+                return ClipOutcome()
+            } catch {
+                let api = error as? ElevenLabsError
+                let urlError = error as? URLError
+                let retryable = (api?.isTransient ?? false)
+                    || urlError?.code == .networkConnectionLost || urlError?.code == .timedOut
+                if retryable, attempt < delays.count, !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: delays[attempt] * 1_000_000_000)
+                    attempt += 1
+                    continue
+                }
+                var fatal = false
+                // Still busy after three tries: this line waits for next time, the others go on.
+                if let api, case .http(let code, _, _) = api, code == 401 || code == 402 || api.isQuotaExceeded {
+                    fatal = true
+                }
+                // Offline (or no way through): don't make the session wait for every line – the Apple voice speaks
+                // what's missing, and the clips are fetched the next time you're online.
+                if let urlError, VoiceService.offlineCodes.contains(urlError.code) {
+                    fatal = true
+                }
+                return ClipOutcome(error: error.localizedDescription, fatal: fatal)
             }
-            // Offline (or no way through): don't make the session wait for every line – the Apple voice speaks
-            // what's missing, and the clips are fetched the next time you're online.
-            if let urlError = error as? URLError, VoiceService.offlineCodes.contains(urlError.code) {
-                fatal = true
-            }
-            return ClipOutcome(error: error.localizedDescription, fatal: fatal)
         }
     }
 
@@ -500,6 +548,26 @@ final class VoiceService {
     /// Natural voices in the app's language, best quality first (no novelty or robotic voices).
     static var bestAppleVoices: [AVSpeechSynthesisVoice] { SpeechVoices.ranked }
 }
+
+#if os(iOS)
+/// A little background time from iOS – given back when the work is done or when the time is up.
+@MainActor
+private final class BackgroundAssertion {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+#endif
 
 private final class SpeechDelegate: NSObject, AVSpeechSynthesizerDelegate {
     var onFinish: ((AVSpeechUtterance) -> Void)?

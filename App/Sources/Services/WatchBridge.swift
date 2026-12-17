@@ -28,6 +28,8 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
     /// The application context last handed to the system (this launch). The phone calls `sync` on every
     /// activation and after each clip – an unchanged context isn't sent (and doesn't wake the watch) again.
     private var lastContext: NSDictionary?
+    /// More clips than fit in one go (a long practice, a whole prayer list): the next ones follow as transfers finish.
+    private var moreClipsWaiting = false
 
     private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
@@ -123,6 +125,7 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             .map { (url: $0, modified: modified($0)) }
             .sorted { $0.modified > $1.modified }
         let room = max(0, Self.maxQueued - inFlight.count)
+        moreClipsWaiting = fresh.count > room
         for item in fresh.prefix(room) {
             session.transferFile(item.url, metadata: ["name": item.url.lastPathComponent])
         }
@@ -151,6 +154,9 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
             if !sent.contains(name) {
                 sent.append(name)
                 UserDefaults.standard.set(sent, forKey: key)
+            }
+            if self.moreClipsWaiting, session.outstandingFileTransfers.count < Self.maxQueued / 2 {
+                self.sendClips(session)
             }
         }
     }
