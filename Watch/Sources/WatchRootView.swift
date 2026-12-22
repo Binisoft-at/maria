@@ -28,6 +28,8 @@ enum WatchRoute: Hashable {
     case log
     /// Why an incantation can't play yet (its id).
     case incantationHelp(String)
+    /// Theater Mode and the routine: a Shortcut switches it off and starts the run.
+    case theaterHelp
 }
 
 struct WatchRootView: View {
@@ -195,6 +197,8 @@ struct WatchRootView: View {
             } else {
                 Text(verbatim: tr("This incantation is gone.", "Diese Incantation gibt es nicht mehr."))
             }
+        case .theaterHelp:
+            WatchTheaterHelp()
         }
     }
 

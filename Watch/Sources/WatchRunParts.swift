@@ -137,10 +137,13 @@ struct WatchRunControlItem: Identifiable {
     let action: () -> Void
 }
 
-/// The controls page of every run: up to four big controls in a 2 × 2 grid from the top, the way the Workout app
-/// has them – the same place for End and Pause in a session and in the routine.
+/// The controls page of every run: big controls in a 2 × 2 grid from the top (a third row when the routine needs it),
+/// the way the Workout app has them – the same place for End and Pause in a session and in the routine – and Maria's
+/// volume below, when sound is on. It scrolls with the crown if it doesn't fit.
 struct WatchRunControlsPage: View {
     let controls: [WatchRunControlItem]
+    /// Maria's volume (0.1 … 1) – nil without sound.
+    var volume: Binding<Double>? = nil
 
     private var rows: [[WatchRunControlItem]] {
         stride(from: 0, to: controls.count, by: 2).map { Array(controls[$0..<min($0 + 2, controls.count)]) }
@@ -148,24 +151,86 @@ struct WatchRunControlsPage: View {
 
     var body: some View {
         let rows = self.rows
-        VStack(spacing: 0) {
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(rows.indices, id: \.self) { r in
-                    GridRow {
-                        ForEach(rows[r]) { item in
-                            WatchRunControl(title: item.title, symbol: item.symbol, tint: item.tint, action: item.action)
-                                .disabled(!item.isEnabled)
-                        }
-                        if rows[r].count == 1 {
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+        ScrollView {
+            VStack(spacing: 10) {
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    ForEach(rows.indices, id: \.self) { r in
+                        GridRow {
+                            ForEach(rows[r]) { item in
+                                WatchRunControl(title: item.title, symbol: item.symbol, tint: item.tint, action: item.action)
+                                    .disabled(!item.isEnabled)
+                            }
+                            if rows[r].count == 1 {
+                                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            }
                         }
                     }
                 }
+                if let volume {
+                    WatchVolumeRow(level: volume)
+                }
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 4)
+            .padding(.top, 2)
+            .padding(.bottom, 6)
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 2)
+    }
+}
+
+/// Maria's volume on a run's controls page: − and + in steps of 10 %, the level between them. VoiceOver adjusts it
+/// with a swipe up or down.
+struct WatchVolumeRow: View {
+    @Binding var level: Double
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(verbatim: tr("Volume", "Lautstärke"))
+                .font(.caption2)
+                .opacity(0.8)
+            HStack(spacing: 6) {
+                stepButton(-0.1, symbol: "speaker.wave.1.fill")
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.22))
+                        Capsule()
+                            .fill(LinearGradient(colors: [.mint, .cyan, .white], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(6, geo.size.width * min(1, max(0, level))))
+                    }
+                }
+                .frame(height: 6)
+                stepButton(0.1, symbol: "speaker.wave.3.fill")
+            }
+        }
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: tr("Volume", "Lautstärke")))
+        .accessibilityValue(Text(verbatim: "\(Int((level * 100).rounded())) %"))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: change(0.1)
+            case .decrement: change(-0.1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func stepButton(_ delta: Double, symbol: String) -> some View {
+        Button { change(delta) } label: {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .frame(width: 44, height: 34)
+                .background(Capsule().fill(.white.opacity(0.18)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(delta < 0 ? level <= 0.1 : level >= 1)
+    }
+
+    private func change(_ delta: Double) {
+        let next = min(1, max(0.1, ((level + delta) * 10).rounded() / 10))
+        guard abs(next - level) > 0.001 else { return }
+        level = next
+        WKInterfaceDevice.current().play(.click)
     }
 }
 

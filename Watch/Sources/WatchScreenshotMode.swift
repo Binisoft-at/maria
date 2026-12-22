@@ -12,6 +12,8 @@ extension Notification.Name {
     static let mariaDebugAskToEnd = Notification.Name("maria.debug.askToEnd")
     /// Screenshot runs: a run turns to a page ("controls", "upNext" or "main" as the object).
     static let mariaDebugShowPage = Notification.Name("maria.debug.showPage")
+    /// Screenshot runs: the routine shows its volume level as if the crown had turned.
+    static let mariaDebugShowVolume = Notification.Name("maria.debug.showVolume")
 }
 
 extension WatchRunPage {
@@ -77,6 +79,7 @@ struct WatchScreenshotView: View {
         case "home-practices": WatchRootView(startPage: .practices)
         case "home-today": WatchRootView(startPage: .today)
         case "settings": WatchRootView(startRoute: .settings)
+        case "theater-help": WatchRootView(startRoute: .theaterHelp)
         case "incantation-help":
             WatchRootView(startPage: .prayers, startRoute: RoutineStore.shared.incantations.first.map { WatchRoute.incantationHelp($0.id) })
         default: WatchRootView()
@@ -86,7 +89,8 @@ struct WatchScreenshotView: View {
     private static let runScreens: Set<String> = [
         "session", "session-breath", "session-summary", "session-controls", "routine-start", "routine-plank",
         "routine-wimhof", "routine-prayer", "routine-summary", "prayer-run", "incantation-run", "routine-end-confirm",
-        "routine-controls", "routine-sequence", "routine-check",
+        "routine-controls", "routine-sequence", "routine-check", "routine-shower", "routine-shower-final", "routine-done",
+        "routine-undo", "routine-back", "routine-breathing-run", "routine-volume", "routine-wrapup",
     ]
 
     private var morning: WatchRoutineModel {
@@ -152,6 +156,33 @@ struct WatchScreenshotView: View {
             model.debugJump(to: "plank", running: true, elapsed: 40)
             try? await Task.sleep(nanoseconds: 500_000_000)
             NotificationCenter.default.post(name: .mariaDebugAskToEnd, object: nil)
+        case "routine-shower", "routine-shower-final", "routine-done", "routine-undo", "routine-back",
+             "routine-breathing-run", "routine-wrapup":
+            let model = morning
+            routine = model
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            switch screen {
+            // The cold shower with 1:15 to go – and in its last seconds (the frame flares in, the look turns warm).
+            case "routine-shower": model.debugTimer("cold-shower", goal: 120, left: 75)
+            case "routine-shower-final": model.debugTimer("cold-shower", goal: 120, left: 9)
+            // Water ticked off: the done moment, then the next step with "Undo" at the top.
+            case "routine-done": model.debugFinish("water", after: 70, moment: true)
+            case "routine-undo": model.debugFinish("water", after: 70, moment: false)
+            // Back at the plank after going on: its time paused on the clock, Resume or Restart.
+            case "routine-back": model.debugReturn(to: "plank", after: 95)
+            case "routine-breathing-run": model.debugJump(to: "breathing", running: true, elapsed: 20)
+            // The last step done by a tap: a few seconds to take it back before the summary.
+            default: model.debugWrapUp()
+            }
+        case "routine-volume":
+            if let prayer = RoutineStore.shared.prayers.first {
+                let model = WatchRoutineModel(routine: RoutineStore.shared.resolved(prayer), context: context, autoBegin: true)
+                routine = model
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                if let step = prayer.prayerStep { model.debugJump(to: step.id, running: true, elapsed: 4) }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                NotificationCenter.default.post(name: .mariaDebugShowVolume, object: nil)
+            }
         case "incantation-run":
             if let incantation = RoutineStore.shared.incantations.first {
                 let model = WatchRoutineModel(routine: incantation, context: context, autoBegin: true)

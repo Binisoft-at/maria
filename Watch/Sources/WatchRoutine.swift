@@ -7,7 +7,9 @@ import MariaCore
 /// The morning routine on the wrist: one step after another – tick off, timer (cold shower with water lock), the plank
 /// challenge, Wim Hof breathing, prayer and incantations. Date-based clocks and a timer (0.1 s where haptics follow the
 /// beat, slower otherwise), so nothing drifts while the wrist is down; a workout session (pulse) or the mindfulness
-/// runtime session keeps Maria running meanwhile.
+/// runtime session keeps Maria running meanwhile. Every step clearly begins (a start haptic, its title, light moving
+/// in from the frame) and ends (a "done" moment), and can be reached again: Undo right after it, Back at any time,
+/// or a tap on it in the sequence – its time comes back with it.
 @MainActor
 @Observable
 final class WatchRoutineModel: Identifiable {
@@ -27,6 +29,32 @@ final class WatchRoutineModel: Identifiable {
     enum AudioItem: Equatable {
         case file(title: String, url: URL)
         case line(String)
+    }
+
+    /// The clear end of a step: "Water ✓ 1:10" for a moment before the next step takes the screen.
+    struct StepMoment: Equatable, Identifiable {
+        let id: Int
+        let title: String
+        let symbol: String
+        let isDone: Bool
+        let seconds: TimeInterval
+        let until: Date
+    }
+
+    /// "Undo · Water" right after a step was finished or skipped – back to it with its time.
+    struct UndoOffer: Equatable, Identifiable {
+        let id: Int
+        /// The step to go back to.
+        let stepIndex: Int
+        let title: String
+        let until: Date
+    }
+
+    /// A moment the frame marks with a band of light moving inward.
+    struct Flash: Equatable {
+        enum Kind: Equatable { case begin, done, skipped, back }
+        let kind: Kind
+        let at: Date
     }
 
     let id = UUID()
@@ -78,6 +106,29 @@ final class WatchRoutineModel: Identifiable {
     /// Maria's voice is muted for this run (controls page) – haptics, bowls and your recordings go on.
     private(set) var isVoiceMuted = false
 
+    // Step lifecycle
+    /// When the current step's clock read 0 – while it runs (nil before it starts and while paused). The frame and the
+    /// Always-On clock count from it; the screen itself only observes whole seconds.
+    private(set) var runAnchor: Date?
+    /// When the current breathing block began (nil while paused).
+    private(set) var blockAnchor: Date?
+    /// The end of the 3 … 2 … 1 before a step.
+    private(set) var countdownUntil: Date?
+    /// The step that just ended, for a moment.
+    private(set) var moment: StepMoment?
+    /// Undo for the step that just ended (a few seconds).
+    private(set) var undoOffer: UndoOffer?
+    /// The last begin, end or return – the frame sends a band of light inward.
+    private(set) var flash: Flash?
+    /// The result the step had before you went back to it: its time is back on the clock (paused), or – for breathing,
+    /// prayer and incantations – "Keep" takes it as it was.
+    private(set) var restored: RoutineStepResult?
+    /// All steps are done (the last one by a tap): a few seconds to take it back before the summary.
+    private(set) var wrapUpUntil: Date?
+    /// What the steps after one you went back to had – each comes back with its step (Keep, or its time on the
+    /// clock), and counts if the routine ends before it, so going back never loses a step you did.
+    private(set) var parked: [Int: RoutineStepResult] = [:]
+
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private let heart = HeartRateMonitor()
@@ -92,7 +143,6 @@ final class WatchRoutineModel: Identifiable {
     @ObservationIgnored private var blockClock = RoutineClock()
     /// Seconds since the routine started when the current step began to run (for the pulse per step).
     @ObservationIgnored private var stepStart: TimeInterval = 0
-    @ObservationIgnored private var countdownEnd = Date()
     @ObservationIgnored private var cues: [RoutineCue] = []
     @ObservationIgnored private var nextCue = 0
     @ObservationIgnored private var blockCues: [RoutineCue] = []
@@ -112,6 +162,16 @@ final class WatchRoutineModel: Identifiable {
     @ObservationIgnored private let autoBegin: Bool
     /// Cue haptics wait until the start haptic has played out (they would run into each other).
     @ObservationIgnored private var hapticQuietUntil = Date.distantPast
+    /// The seconds before a timer's or challenge's goal (`GoalCountdown`).
+    @ObservationIgnored private var countdownCues: [GoalCountdownCue] = []
+    @ObservationIgnored private var nextCountdown = 0
+    @ObservationIgnored private var momentCount = 0
+    /// What the last step says when the wrap-up is over.
+    @ObservationIgnored private var wrapUpLines: [String] = []
+    /// How long the done moment, the undo offer and the wrap-up stay (screenshots hold them longer).
+    @ObservationIgnored var momentSeconds: TimeInterval = 1.8
+    @ObservationIgnored var undoSeconds: TimeInterval = 6
+    @ObservationIgnored var wrapUpSeconds: TimeInterval = 5
 
     init(routine: Routine, context: ModelContext, autoBegin: Bool = false) {
         self.routine = routine
@@ -157,7 +217,10 @@ final class WatchRoutineModel: Identifiable {
 
     func dot(_ i: Int) -> Dot {
         if i < results.count { return results[i].isDone ? .done : .skipped }
-        return i == index && !isFinished ? .current : .upcoming
+        if i == index && !isFinished { return .current }
+        // Done before you went back to an earlier step – it comes back with its result.
+        if let earlier = parked[i] { return earlier.isDone ? .done : .skipped }
+        return .upcoming
     }
 
     /// Timer: the goals offered before it starts (1 and 2 minutes for the cold shower).
@@ -187,6 +250,24 @@ final class WatchRoutineModel: Identifiable {
         guard target > 0 else { return 0 }
         return min(1, elapsed / Double(target))
     }
+
+    /// Whole seconds left to the goal of a running timer or challenge (nil past it or without one).
+    var secondsLeft: Int? {
+        guard (mode == .timer || mode == .challenge), state == .running, target > 0, !isOvertime else { return nil }
+        return max(0, Int((Double(target) - elapsed).rounded(.up)))
+    }
+
+    /// The last ten seconds before the goal: the look turns warm, the frame flares in once a second.
+    var isFinalSeconds: Bool { (secondsLeft ?? 99) <= 10 }
+
+    /// When the running timer or challenge reaches its goal (nil while paused).
+    var goalDate: Date? {
+        guard let runAnchor, target > 0, mode == .timer || mode == .challenge else { return nil }
+        return runAnchor.addingTimeInterval(Double(target))
+    }
+
+    /// The last step is done; the summary follows in a moment unless you take it back.
+    var isWrappingUp: Bool { wrapUpUntil != nil && !isFinished }
 
     /// The big clock: time left to the goal, "+0:12" past it, counting up for steps without a goal.
     var clockText: String {
@@ -240,22 +321,24 @@ final class WatchRoutineModel: Identifiable {
     }
     var breathsPerRound: Int { max(1, step?.breathing.breaths ?? 1) }
 
-    /// The breathing orb: small after breathing out, large after breathing in.
-    var orbScale: Double {
-        guard let block else { return 0.7 }
+    /// How full the lungs are `t` seconds into a breathing block: 0.55 after breathing out, 1 after breathing in. The
+    /// frame's light reaches in with it – worked out per frame from the dates, so the screen isn't redrawn ten times a
+    /// second for it.
+    nonisolated static func breathScale(plan: WimHofPlan?, block: WimHofBlock?, at t: TimeInterval) -> Double {
+        guard let plan, let block else { return 0.7 }
         switch block {
         case .breaths:
-            return breath?.scale ?? 0.6
+            return plan.breath(at: t)?.scale ?? 0.6
         case .retention:
             return 0.55
         case .recovery:
-            let total = plan?.duration(of: block) ?? 20
+            let total = plan.duration(of: block) ?? 20
             let breathe = WimHofPlan.recoveryBreath
-            if blockElapsed < breathe { return 0.55 + 0.45 * blockElapsed / breathe }
-            if blockElapsed > total - breathe { return 1 - 0.45 * min(1, (blockElapsed - (total - breathe)) / breathe) }
+            if t < breathe { return 0.55 + 0.45 * max(0, t) / breathe }
+            if t > total - breathe { return 1 - 0.45 * min(1, (t - (total - breathe)) / breathe) }
             return 1
         case .rest:
-            return 0.72 + 0.06 * sin(blockElapsed * 2 * .pi / 5)
+            return 0.72 + 0.06 * sin(t * 2 * .pi / 5)
         }
     }
 
@@ -289,6 +372,16 @@ final class WatchRoutineModel: Identifiable {
 
     /// The voice can be muted (sound and voice are on in the watch's settings).
     var hasVoice: Bool { audio.isEnabled && WatchSound.voice }
+
+    /// Sound is on: the crown and − / + set Maria's volume (voice, bowls, your recordings).
+    var hasSound: Bool { audio.isEnabled }
+
+    /// Maria's volume (0.1 … 1), kept for the next runs and sessions too.
+    var volume: Double { Double(audio.volume) }
+
+    func setVolume(_ value: Double) {
+        audio.setVolume(Float(value))
+    }
 
     /// A workout session keeps the routine running – only then can the screen be locked against water (unlocking
     /// needs the crown, and the app must stay in front).
@@ -344,6 +437,7 @@ final class WatchRoutineModel: Identifiable {
     /// Start in the ready state – a timer with the chosen goal (seconds).
     func begin(target chosen: Int? = nil) {
         guard !isFinished, state == .ready, let step else { return }
+        restored = nil
         switch mode {
         case .timer:
             let goal = max(1, chosen ?? preferredChoice)
@@ -368,12 +462,19 @@ final class WatchRoutineModel: Identifiable {
             stepClock.start(now)
             if plan != nil { blockClock.start(now) }
             routineClock.start(now)
+            runAnchor = now.addingTimeInterval(-stepClock.elapsed(now))
+            if plan != nil { blockAnchor = now.addingTimeInterval(-blockClock.elapsed(now)) }
             audio.resume()
+            // A timer or challenge needs the screen in front again (the system may have ended the session meanwhile).
+            if mode == .timer || mode == .challenge { keepAlive() }
         } else {
             isPaused = true
             stepClock.pause(now)
             blockClock.pause(now)
             routineClock.pause(now)
+            runAnchor = nil
+            blockAnchor = nil
+            elapsed = stepClock.elapsed(now)
             audio.pause()
         }
         WKInterfaceDevice.current().play(.click)
@@ -475,6 +576,143 @@ final class WatchRoutineModel: Identifiable {
         audio.stop()
     }
 
+    // MARK: Going back
+
+    /// Back is possible: a step before this one (or, in a prayer or incantation on its own, a part before this one).
+    var canGoBack: Bool {
+        guard !isFinished else { return false }
+        if steps.count > 1 { return !results.isEmpty }
+        return state == .running && !isPaused && currentPart > 0
+    }
+
+    /// The prayer part or audio item on screen.
+    var currentPart: Int { mode == .prayer ? partIndex : audioIndex }
+
+    /// Back one step – or, in a prayer or incantation on its own, one part.
+    func back() {
+        guard canGoBack else { return }
+        if steps.count > 1 {
+            goBack(to: results.count - 1)
+        } else {
+            goToPart(currentPart - 1)
+        }
+    }
+
+    /// Takes back the step that just ended (the undo offer, or the last one during the wrap-up).
+    func undo() {
+        if isWrappingUp {
+            goBack(to: steps.count - 1)
+        } else if let offer = undoOffer {
+            goBack(to: offer.stepIndex)
+        }
+    }
+
+    /// Back to a finished or skipped step: the steps from there on are open again, and the step gets its time back –
+    /// paused on the clock (Resume goes on, Restart redoes it), or for breathing, prayer and incantations ready to
+    /// start again with "Keep" for the result it had. What the step on screen did so far is dropped; it comes again.
+    func goBack(to stepIndex: Int) {
+        guard !isFinished, stepIndex >= 0, stepIndex < results.count, stepIndex < steps.count else { return }
+        let old = results[stepIndex]
+        let now = Date()
+        for i in (stepIndex + 1)..<results.count { parked[i] = results[i] }
+        // The step on screen had come back with a result itself: that one waits too.
+        if let kept = restored, step != nil, results.count == index, index > stepIndex { parked[index] = kept }
+        parked[stepIndex] = nil
+        if step != nil, results.count == index { leaveStep() }
+        // A line still being said belongs to the step you leave.
+        audio.interruptSpeech()
+        results.removeSubrange(stepIndex...)
+        wrapUpUntil = nil
+        wrapUpLines = []
+        undoOffer = nil
+        moment = nil
+        routineClock.start(now)
+        flash = Flash(kind: .back, at: now)
+        WKInterfaceDevice.current().play(.directionDown)
+        enter(stepIndex, autoStart: false, saying: [])
+        restore(old)
+        adjustTickRate()
+    }
+
+    /// The prayer part or audio item `i` (the sequence page, Back) – read or played from its start.
+    func goToPart(_ i: Int) {
+        guard !isFinished, !isPaused, state == .running, i >= 0 else { return }
+        switch mode {
+        case .prayer:
+            guard i < partCount else { return }
+        case .audio:
+            guard i < audioItems.count else { return }
+        case .check, .timer, .challenge, .breathing:
+            return
+        }
+        audio.interruptSpeech()
+        audio.stopTrack()
+        stepToken += 1
+        deadline = nil
+        flash = Flash(kind: .back, at: Date())
+        WKInterfaceDevice.current().play(.directionDown)
+        if mode == .prayer { startPart(i) } else { startAudioItem(i) }
+    }
+
+    /// Starts the step on screen over – from its ready state (a check step starts right away).
+    func restart() {
+        guard !isFinished, step != nil, state != .ready || restored != nil else { return }
+        leaveStep()
+        WKInterfaceDevice.current().play(.click)
+        enter(index, autoStart: true, saying: [], speaksTitle: false)
+    }
+
+    /// Keeps the result a step had before you went back to it, and goes on.
+    func keepRestored() {
+        guard !isFinished, state == .ready, let old = restored, old.isDone, step != nil, results.count == index else { return }
+        WKInterfaceDevice.current().play(.success)
+        results.append(old)
+        leaveStep()
+        advance(from: index, result: old, automatic: false, saying: [])
+    }
+
+    /// A tap on the done moment: the next step right away.
+    func dismissMoment() {
+        moment = nil
+        adjustTickRate()
+    }
+
+    /// The wrap-up's "Finish": the summary now.
+    func finishNow() {
+        guard isWrappingUp else { return }
+        finishRoutine(endedEarly: false, saying: wrapUpLines)
+    }
+
+    /// The old time back on the clock, or the step ready again – see `goBack`.
+    private func restore(_ old: RoutineStepResult) {
+        restored = old
+        guard let step, old.seconds >= 1 else { return }
+        switch mode {
+        case .timer, .challenge:
+            let goal = max(1, Int((old.target ?? Double(step.seconds)).rounded()))
+            // A timer that ended itself at its goal was complete: "Keep" or "Again", not a clock stuck at the goal.
+            if mode == .timer, step.autoFinish, old.seconds >= Double(goal) - 0.5 { return }
+            target = goal
+            resumeRunning(at: old.seconds)
+        case .check:
+            resumeRunning(at: old.seconds)
+        case .breathing, .prayer, .audio:
+            break
+        }
+    }
+
+    /// The step at a time it had reached before, paused: Resume goes on from there.
+    private func resumeRunning(at seconds: TimeInterval) {
+        let now = Date()
+        beginRunning(now.addingTimeInterval(-seconds), resumed: true)
+        isPaused = true
+        stepClock.pause(now)
+        routineClock.pause(now)
+        runAnchor = nil
+        elapsed = seconds
+        audio.pause()
+    }
+
     // MARK: Steps
 
     private func enter(_ i: Int, autoStart: Bool, saying lines: [String], speaksTitle: Bool = true) {
@@ -495,6 +733,12 @@ final class WatchRoutineModel: Identifiable {
         audioIndex = 0
         deadline = nil
         roundsOverride = nil
+        runAnchor = nil
+        blockAnchor = nil
+        countdownUntil = nil
+        restored = nil
+        countdownCues = []
+        nextCountdown = 0
         let step = steps[i]
         audioItems = step.kind == .audio ? Self.makeAudioItems(for: step) : []
         say(lines + (speaksTitle ? [step.displayTitle] : []))
@@ -504,34 +748,49 @@ final class WatchRoutineModel: Identifiable {
     }
 
     private func startCountdown() {
-        countdownEnd = Date().addingTimeInterval(3)
+        countdownUntil = Date().addingTimeInterval(3)
         state = .countdown(3)
         WKInterfaceDevice.current().play(.click)
         adjustTickRate()
     }
 
-    private func beginRunning(_ now: Date) {
+    /// The step runs from `start` on (now, or earlier when it gets back a time it had reached). `resumed`: no start
+    /// haptic, no water lock, and the cues already past stay quiet.
+    private func beginRunning(_ start: Date, resumed: Bool = false) {
         guard let step else { return }
+        let now = Date()
+        let already = max(0, now.timeIntervalSince(start))
         state = .running
         isPaused = false
         stepClock = RoutineClock()
-        stepClock.start(now)
-        stepStart = max(0, now.timeIntervalSince(startedAt))
-        elapsed = 0
+        stepClock.start(start)
+        stepStart = max(0, start.timeIntervalSince(startedAt))
+        elapsed = already
+        runAnchor = start
+        countdownUntil = nil
         cues = []
         nextCue = 0
+        countdownCues = []
+        nextCountdown = 0
         deadline = nil
-        WKInterfaceDevice.current().play(.start)
-        // The first cue (an inhale, a tick) follows a moment later instead of running into the start.
-        hapticQuietUntil = Date().addingTimeInterval(0.4)
+        if !resumed {
+            WKInterfaceDevice.current().play(.start)
+            // The first cue (an inhale, a tick) follows a moment later instead of running into the start.
+            hapticQuietUntil = now.addingTimeInterval(0.4)
+            flash = Flash(kind: .begin, at: now)
+        }
         switch mode {
         case .check:
             break
-        case .timer:
-            cues = RoutineCues.cues(for: step, target: target)
-            if step.waterLock { lockWater() }
-        case .challenge:
-            cues = RoutineCues.cues(for: step, target: target)
+        case .timer, .challenge:
+            // Before the goal the watch's countdown speaks the time left; the goal and the time past it come from the
+            // routine's cues.
+            cues = RoutineCues.cues(for: step, target: target).filter { $0.at >= Double(target) }
+            countdownCues = GoalCountdown.cues(target: target, every: step.cueEvery)
+            nextCue = cues.firstIndex { $0.at > already } ?? cues.count
+            nextCountdown = countdownCues.firstIndex { $0.at > already } ?? countdownCues.count
+            if mode == .timer, step.waterLock, !resumed { lockWater() }
+            keepAlive()
         case .breathing:
             var options = step.breathing
             options.rounds = rounds
@@ -539,12 +798,18 @@ final class WatchRoutineModel: Identifiable {
             holds = []
             breathsBefore = 0
             roundBreaths = 0
-            startBlock(0, at: now)
+            startBlock(0, at: start)
         case .prayer:
             startPart(0)
         case .audio:
             startAudioItem(0)
         }
+    }
+
+    /// A timed step must not lose the screen: when the workout session isn't there (or the system ended it), the
+    /// mindfulness session keeps Maria in front – the wrist raised shows the run, not the watch face.
+    private func keepAlive() {
+        if !heart.isRunning { runtime.start() }
     }
 
     /// Ten ticks a second for the countdown and the breathing (haptics on the beat), four for timers and reading
@@ -558,7 +823,7 @@ final class WatchRoutineModel: Identifiable {
             if isPaused { return 0.5 }
             switch mode {
             case .breathing: return 0.1
-            case .check: return 1
+            case .check: return moment == nil ? 1 : 0.5
             case .timer, .challenge, .prayer, .audio: return 0.25
             }
         }
@@ -591,12 +856,18 @@ final class WatchRoutineModel: Identifiable {
     private func tick() {
         guard !isFinished else { return }
         let now = Date()
+        if let moment, now >= moment.until { self.moment = nil }
+        if let undoOffer, now >= undoOffer.until { self.undoOffer = nil }
+        if let wrapUpUntil {
+            if now >= wrapUpUntil { finishRoutine(endedEarly: false, saying: wrapUpLines) }
+            return
+        }
         checkWaterLock(now)
         switch state {
         case .ready:
             return
         case .countdown(let shown):
-            let left = Int(countdownEnd.timeIntervalSince(now).rounded(.up))
+            let left = Int((countdownUntil ?? now).timeIntervalSince(now).rounded(.up))
             if left <= 0 {
                 beginRunning(now)
             } else if left != shown {
@@ -605,14 +876,15 @@ final class WatchRoutineModel: Identifiable {
             }
         case .running:
             guard !isPaused else { return }
-            // The screen shows whole seconds: publish only when the second changes (the breathing orb needs more),
-            // so the views don't redraw four times a second for nothing.
+            // The screen shows whole seconds: publish only when the second changes, so the views don't redraw four
+            // (or ten) times a second for nothing – the frame's motion works from the dates.
             let e = stepClock.elapsed(now)
-            if mode == .breathing || Int(e) != Int(elapsed) { elapsed = e }
+            if Int(e) != Int(elapsed) { elapsed = e }
             switch mode {
             case .check:
                 break
             case .timer, .challenge:
+                fireCountdown(at: e)
                 fireStepCues(at: e)
             case .breathing:
                 tickBreathing(now)
@@ -622,35 +894,64 @@ final class WatchRoutineModel: Identifiable {
         }
     }
 
-    /// Plays a cue's haptic – a moment later if the start haptic is still playing.
-    private func cueHaptic(_ haptic: RoutineCue.Haptic) {
+    /// Plays a haptic – a moment later if the start haptic is still playing.
+    private func cueHaptic(_ play: @escaping @MainActor () -> Void) {
         let wait = hapticQuietUntil.timeIntervalSinceNow
         guard wait > 0 else {
-            RoutineHaptics.play(haptic)
+            play()
             return
         }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-            RoutineHaptics.play(haptic)
+            play()
         }
     }
 
-    /// Timer and challenge: time, halfway, ticks, "Done!" – and the end, when the timer ends itself.
+    private func cueHaptic(_ haptic: RoutineCue.Haptic) {
+        cueHaptic { RoutineHaptics.play(haptic) }
+    }
+
+    /// Timer and challenge: the goal ("Done!" or "Goal reached"), the time past it, fire – and the end, when the timer
+    /// ends itself.
     private func fireStepCues(at elapsed: TimeInterval) {
         while nextCue < cues.count, cues[nextCue].at <= elapsed {
             let cue = cues[nextCue]
             nextCue += 1
             if let text = cue.text { line = text }
+            let isGoal = target > 0 && cue.at == Double(target)
             if cue.finishes {
-                // Ends even after the watch was asleep – your hands are wet.
+                // Ends even after the watch was asleep – your hands are wet. A bowl you hear with the voice off too.
+                audio.ring(.soft)
                 RoutineHaptics.play(.success)
                 finishStep(.done, seconds: TimeInterval(target), automatic: true, saying: cue.text.map { [$0] } ?? [])
                 return
             }
             // After the watch was asleep, don't fire every missed line at once.
             guard elapsed - cue.at <= 2.5 else { continue }
+            if isGoal { audio.ring(.soft) }
             cueHaptic(cue.haptic)
             if let text = cue.text { say([text]) }
+        }
+    }
+
+    /// The seconds before the goal: a tick every 10 seconds, the time left, "10", then 5 – 4 – 3 – 2 – 1 – spoken, or as
+    /// beeps with the voice off; the haptics always. So you know where you are with the screen dark or the wrist down.
+    private func fireCountdown(at elapsed: TimeInterval) {
+        while nextCountdown < countdownCues.count, countdownCues[nextCountdown].at <= elapsed {
+            let cue = countdownCues[nextCountdown]
+            nextCountdown += 1
+            // After the watch was asleep, what is past stays quiet.
+            guard elapsed - cue.at <= 1.5 else { continue }
+            let haptic = cue.haptic
+            cueHaptic { CountdownHaptics.play(haptic) }
+            if cue.ticks { audio.tick(.soft) }
+            guard let text = cue.text else { continue }
+            // Spoken in the routine's own voice – a count in a second voice (the phone's clip not here yet) beeps.
+            if routine.voice && canSpeak && audio.speaksInOwnVoice(RoutineSpeech.item(text)) {
+                say([text])
+            } else if cue.left <= 10 {
+                audio.tick(.count)
+            }
         }
     }
 
@@ -684,14 +985,46 @@ final class WatchRoutineModel: Identifiable {
 
     private func finishStep(_ status: RoutineStepResult.Status, seconds: TimeInterval? = nil, automatic: Bool, saying lines: [String] = []) {
         guard !isFinished, step != nil else { return }
+        let from = index
         record(status, seconds: seconds)
+        guard let result = results.last, results.count == from + 1 else { return }
         leaveStep()
-        let next = index + 1
+        advance(from: from, result: result, automatic: automatic, saying: lines)
+    }
+
+    /// After a step: its done moment, Undo, and the next step – or the end. The last step finished by a tap gets a few
+    /// seconds to take it back before the summary (a whole routine shouldn't end on an accidental double tap).
+    private func advance(from: Int, result: RoutineStepResult, automatic: Bool, saying lines: [String]) {
+        let step = steps[from]
+        let now = Date()
+        momentCount += 1
+        moment = StepMoment(id: momentCount, title: step.displayTitle, symbol: step.symbol, isDone: result.isDone,
+                            seconds: result.seconds, until: now.addingTimeInterval(momentSeconds))
+        flash = Flash(kind: result.isDone ? .done : .skipped, at: now)
+        let next = from + 1
         if next < steps.count {
-            enter(next, autoStart: !automatic, saying: lines)
-        } else {
+            undoOffer = UndoOffer(id: momentCount, stepIndex: from, title: step.displayTitle, until: now.addingTimeInterval(undoSeconds))
+            if let earlier = parked.removeValue(forKey: next) {
+                // A step done before you went back: it comes with what it had.
+                enter(next, autoStart: false, saying: lines)
+                restore(earlier)
+            } else {
+                enter(next, autoStart: !automatic, saying: lines)
+            }
+        } else if automatic || steps.count == 1 {
+            undoOffer = nil
             finishRoutine(endedEarly: false, saying: lines)
+        } else {
+            undoOffer = nil
+            index = next
+            state = .ready
+            runAnchor = nil
+            blockAnchor = nil
+            routineClock.pause(now)
+            wrapUpLines = lines
+            wrapUpUntil = now.addingTimeInterval(wrapUpSeconds)
         }
+        adjustTickRate()
     }
 
     /// Stops what the step still plays.
@@ -700,6 +1033,8 @@ final class WatchRoutineModel: Identifiable {
         deadline = nil
         cues = []
         nextCue = 0
+        countdownCues = []
+        nextCountdown = 0
         blockCues = []
         nextBlockCue = 0
         if mode == .prayer || mode == .audio {
@@ -715,12 +1050,13 @@ final class WatchRoutineModel: Identifiable {
 
     // MARK: Wim Hof
 
-    private func startBlock(_ i: Int, at now: Date) {
+    private func startBlock(_ i: Int, at start: Date) {
         guard let plan, plan.blocks.indices.contains(i) else { return }
         blockIndex = i
         blockClock = RoutineClock()
-        blockClock.start(now)
-        blockElapsed = 0
+        blockClock.start(start)
+        blockAnchor = start
+        blockElapsed = max(0, Date().timeIntervalSince(start))
         blockCues = plan.cues(for: plan.blocks[i])
         nextBlockCue = 0
         breath = nil
@@ -728,20 +1064,24 @@ final class WatchRoutineModel: Identifiable {
 
     private func tickBreathing(_ now: Date) {
         guard let plan, let block else { return }
-        blockElapsed = blockClock.elapsed(now)
-        while nextBlockCue < blockCues.count, blockCues[nextBlockCue].at <= blockElapsed {
+        let t = blockClock.elapsed(now)
+        // Whole seconds on screen (hold time, recovery); the frame follows the breath from the dates.
+        if Int(t) != Int(blockElapsed) { blockElapsed = t }
+        while nextBlockCue < blockCues.count, blockCues[nextBlockCue].at <= t {
             let cue = blockCues[nextBlockCue]
             nextBlockCue += 1
             if let text = cue.text { line = text }
-            guard blockElapsed - cue.at <= 2.5 else { continue }
+            guard t - cue.at <= 2.5 else { continue }
             cueHaptic(cue.haptic)
             if let text = cue.text { say([text]) }
         }
         if case .breaths = block {
-            breath = plan.breath(at: blockElapsed)
-            if let number = breath?.number, number > roundBreaths { roundBreaths = number }
+            let current = plan.breath(at: t)
+            // A new breath or phase, not every tenth of a second.
+            if current?.number != breath?.number || current?.phase != breath?.phase { breath = current }
+            if let number = current?.number, number > roundBreaths { roundBreaths = number }
         }
-        if let duration = plan.duration(of: block), blockElapsed >= duration {
+        if let duration = plan.duration(of: block), t >= duration {
             if case .breaths = block { roundBreaths = breathsPerRound }
             nextBlock(now)
         }
@@ -916,16 +1256,30 @@ final class WatchRoutineModel: Identifiable {
     private func finishRoutine(endedEarly: Bool, saying lines: [String] = []) {
         guard !isFinished else { return }
         if endedEarly, step != nil, results.count == index {
-            record(.skipped)
+            if let old = restored, old.isDone {
+                // A step you came back to keeps what it had – or its time on the clock, if you went on with it.
+                if state == .running, mode == .timer || mode == .challenge || mode == .check {
+                    record(.done)
+                } else {
+                    results.append(old)
+                }
+            } else {
+                record(.skipped)
+            }
             leaveStep()
         }
-        // Steps you didn't get to count as skipped.
+        // Steps you didn't get to count as skipped – unless you had done them before going back.
         let now = Date()
         for i in results.count..<steps.count {
+            if let earlier = parked[i] {
+                results.append(earlier)
+                continue
+            }
             let step = steps[i]
             results.append(RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
                                              start: max(0, now.timeIntervalSince(startedAt)), seconds: 0, status: .skipped))
         }
+        parked = [:]
         isFinished = true
         self.endedEarly = endedEarly
         timer?.invalidate()
@@ -1056,9 +1410,47 @@ extension WatchRoutineModel {
         }
         enter(goal, autoStart: false, saying: [])
         guard running, let step else { return }
-        if mode == .timer || mode == .challenge { target = max(1, step.seconds) }
-        beginRunning(Date().addingTimeInterval(-seconds))
+        if mode == .timer || mode == .challenge { target = max(1, target > 0 ? target : step.seconds) }
+        beginRunning(Date().addingTimeInterval(-seconds), resumed: true)
         adjustTickRate()
+    }
+
+    /// Screenshot mode: the timer of a step with a goal of `goal` seconds, `left` seconds before it.
+    func debugTimer(_ stepID: String, goal: Int, left: Int) {
+        guard !isFinished, let i = steps.firstIndex(where: { $0.id == stepID }) else { return }
+        results = steps.prefix(i).enumerated().map { offset, step in
+            RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
+                              start: Double(offset) * 90, seconds: 70, status: .done)
+        }
+        enter(i, autoStart: false, saying: [])
+        target = max(1, goal)
+        beginRunning(Date().addingTimeInterval(-Double(max(0, goal - left))), resumed: true)
+        adjustTickRate()
+    }
+
+    /// Screenshot mode: a step finished by a tap – its done moment and the undo offer stay `hold` seconds.
+    func debugFinish(_ stepID: String, after seconds: TimeInterval, moment: Bool, hold: TimeInterval = 120) {
+        momentSeconds = moment ? hold : 0.01
+        undoSeconds = hold
+        debugJump(to: stepID, running: true, elapsed: seconds)
+        complete()
+    }
+
+    /// Screenshot mode: went on from `stepID` and came back to it – its time paused on the clock.
+    func debugReturn(to stepID: String, after seconds: TimeInterval) {
+        debugJump(to: stepID, running: true, elapsed: seconds)
+        complete()
+        if let i = steps.firstIndex(where: { $0.id == stepID }) { goBack(to: i) }
+    }
+
+    /// Screenshot mode: the last step done by a tap – the wrap-up before the summary stays `hold` seconds.
+    func debugWrapUp(hold: TimeInterval = 120) {
+        guard let last = steps.last else { return }
+        wrapUpSeconds = hold
+        momentSeconds = 0.01
+        undoSeconds = hold
+        debugJump(to: last.id, running: true, elapsed: 30)
+        complete()
     }
 
     /// Screenshot mode: the summary of a full morning.

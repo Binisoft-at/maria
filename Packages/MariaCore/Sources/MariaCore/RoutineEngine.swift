@@ -427,10 +427,13 @@ public enum RoutinePhrases {
                 }
                 // The time left and the counted last seconds (iPhone and Mac).
                 items += RoutineCountdown.phrases(for: step).map { RoutineSpeech.item($0) }
+                // The watch's countdown (its own marks, the same words) – said in the same voice there.
+                items += GoalCountdown.phrases(targets: targets.sorted(), every: step.cueEvery).map { RoutineSpeech.item($0) }
             case .challenge:
                 items += RoutineCues.challenge(target: step.seconds, every: step.cueEvery, limit: step.seconds + 600)
                     .compactMap(\.text).map { RoutineSpeech.item($0) }
                 items += RoutineCountdown.phrases(for: step).map { RoutineSpeech.item($0) }
+                items += GoalCountdown.phrases(targets: [step.seconds], every: step.cueEvery).map { RoutineSpeech.item($0) }
             case .breathing:
                 items += WimHofPlan(step.breathing).phrases.map { RoutineSpeech.item($0) }
             case .prayer:

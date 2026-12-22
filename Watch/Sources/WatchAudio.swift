@@ -188,6 +188,16 @@ final class WatchAudio: NSObject {
         })
     }
 
+    /// The line would be heard in the routine's own voice: the phone's clips are here for all of it – or no phone voice
+    /// is set up and the Apple voice says everything anyway. A countdown number in a second voice sounds wrong.
+    func speaksInOwnVoice(_ item: SpeechItem) -> Bool {
+        guard let voiceID, let setup else { return true }
+        return SpeechScript.steps(item.text, style: item.style).allSatisfy { step in
+            guard let text = step.text else { return true }
+            return WatchBridge.clipURL(named: setup.clipFileName(text: text, style: item.style, voiceID: voiceID)) != nil
+        }
+    }
+
     private func speakLine(_ text: String, style: VoiceStyle, gain: Float, done: @escaping () -> Void) {
         lineDone = done
         if let voiceID, let setup, let url = WatchBridge.clipURL(named: setup.clipFileName(text: text, style: style, voiceID: voiceID)) {
@@ -327,6 +337,15 @@ final class WatchAudio: NSObject {
         play(WatchAudio.file(named: "watch-chime-\(chime.rawValue)") { WatchAudio.renderChime(chime) }, gain: 0.6)
     }
 
+    /// The countdown of a timer or challenge (cold shower, plank): a soft tick every 10 seconds, a short beep a
+    /// second at the end when the voice is off. They play with the screen dark too and don't need the breath chimes.
+    enum Tick: String { case soft, count }
+
+    func tick(_ tick: Tick) {
+        guard isEnabled else { return }
+        play(WatchAudio.file(named: "watch-tick-\(tick.rawValue)") { WatchAudio.renderTick(tick) }, gain: tick == .soft ? 0.5 : 0.85)
+    }
+
     private func play(_ url: URL?, gain: Float) {
         guard let url else { return }
         do {
@@ -377,6 +396,13 @@ final class WatchAudio: NSObject {
         return BellSynth.chime(frequency: frequency, duration: 1.1, sampleRate: sampleRate)
     }
 
+    nonisolated static func renderTick(_ tick: Tick) -> [Float] {
+        switch tick {
+        case .soft: return BellSynth.chime(frequency: 1_318.5, duration: 0.35, sampleRate: sampleRate)
+        case .count: return BellSynth.chime(frequency: 880, duration: 0.45, sampleRate: sampleRate)
+        }
+    }
+
     /// Pre-renders the sounds in the background so the first strike has no delay.
     nonisolated static func warmUp() {
         Task.detached(priority: .utility) {
@@ -391,6 +417,9 @@ final class WatchAudio: NSObject {
             }
             for chime in [Chime.inhale, .exhale, .hold] {
                 _ = file(named: "watch-chime-\(chime.rawValue)") { renderChime(chime) }
+            }
+            for tick in [Tick.soft, .count] {
+                _ = file(named: "watch-tick-\(tick.rawValue)") { renderTick(tick) }
             }
         }
     }

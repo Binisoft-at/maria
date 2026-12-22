@@ -369,8 +369,9 @@ final class RuntimeSession: NSObject, WKExtendedRuntimeSessionDelegate {
     private var session: WKExtendedRuntimeSession?
 
     func start() {
-        // Never two at once (the fallback after a failed workout session can come on top of a running one).
-        guard session == nil else { return }
+        // Never two at once (the fallback after a failed workout session can come on top of a running one) – but one
+        // the system has ended (expired, failed to start) is replaced, so a later step can keep Maria in front again.
+        if let session, session.state != .invalid { return }
         // Screenshot runs: the simulator relaunches a terminated app to recover the session – without the screenshot
         // arguments, so that launch would open the iCloud store of an unsigned build and trap.
         guard !MariaStore.isScreenshotRun else { return }
@@ -427,6 +428,16 @@ struct WatchSessionView: View {
             }
         }
         .onAppear { model.start() }
+        // The crown on the session and − / + on the controls page set the same volume.
+        .onChange(of: crownVolume) { _, value in
+            model.setVolume(value)
+            // The level shows on the session page only – the controls page has its own bar.
+            if page == .main { volumeTurns += 1 }
+        }
+        // Back on the session page, the crown is the volume again (the controls page scrolls with it).
+        .onChange(of: page) { _, newPage in
+            crownOnVolume = newPage == .main
+        }
         .onChange(of: dimmed, initial: true) { _, isDimmed in
             model.setLowPower(isDimmed || scenePhase != .active)
         }
@@ -455,10 +466,6 @@ struct WatchSessionView: View {
             .focusable(model.hasSound)
             .focused($crownOnVolume)
             .digitalCrownRotation($crownVolume, from: 0.1, through: 1, by: 0.05, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-            .onChange(of: crownVolume) { _, value in
-                model.setVolume(value)
-                volumeTurns += 1
-            }
             .task(id: volumeTurns) {
                 guard volumeTurns > 0 else { return }
                 withAnimation(.easeOut(duration: 0.15)) { showsVolume = true }
@@ -630,7 +637,7 @@ struct WatchSessionView: View {
                                                 symbol: model.chimesOn ? "bell.slash.fill" : "bell.fill",
                                                 tint: .cyan) { model.toggleChimes() })
         }
-        return WatchRunControlsPage(controls: controls)
+        return WatchRunControlsPage(controls: controls, volume: model.hasSound ? $crownVolume : nil)
     }
 }
 

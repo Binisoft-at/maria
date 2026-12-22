@@ -681,8 +681,8 @@ struct WatchSettingsView: View {
                     }
                     Toggle("Breath chimes", isOn: $chimesOn)
                     Toggle("AirPods", isOn: $headphones)
-                    // Maria's voice and bowls below the watch's own volume (e.g. a quiet morning); the crown changes it
-                    // during a session, too.
+                    // Maria's voice and bowls below the watch's own volume (e.g. a quiet morning); the crown and − / +
+                    // on the controls page change it during a session and the routine, too.
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: tr("Volume", "Lautstärke"))
                         Slider(value: $volume, in: 0.1...1, step: 0.1)
@@ -704,6 +704,19 @@ struct WatchSettingsView: View {
                     .onChange(of: measurePulse) { _, on in
                         if on { Task { await HeartRateMonitor.requestAuthorizationIfNeeded() } }
                     }
+            }
+            Section {
+                NavigationLink(value: WatchRoute.theaterHelp) {
+                    Label {
+                        Text(verbatim: tr("Theater Mode", "Kinomodus"))
+                    } icon: {
+                        Image(systemName: "theatermasks.fill")
+                    }
+                }
+            } header: {
+                Text(verbatim: tr("Morning routine", "Morgenroutine"))
+            } footer: {
+                Text(verbatim: tr("How a Shortcut turns it off and starts the routine.", "Wie ein Kurzbefehl ihn ausschaltet und die Routine startet."))
             }
             WatchSyncSection()
         }
