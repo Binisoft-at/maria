@@ -35,7 +35,8 @@ struct ChallengeBackdrop: View {
 
     var body: some View {
         let stage = ChallengeStage.at(elapsed, target: target)
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animated || reduceMotion || scenePhase != .active)) { context in
+        // The mesh and the fire drift slowly: 20 frames are smooth enough and leave the GPU room.
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !animated || reduceMotion || scenePhase != .active)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             ZStack {
                 mesh(stage, time: t)
@@ -86,6 +87,9 @@ struct ChallengeBackdrop: View {
 }
 
 /// Flames rising from the bottom edge – embers and tongues of fire, more and higher with `intensity`.
+///
+/// One blur for all flames (they are drawn into one layer, blurred once) and a gradient for the glowing bed – a
+/// blur per shape cost an offscreen pass for each of up to 110 flames, 30 times a second.
 struct FireView: View {
     /// 0 … 1.
     let intensity: Double
@@ -97,28 +101,33 @@ struct FireView: View {
             let fract: (Double) -> Double = { $0 - $0.rounded(.down) }
             let height = size.height * (0.22 + 0.42 * fire)
             context.blendMode = .plusLighter
-            // The hot bed along the bottom.
+            // The hot bed along the bottom: an ellipse whose gradient fades to nothing (soft without a blur).
             var bed = context
-            bed.addFilter(.blur(radius: 40))
-            bed.fill(Path(ellipseIn: CGRect(x: -size.width * 0.2, y: size.height - height * 0.32, width: size.width * 1.4, height: height * 0.65)),
-                     with: .color(Color(hue: 0.05, saturation: 0.95, brightness: 1).opacity(0.3 + 0.35 * fire)))
-            // Tongues of fire.
+            let bedRadius = size.width * 0.7
+            bed.translateBy(x: size.width / 2, y: size.height)
+            bed.scaleBy(x: 1, y: max(0.05, (height * 0.65) / (size.width * 1.4)))
+            let bedColor = Color(hue: 0.05, saturation: 0.95, brightness: 1).opacity(0.3 + 0.35 * fire)
+            bed.fill(Path(ellipseIn: CGRect(x: -bedRadius, y: -bedRadius, width: bedRadius * 2, height: bedRadius * 2)),
+                     with: .radialGradient(Gradient(colors: [bedColor, bedColor.opacity(0)]), center: .zero, startRadius: 0, endRadius: bedRadius))
+            // Tongues of fire – drawn into one layer that is blurred once.
             var flames = context
-            flames.addFilter(.blur(radius: 9 + 7 * fire))
-            let count = Int(26 + 84 * fire)
-            for i in 0..<count {
-                let seed = Double(i) + 1
-                let r1 = fract(sin(seed * 12.9898) * 43_758.5453)
-                let r2 = fract(sin(seed * 78.233) * 12_345.6789)
-                let r3 = fract(sin(seed * 37.719) * 24_634.6345)
-                let life = fract(time * (0.22 + 0.42 * r2) + r3)
-                let sway = sin(time * (1.4 + r1 * 1.6) + seed) * 16 * life
-                let x = size.width * (r1 * 1.1 - 0.05) + sway
-                let y = size.height - life * height * (0.55 + 0.65 * r2)
-                let radius = (12 + 30 * fire) * (1 - life * 0.8) * (0.55 + 0.75 * r3)
-                let color = Color(hue: 0.13 - 0.12 * life, saturation: 0.9 + 0.1 * life, brightness: 1)
-                flames.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius * 1.5, width: radius * 2, height: radius * 3)),
-                            with: .color(color.opacity(0.75 * (1 - life))))
+            flames.addFilter(.blur(radius: 10 + 8 * fire))
+            let count = Int(18 + 32 * fire)
+            flames.drawLayer { layer in
+                for i in 0..<count {
+                    let seed = Double(i) + 1
+                    let r1 = fract(sin(seed * 12.9898) * 43_758.5453)
+                    let r2 = fract(sin(seed * 78.233) * 12_345.6789)
+                    let r3 = fract(sin(seed * 37.719) * 24_634.6345)
+                    let life = fract(time * (0.22 + 0.42 * r2) + r3)
+                    let sway = sin(time * (1.4 + r1 * 1.6) + seed) * 16 * life
+                    let x = size.width * (r1 * 1.1 - 0.05) + sway
+                    let y = size.height - life * height * (0.55 + 0.65 * r2)
+                    let radius = (14 + 34 * fire) * (1 - life * 0.8) * (0.55 + 0.75 * r3)
+                    let color = Color(hue: 0.13 - 0.12 * life, saturation: 0.9 + 0.1 * life, brightness: 1)
+                    layer.fill(Path(ellipseIn: CGRect(x: x - radius, y: y - radius * 1.5, width: radius * 2, height: radius * 3)),
+                               with: .color(color.opacity(0.75 * (1 - life))))
+                }
             }
             // Sparks.
             let sparks = Int(10 + 40 * fire)
@@ -155,10 +164,12 @@ struct ChallengeDial: View {
         ZStack {
             ForEach(0..<segments, id: \.self) { i in
                 let isHalf = (i + 1) % 3 == 0
+                let glows = isOvertime && i < overtime
                 Capsule()
                     .fill(tickColor(i, lit: lit, overtime: overtime, isOvertime: isOvertime, segments: segments, partial: partial))
                     .frame(width: isHalf ? 4.5 : 3, height: isHalf ? 20 : 12)
-                    .shadow(color: isOvertime && i < overtime ? Color.orange.opacity(0.9) : .clear, radius: 5)
+                    // Only the ticks of the fire lap glow – no shadow pass for the others.
+                    .shadow(color: glows ? Color.orange.opacity(0.9) : .clear, radius: glows ? 5 : 0)
                     .offset(y: -size / 2 + 14)
                     .rotationEffect(.degrees(Double(i) / Double(segments) * 360))
             }
@@ -190,6 +201,7 @@ struct RoutineTimerRing: View {
     var body: some View {
         let progress = min(1, elapsed / max(1, target))
         let isOver = elapsed >= target
+        // `elapsed` changes once a second: the ring glides from one second to the next.
         ZStack {
             Circle()
                 .stroke(.white.opacity(0.14), lineWidth: 12)
@@ -201,26 +213,30 @@ struct RoutineTimerRing: View {
                 )
                 .rotationEffect(.degrees(-90))
                 .shadow(color: tint.opacity(0.6), radius: 12)
-                .animation(.linear(duration: 0.15), value: progress)
+                .animation(.linear(duration: 1), value: progress)
             VStack(spacing: 4) {
                 if isOver {
                     Text(verbatim: "+" + TimeCode.clock(elapsed - target))
-                        .font(.timer(64, weight: .light))
+                        .sessionTimer(64, weight: .light, maxScale: 1.15)
                         .contentTransition(.numericText())
                     Text(verbatim: tr("past the goal", "über dem Ziel"))
                         .font(.subheadline)
                         .opacity(0.75)
                 } else {
                     Text(verbatim: TimeCode.clock((target - elapsed).rounded(.up)))
-                        .font(.timer(72, weight: .thin))
+                        .sessionTimer(72, weight: .thin, maxScale: 1.15)
                         .contentTransition(.numericText(countsDown: true))
                     Text(verbatim: tr("of \(TimeCode.clock(target))", "von \(TimeCode.clock(target))"))
                         .font(.subheadline)
                         .opacity(0.7)
                 }
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 24)
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -246,7 +262,7 @@ struct RoutineStepStrip: View {
                                 Capsule()
                                     .fill(.white)
                                     .frame(width: max(5, geo.size.width * (progress ?? 0.12)))
-                                    .animation(.linear(duration: 0.2), value: progress)
+                                    .animation(.linear(duration: 1), value: progress)
                             }
                         }
                     }
@@ -284,9 +300,12 @@ struct RoutinePulse: View {
     var tint: Color
     var size: CGFloat = 190
     var animated = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !animated)) { context in
+        // A five-second swell: 15 frames are plenty. Still with Reduce Motion and in the background.
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !animated || reduceMotion || scenePhase != .active)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let pulse = 0.9 + 0.08 * sin(t * 2 * .pi / 5)
             ZStack {

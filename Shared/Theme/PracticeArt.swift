@@ -56,18 +56,38 @@ struct PracticeArt: View {
     var animated: Bool = false
     /// The sun/moon. The player hides it so it never competes with the breathing orb or the words.
     var showsOrb: Bool = true
+    /// Holds the drift still (a paused session, eyes-closed mode) – it continues from the same picture, no jump.
+    var paused: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    /// When the drift was held still, and how long it has been held in all – the picture continues where it stopped.
+    @State private var frozenAt: Date?
+    @State private var frozenTotal: TimeInterval = 0
+
+    private var isFrozen: Bool { paused || scenePhase != .active }
 
     var body: some View {
         if animated && !reduceMotion {
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: scenePhase != .active)) { context in
-                canvas(time: context.date.timeIntervalSinceReferenceDate)
+            // The terrain drifts a few pixels a second: ten frames are plenty and keep the GPU (and battery) calm.
+            TimelineView(.animation(minimumInterval: 1.0 / 10.0, paused: isFrozen)) { context in
+                canvas(time: driftTime(context.date))
+            }
+            .onChange(of: isFrozen, initial: true) { _, frozen in
+                if frozen {
+                    if frozenAt == nil { frozenAt = Date() }
+                } else if let since = frozenAt {
+                    frozenTotal += Date().timeIntervalSince(since)
+                    frozenAt = nil
+                }
             }
         } else {
             canvas(time: 0)
         }
+    }
+
+    private func driftTime(_ date: Date) -> Double {
+        (frozenAt ?? date).timeIntervalSinceReferenceDate - frozenTotal
     }
 
     private func canvas(time: Double) -> some View {

@@ -76,6 +76,8 @@ struct RoutineEditorView: View {
     @State private var openStep: String?
     /// Steps waiting for "Delete?" – they hold your own text or recordings.
     @State private var pendingDelete: [String] = []
+    /// Weekday chips grow with the text size.
+    @ScaledMetric(relativeTo: .footnote) private var dayChipHeight: CGFloat = 34
 
     var body: some View {
         Form {
@@ -130,6 +132,24 @@ struct RoutineEditorView: View {
 
     private var stepsSection: some View {
         Section {
+            if draft.routine.steps.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "sunrise")
+                        .font(.title)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    Text(verbatim: tr("No steps yet", "Noch keine Schritte"))
+                        .font(.headline)
+                    Text(verbatim: tr("Add a step below – or bring back the default morning with “Reset to default”.",
+                                      "Füge unten einen Schritt hinzu – oder hol mit „Auf Standard zurücksetzen“ den Standard-Morgen zurück."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
+            }
             ForEach(draft.routine.steps) { step in
                 stepRow(step)
                     .contextMenu {
@@ -322,6 +342,13 @@ struct RoutineEditorView: View {
 
     private static let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
 
+    /// The full name for VoiceOver ("Monday", not "Mo").
+    private static func weekdayName(_ day: Int) -> String {
+        let names = Calendar.current.weekdaySymbols
+        let i = max(0, min(names.count - 1, day - 1))
+        return names.isEmpty ? weekdayTitle(day) : names[i]
+    }
+
     private static func weekdayTitle(_ day: Int) -> String {
         let en = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
         let de = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
@@ -358,11 +385,14 @@ struct RoutineEditorView: View {
                         Button { toggleDay(day) } label: {
                             Text(verbatim: Self.weekdayTitle(day))
                                 .font(.footnote.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(maxWidth: .infinity, minHeight: dayChipHeight)
                                 .background(Circle().fill(isOn ? Color.accentColor : Color.secondary.opacity(0.12)))
                                 .foregroundStyle(isOn ? Color.white : Color.primary)
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel(Text(verbatim: Self.weekdayName(day)))
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                     }
                 }
@@ -443,6 +473,9 @@ private struct RoutineStepForm: View {
     @State private var showMusicApp = false
     @State private var showPaste = false
     @State private var openPart: String?
+    @ScaledMetric(relativeTo: .title3) private var symbolCell: CGFloat = 44
+    @ScaledMetric(relativeTo: .footnote) private var chipHeight: CGFloat = 32
+    @ScaledMetric(relativeTo: .footnote) private var chipWidth: CGFloat = 52
 
     static let symbols = [
         "drop.fill", "cup.and.saucer.fill", "shower.fill", "snowflake", "mouth.fill", "figure.core.training",
@@ -499,8 +532,9 @@ private struct RoutineStepForm: View {
             MusicLibraryPicker { music in setMusic(music) }
         }
         #endif
-        .sheet(isPresented: $showPaste) {
-            PrayerPasteSheet(hasParts: !step.prayer.parts.isEmpty, onImportList: { prayers in
+        // Pushed inside the editor's own navigation – no sheet on top of a sheet.
+        .navigationDestination(isPresented: $showPaste) {
+            PrayerPasteView(hasParts: !step.prayer.parts.isEmpty, onImportList: { prayers in
                 // Several prayers: they go to your prayer list; the morning routine uses the first one.
                 let linkFirst = !draft.routine.isPrayer
                 let added = RoutineStore.shared.importPrayers(prayers, linkMorning: nil)
@@ -549,7 +583,7 @@ private struct RoutineStepForm: View {
                 Text(verbatim: tr("What it’s for", "Wofür"))
             }
             DisclosureGroup {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], spacing: 8) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: symbolCell), spacing: 8)], spacing: 8) {
                     ForEach(Self.symbols, id: \.self) { name in
                         Button {
                             step.symbol = name
@@ -557,12 +591,14 @@ private struct RoutineStepForm: View {
                         } label: {
                             Image(systemName: name)
                                 .font(.title3)
-                                .frame(width: 44, height: 44)
+                                .frame(width: symbolCell, height: symbolCell)
                                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .fill(step.symbol == name ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.08)))
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text(verbatim: name))
+                        // "figure core training", not "figure.core.training".
+                        .accessibilityLabel(Text(verbatim: Self.spokenName(name)))
+                        .accessibilityAddTraits(step.symbol == name ? .isSelected : [])
                     }
                 }
                 .padding(.vertical, 4)
@@ -578,6 +614,10 @@ private struct RoutineStepForm: View {
         } footer: {
             Text(verbatim: step.kind.hint + " " + tr("“What it’s for” picks the research Maria shows you afterwards.", "„Wofür“ bestimmt, welche Forschung dir Maria danach zeigt."))
         }
+    }
+
+    static func spokenName(_ symbol: String) -> String {
+        symbol.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " ")
     }
 
     // MARK: Timer & challenge
@@ -616,7 +656,8 @@ private struct RoutineStepForm: View {
             targetStepper
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: tr("Quick choices before the start", "Schnellauswahl vor dem Start"))
-                HStack(spacing: 6) {
+                // One row – wrapped at large text sizes.
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: chipWidth), spacing: 6)], spacing: 6) {
                     ForEach(Self.quickChoices, id: \.self) { s in
                         let isOn = step.quickSeconds.contains(s)
                         Button {
@@ -626,7 +667,9 @@ private struct RoutineStepForm: View {
                             Text(verbatim: TimeCode.clock(Double(s)))
                                 .font(.footnote.weight(.semibold))
                                 .monospacedDigit()
-                                .frame(maxWidth: .infinity, minHeight: 32)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, minHeight: chipHeight)
                                 .background(Capsule().fill(isOn ? Color.accentColor : Color.secondary.opacity(0.12)))
                                 .foregroundStyle(isOn ? Color.white : Color.primary)
                         }
@@ -783,8 +826,22 @@ private struct RoutineStepForm: View {
         }
         Section {
             if step.prayer.parts.isEmpty {
-                Text(verbatim: tr("No text yet. Paste your prayer – Maria splits it into parts.", "Noch kein Text. Füg dein Gebet ein – Maria teilt es in Teile."))
-                    .foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "text.book.closed")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: tr("No text yet", "Noch kein Text"))
+                            .font(.headline)
+                        Text(verbatim: tr("Paste your prayer – Maria splits it into parts. Until then the step is left out of the routine.",
+                                          "Füg dein Gebet ein – Maria teilt es in Teile. Bis dahin wird der Schritt in der Routine ausgelassen."))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
             }
             ForEach(step.prayer.parts) { part in
                 partRow(part)
@@ -894,6 +951,24 @@ private struct RoutineStepForm: View {
     @ViewBuilder
     private var audioSections: some View {
         Section {
+            if step.isEmpty {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "waveform")
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: tr("Nothing to play yet", "Noch nichts zum Abspielen"))
+                            .font(.headline)
+                        Text(verbatim: tr("Add recordings, write affirmations below or pick music. Until then the step is left out of the routine.",
+                                          "Füge Aufnahmen hinzu, schreib unten Affirmationen oder wähl Musik. Bis dahin wird der Schritt in der Routine ausgelassen."))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
+            }
             ForEach(step.affirmations.files) { file in
                 HStack {
                     Image(systemName: RoutineAudio.exists(file.id) ? "waveform" : "exclamationmark.triangle")
@@ -1169,7 +1244,8 @@ private struct PrayerPartEditor: View {
 
 // MARK: - Paste
 
-private struct PrayerPasteSheet: View {
+/// Pasting a prayer's text – pushed inside the step editor's navigation (Back cancels).
+private struct PrayerPasteView: View {
     let hasParts: Bool
     /// Several prayers ("== Name ==") go to the prayer list instead.
     var onImportList: (([PrayerImport]) -> Void)?
@@ -1182,74 +1258,66 @@ private struct PrayerPasteSheet: View {
         let parts = PrayerText.parts(from: text)
         let prayers = PrayerText.prayers(from: text)
         let isList = prayers.count > 1 && onImportList != nil
-        NavigationStack {
-            Form {
-                PrayerTextInput(text: $text)
-                if prayers.count > 1, let onImportList {
-                    Section {
-                        ForEach(Array(prayers.enumerated()), id: \.offset) { _, prayer in
-                            PrayerImportRow(prayer: prayer)
-                        }
-                        Button {
-                            onImportList(prayers)
-                            dismiss()
-                        } label: {
-                            Label { Text(verbatim: tr("Add \(prayers.count) prayers to your list", "\(prayers.count) Gebete in deine Liste übernehmen")) } icon: {
-                                Image(systemName: "square.and.arrow.down")
-                            }
-                        }
-                    } header: {
-                        Text(verbatim: tr("\(prayers.count) prayers", "\(prayers.count) Gebete"))
-                    } footer: {
-                        Text(verbatim: tr("This step then uses the first one. Each prayer can also be started on its own.",
-                                          "Dieser Schritt nutzt dann das erste. Jedes Gebet kannst du auch einzeln starten."))
+        Form {
+            PrayerTextInput(text: $text)
+            if prayers.count > 1, let onImportList {
+                Section {
+                    ForEach(Array(prayers.enumerated()), id: \.offset) { _, prayer in
+                        PrayerImportRow(prayer: prayer)
                     }
-                } else if !parts.isEmpty {
-                    Section {
-                        ForEach(parts) { part in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: part.title.isEmpty ? (part.text.components(separatedBy: .newlines).first ?? "") : part.title)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                Text(verbatim: [part.posture, TimeCode.clock(part.seconds)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                    Button {
+                        onImportList(prayers)
+                        dismiss()
+                    } label: {
+                        Label { Text(verbatim: tr("Add \(prayers.count) prayers to your list", "\(prayers.count) Gebete in deine Liste übernehmen")) } icon: {
+                            Image(systemName: "square.and.arrow.down")
                         }
-                    } header: {
-                        Text(verbatim: parts.count == 1 ? tr("1 part", "1 Teil") : tr("\(parts.count) parts", "\(parts.count) Teile"))
                     }
+                } header: {
+                    Text(verbatim: tr("\(prayers.count) prayers", "\(prayers.count) Gebete"))
+                } footer: {
+                    Text(verbatim: tr("This step then uses the first one. Each prayer can also be started on its own.",
+                                      "Dieser Schritt nutzt dann das erste. Jedes Gebet kannst du auch einzeln starten."))
                 }
-            }
-            .formStyle(.grouped)
-            .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(Text(verbatim: tr("Paste text", "Text einfügen")))
-            .inlineNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
-                }
-                if hasParts {
-                    ToolbarItem(placement: .primaryAction) {
-                        Menu {
-                            Button { add(parts, replace: false) } label: { Text(verbatim: tr("Add to the parts", "An die Teile anhängen")) }
-                            Button(role: .destructive) { add(parts, replace: true) } label: { Text(verbatim: tr("Replace all parts", "Alle Teile ersetzen")) }
-                        } label: {
-                            Text(verbatim: tr("Add", "Übernehmen"))
+            } else if !parts.isEmpty {
+                Section {
+                    ForEach(parts) { part in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: part.title.isEmpty ? (part.text.components(separatedBy: .newlines).first ?? "") : part.title)
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                            Text(verbatim: [part.posture, TimeCode.clock(part.seconds)].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        .disabled(parts.isEmpty || isList)
                     }
-                } else {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button { add(parts, replace: true) } label: { Text(verbatim: tr("Add", "Übernehmen")) }
-                            .disabled(parts.isEmpty || isList)
-                    }
+                } header: {
+                    Text(verbatim: parts.count == 1 ? tr("1 part", "1 Teil") : tr("\(parts.count) parts", "\(parts.count) Teile"))
                 }
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 560)
-        #endif
+        .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle(Text(verbatim: tr("Paste text", "Text einfügen")))
+        .inlineNavigationTitle()
+        .toolbar {
+            if hasParts {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button { add(parts, replace: false) } label: { Text(verbatim: tr("Add to the parts", "An die Teile anhängen")) }
+                        Button(role: .destructive) { add(parts, replace: true) } label: { Text(verbatim: tr("Replace all parts", "Alle Teile ersetzen")) }
+                    } label: {
+                        Text(verbatim: tr("Add", "Übernehmen"))
+                    }
+                    .disabled(parts.isEmpty || isList)
+                }
+            } else {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { add(parts, replace: true) } label: { Text(verbatim: tr("Add", "Übernehmen")) }
+                        .disabled(parts.isEmpty || isList)
+                }
+            }
+        }
     }
 
     private func add(_ parts: [PrayerPart], replace: Bool) {

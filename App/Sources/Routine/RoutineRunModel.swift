@@ -25,6 +25,8 @@ final class RoutineRunModel: Identifiable {
     /// The big button of the current moment.
     enum PrimaryAction: Equatable {
         case start
+        /// During the countdown: start right away.
+        case startNow
         case done
         case breathe
         case next(isLast: Bool)
@@ -33,6 +35,7 @@ final class RoutineRunModel: Identifiable {
         var title: String {
             switch self {
             case .start: return tr("Start", "Starten")
+            case .startNow: return tr("Start now", "Jetzt starten")
             case .done: return tr("Done", "Erledigt")
             case .breathe: return tr("Breathe", "Atmen")
             case .next(let isLast): return isLast ? tr("Finish", "Fertig") : tr("Next", "Weiter")
@@ -42,7 +45,7 @@ final class RoutineRunModel: Identifiable {
 
         var symbol: String {
             switch self {
-            case .start: return "play.fill"
+            case .start, .startNow: return "play.fill"
             case .done: return "checkmark"
             case .breathe: return "wind"
             case .next(let isLast): return isLast ? "checkmark" : "arrow.right"
@@ -74,7 +77,11 @@ final class RoutineRunModel: Identifiable {
 
     let id = UUID()
     let routine: Routine
-    let steps: [RoutineStep]
+    /// The steps that run: the routine's active steps that have something to play.
+    private(set) var steps: [RoutineStep]
+    /// Active steps with nothing to play yet (a prayer without text, incantations without lines or audio): left out
+    /// of this run with a quiet note and an "Add". Filled in while the routine runs, they join the steps still ahead.
+    private(set) var leftOut: [RoutineStep]
 
     private(set) var phase: Phase = .running
     private(set) var index = 0
@@ -85,7 +92,8 @@ final class RoutineRunModel: Identifiable {
     private(set) var endedAt: Date?
     /// Active seconds of the whole routine (without pauses).
     private(set) var totalElapsed: TimeInterval = 0
-    /// Active seconds of the current step since it started running.
+    /// Active seconds of the current step since it started running, in whole seconds: the screen redraws once a
+    /// second. Rings and breaths that move smoothly read `stepSeconds(at:)` inside their own TimelineView.
     private(set) var stepElapsed: TimeInterval = 0
     private(set) var results: [RoutineStepResult] = []
     /// Timer: the length picked before the start (one of the quick choices).
@@ -96,14 +104,17 @@ final class RoutineRunModel: Identifiable {
     // Breathing
     private(set) var plan: WimHofPlan?
     private(set) var blockIndex = 0
+    /// Seconds of the current breathing block, whole seconds (the orb reads `blockSeconds(at:)` / `wimHofBreath(at:)`).
     private(set) var blockElapsed: TimeInterval = 0
-    private(set) var breath: WimHofBreath?
+    /// The breath the engine last acted on – not observed, it changes all the time.
+    @ObservationIgnored private(set) var breath: WimHofBreath?
     private(set) var holds: [TimeInterval] = []
     private(set) var breathsTaken = 0
 
     // Prayer
     private(set) var partIndex = 0
     private(set) var partStage: PartStage = .manual
+    /// Seconds of the current prayer part, whole seconds.
     private(set) var partElapsed: TimeInterval = 0
 
     // Audio
@@ -138,6 +149,12 @@ final class RoutineRunModel: Identifiable {
     @ObservationIgnored private var stepStartOffset: TimeInterval = 0
     @ObservationIgnored private var countdownEnd: Date?
     @ObservationIgnored private var cues: [RoutineCue] = []
+    /// The precise clocks the engine works with (`stepElapsed`, `blockElapsed`, `partElapsed` are their whole seconds).
+    @ObservationIgnored private var stepNow: TimeInterval = 0
+    @ObservationIgnored private var blockNow: TimeInterval = 0
+    @ObservationIgnored private var partNow: TimeInterval = 0
+    /// A prayer or recording starts by itself once its title has been spoken.
+    @ObservationIgnored private var autoStartPending = false
     @ObservationIgnored private var nextCue = 0
     @ObservationIgnored private var blockStart: TimeInterval = 0
     @ObservationIgnored private var blockCues: [RoutineCue] = []
@@ -159,10 +176,11 @@ final class RoutineRunModel: Identifiable {
 
     init(routine: Routine, voice: VoiceService, context: ModelContext) {
         self.routine = routine
-        self.steps = routine.activeSteps
+        self.steps = routine.activeSteps.filter { !$0.isEmpty }
+        self.leftOut = routine.activeSteps.filter { $0.isEmpty }
         self.voice = voice
         self.context = context
-        if let first = routine.activeSteps.first {
+        if let first = steps.first {
             chosenTarget = Self.rememberedTarget(for: first)
         }
         records = RoutineHistory.bests(for: routine.id)
@@ -244,7 +262,7 @@ final class RoutineRunModel: Identifiable {
         guard phase == .running, let step = currentStep else { return .none }
         switch stepState {
         case .ready: return .start
-        case .countdown: return .none
+        case .countdown: return .startNow
         case .running:
             if step.isEmpty { return .done }
             switch step.kind {
@@ -274,7 +292,8 @@ final class RoutineRunModel: Identifiable {
     /// Starts – after making the voice when lines are missing (a prayer read for the first time, a line you
     /// edited), so the routine speaks in one voice from the first word. Made once, kept for good, sent to the watch.
     func prepareAndStart() {
-        guard !hasStarted, voiceTask == nil else { return }
+        // Nothing to play (the screen offers "Add" instead): nothing to start.
+        guard !hasStarted, voiceTask == nil, !steps.isEmpty else { return }
         let items = voiceItems
         guard routine.voice, let voiceID, voice.usesElevenLabs, !voice.missingClips(items, voiceID: voiceID).isEmpty else {
             start()
@@ -308,10 +327,41 @@ final class RoutineRunModel: Identifiable {
         start()
     }
 
+    // MARK: Left-out steps
+
+    /// A left-out step got its text or recordings while the routine ran (via "Add"): it joins the steps still
+    /// ahead, in the routine's order. Called when the routine screen comes back and when a routine is saved.
+    func adoptAddedContent() {
+        guard phase == .running, !leftOut.isEmpty,
+              let stored = RoutineStore.shared.routine(routine.id) else { return }
+        let resolved = RoutineStore.shared.resolved(stored)
+        let fresh = resolved.activeSteps
+        let filled = leftOut.compactMap { old in fresh.first { $0.id == old.id && !$0.isEmpty } }
+        guard !filled.isEmpty else { return }
+        leftOut.removeAll { old in filled.contains { $0.id == old.id } }
+        let order = fresh.map(\.id)
+        func rank(_ id: String) -> Int { order.firstIndex(of: id) ?? Int.max }
+        // Never before the step running now (or one already done).
+        let firstAhead = hasStarted ? min(steps.count, index + 1) : 0
+        for step in filled {
+            var position = steps.count
+            if firstAhead < steps.count {
+                for i in firstAhead..<steps.count where rank(steps[i].id) > rank(step.id) {
+                    position = i
+                    break
+                }
+            }
+            steps.insert(step, at: position)
+        }
+        // The new lines are made in the background (what exists already is kept); until then the Apple voice reads them.
+        if routine.voice { voice.ensureInBackground(RoutinePhrases.items(for: resolved), voiceID: voiceID) }
+        Haptics.play(.success)
+    }
+
     // MARK: Lifecycle
 
     func start() {
-        guard !hasStarted else { return }
+        guard !hasStarted, !steps.isEmpty else { return }
         hasStarted = true
         // Whatever is still missing (started without waiting, a line that failed) is made in the background.
         if routine.voice { voice.ensureInBackground(voiceItems, voiceID: voiceID) }
@@ -324,7 +374,6 @@ final class RoutineRunModel: Identifiable {
         ScreenAwake.keepAwake(true)
         observeAudioSession()
         startTicker()
-        guard !steps.isEmpty else { return }
         // AirPods, lock screen, Control Center: pause and resume, "next" is the big button (in a prayer the next
         // part), "previous" the step before.
         remote.activate(.init(
@@ -336,6 +385,26 @@ final class RoutineRunModel: Identifiable {
         ))
         if let opening = RoutineSpeech.opening(routine) { speakGuidance(opening) }
         enterStep(0)
+        // Starting is instant: the first step begins at once – timers with their short countdown, a prayer or a
+        // recording right after its title.
+        autoStartCurrent()
+    }
+
+    /// Starts the current step without a tap: timed steps count down now, spoken ones wait for the voice to finish.
+    private func autoStartCurrent() {
+        guard phase == .running, stepState == .ready, let step = currentStep else { return }
+        switch step.kind {
+        case .prayer, .audio:
+            if voice.isSpeaking || !guidanceQueue.isEmpty {
+                autoStartPending = true
+            } else {
+                startStep()
+            }
+        case .timer, .challenge, .breathing:
+            startStep()
+        case .check:
+            break
+        }
     }
 
     private func startTicker() {
@@ -353,17 +422,21 @@ final class RoutineRunModel: Identifiable {
         index = i
         let step = steps[i]
         stepState = .ready
+        autoStartPending = false
+        stepNow = 0
         stepElapsed = 0
         countdownEnd = nil
         cues = []
         nextCue = 0
         plan = nil
         blockIndex = 0
+        blockNow = 0
         blockElapsed = 0
         breath = nil
         holds = []
         breathsTaken = 0
         partIndex = 0
+        partNow = 0
         partElapsed = 0
         partStage = .manual
         audioStage = .idle
@@ -384,6 +457,8 @@ final class RoutineRunModel: Identifiable {
         stepState = .running
         stepClock = RoutineClock()
         if !isPaused { stepClock.start() }
+        autoStartPending = false
+        stepNow = 0
         stepElapsed = 0
         stepStartOffset = Date().timeIntervalSince(startedAt)
         if step.music.isOn { music.play(step.music) }
@@ -415,6 +490,11 @@ final class RoutineRunModel: Identifiable {
         if Int(total) != Int(totalElapsed) { totalElapsed = total }
         switch stepState {
         case .ready:
+            // A prayer or recording waits for its title to be spoken, then starts by itself.
+            if autoStartPending, !voice.isSpeaking, guidanceQueue.isEmpty {
+                autoStartPending = false
+                startStep()
+            }
             return
         case .countdown(let shown):
             let left = Int(ceil((countdownEnd ?? now).timeIntervalSince(now)))
@@ -430,17 +510,16 @@ final class RoutineRunModel: Identifiable {
             break
         }
         guard let step = currentStep else { return }
-        let elapsed = stepClock.elapsed(now)
-        // Steps you tick off only show whole seconds; the others animate rings and breaths smoothly.
-        let isPlain = step.kind == .check || step.isEmpty
-        if !isPlain || Int(elapsed) != Int(stepElapsed) { stepElapsed = elapsed }
+        stepNow = stepClock.elapsed(now)
+        // Views get whole seconds; rings and breaths that move smoothly have their own TimelineView.
+        publishStepClock()
         music.duck(voice.isSpeaking || (filePlayer?.isPlaying ?? false))
-        guard !isPlain else { return }
+        guard step.kind != .check, !step.isEmpty else { return }
         switch step.kind {
         case .check:
             break
         case .timer, .challenge:
-            let due = playDue(cues, from: nextCue, at: stepElapsed)
+            let due = playDue(cues, from: nextCue, at: stepNow)
             nextCue = due.next
             if due.finishes {
                 completeStep(.done, seconds: Double(target))
@@ -452,6 +531,30 @@ final class RoutineRunModel: Identifiable {
         case .audio:
             tickAudio()
         }
+    }
+
+    private func publishStepClock() {
+        let whole = stepNow.rounded(.down)
+        if whole != stepElapsed { stepElapsed = whole }
+    }
+
+    // MARK: Smooth values for views (read inside a TimelineView)
+
+    /// The step's seconds at `date` – for rings and dials that glide between the once-a-second updates.
+    func stepSeconds(at date: Date) -> TimeInterval {
+        stepState == .running ? stepClock.elapsed(date) : stepNow
+    }
+
+    /// The breathing block's seconds at `date`.
+    func blockSeconds(at date: Date) -> TimeInterval {
+        guard stepState == .running, plan != nil else { return blockNow }
+        return max(0, stepClock.elapsed(date) - blockStart)
+    }
+
+    /// The Wim Hof breath at `date` (nil outside a block of breaths) – the orb's size and the breath count.
+    func wimHofBreath(at date: Date) -> WimHofBreath? {
+        guard let plan, let block = currentBlock, case .breaths = block else { return nil }
+        return plan.breath(at: blockSeconds(at: date))
     }
 
     /// Plays the cues that are due; returns the next index and whether one of them ends the step.
@@ -504,6 +607,7 @@ final class RoutineRunModel: Identifiable {
     func primary() {
         switch primaryAction {
         case .start: startStep()
+        case .startNow: skipCountdown()
         case .done: markDone()
         case .breathe: breatheNow()
         case .next: nextPart()
@@ -514,6 +618,7 @@ final class RoutineRunModel: Identifiable {
     /// Start: a 3-second countdown for timers, the plank and breathing; prayer and audio start at once.
     func startStep() {
         guard phase == .running, stepState == .ready, let step = currentStep else { return }
+        autoStartPending = false
         resumeIfPaused()
         switch step.kind {
         case .timer, .challenge, .breathing:
@@ -525,8 +630,20 @@ final class RoutineRunModel: Identifiable {
         }
     }
 
+    /// The countdown: a tap starts the step at once.
+    func skipCountdown() {
+        guard phase == .running, case .countdown = stepState else { return }
+        Haptics.play(.medium)
+        beginRunning()
+    }
+
+    /// Timer length – before the start and during the countdown.
     func selectTarget(_ seconds: Int) {
-        guard stepState == .ready, seconds > 0 else { return }
+        guard seconds > 0 else { return }
+        switch stepState {
+        case .ready, .countdown: break
+        case .running: return
+        }
         chosenTarget = seconds
         Haptics.play(.selection)
     }
@@ -629,7 +746,10 @@ final class RoutineRunModel: Identifiable {
         guard phase == .running, let step = currentStep, results.count == index else { return }
         let now = Date()
         let ran = stepState == .running
-        if ran { stepElapsed = stepClock.elapsed(now) }
+        if ran {
+            stepNow = stepClock.elapsed(now)
+            publishStepClock()
+        }
         if step.kind == .breathing && ran { collectBreaths() }
         results.append(RoutineStepResult(
             stepID: step.id,
@@ -637,7 +757,7 @@ final class RoutineRunModel: Identifiable {
             effect: step.effect,
             title: step.displayTitle,
             start: ran ? stepStartOffset : now.timeIntervalSince(startedAt),
-            seconds: ran ? (seconds ?? stepElapsed) : 0,
+            seconds: ran ? (seconds ?? stepNow) : 0,
             target: step.hasTarget ? Double(target) : nil,
             status: status,
             breaths: step.kind == .breathing ? breathsTaken : 0,
@@ -679,7 +799,11 @@ final class RoutineRunModel: Identifiable {
         guard phase == .running else { return }
         let now = Date()
         let reachedEnd = results.count == steps.count
-        if stepState == .running { stepElapsed = stepClock.elapsed(now) }
+        autoStartPending = false
+        if stepState == .running {
+            stepNow = stepClock.elapsed(now)
+            publishStepClock()
+        }
         if results.count < steps.count {
             for i in results.count..<steps.count {
                 let step = steps[i]
@@ -688,7 +812,7 @@ final class RoutineRunModel: Identifiable {
                 results.append(RoutineStepResult(
                     stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
                     start: isCurrent ? stepStartOffset : now.timeIntervalSince(startedAt),
-                    seconds: isCurrent ? stepElapsed : 0,
+                    seconds: isCurrent ? stepNow : 0,
                     target: step.hasTarget ? Double(step.kind == .timer && isCurrent ? target : step.seconds) : nil,
                     status: .skipped,
                     breaths: isCurrent && step.kind == .breathing ? breathsTaken : 0,
@@ -782,7 +906,8 @@ final class RoutineRunModel: Identifiable {
     private func startBlock(_ i: Int) {
         guard let plan, plan.blocks.indices.contains(i) else { return }
         blockIndex = i
-        blockStart = stepElapsed
+        blockStart = stepNow
+        blockNow = 0
         blockElapsed = 0
         blockCues = plan.cues(for: plan.blocks[i])
         nextBlockCue = 0
@@ -791,15 +916,17 @@ final class RoutineRunModel: Identifiable {
 
     private func tickBreathing() {
         guard let plan, let block = currentBlock else { return }
-        blockElapsed = max(0, stepElapsed - blockStart)
-        let due = playDue(blockCues, from: nextBlockCue, at: blockElapsed)
+        blockNow = max(0, stepNow - blockStart)
+        let whole = blockNow.rounded(.down)
+        if whole != blockElapsed { blockElapsed = whole }
+        let due = playDue(blockCues, from: nextBlockCue, at: blockNow)
         nextBlockCue = due.next
         if case .breaths = block {
-            breath = plan.breath(at: blockElapsed)
+            breath = plan.breath(at: blockNow)
         } else if breath != nil {
             breath = nil
         }
-        if let duration = plan.duration(of: block), blockElapsed >= duration {
+        if let duration = plan.duration(of: block), blockNow >= duration {
             endBlock()
         }
     }
@@ -810,7 +937,7 @@ final class RoutineRunModel: Identifiable {
         case .breaths:
             breathsTaken += breathsIn(block, plan: plan)
         case .retention:
-            holds.append(blockElapsed)
+            holds.append(blockNow)
         case .recovery, .rest:
             break
         }
@@ -825,9 +952,9 @@ final class RoutineRunModel: Identifiable {
 
     /// Breaths of a block of breaths at the current moment.
     private func breathsIn(_ block: WimHofBlock, plan: WimHofPlan) -> Int {
-        if let duration = plan.duration(of: block), blockElapsed >= duration { return max(1, plan.options.breaths) }
-        if let current = plan.breath(at: blockElapsed) { return current.number }
-        return blockElapsed > WimHofPlan.leadIn ? max(1, plan.options.breaths) : 0
+        if let duration = plan.duration(of: block), blockNow >= duration { return max(1, plan.options.breaths) }
+        if let current = plan.breath(at: blockNow) { return current.number }
+        return blockNow > WimHofPlan.leadIn ? max(1, plan.options.breaths) : 0
     }
 
     /// Ending the step in the middle of a round: the breaths so far still count.
@@ -842,7 +969,8 @@ final class RoutineRunModel: Identifiable {
     private func startPart(_ i: Int) {
         guard let step = currentStep, step.prayer.parts.indices.contains(i) else { return }
         partIndex = i
-        partStart = stepElapsed
+        partStart = stepNow
+        partNow = 0
         partElapsed = 0
         let part = step.prayer.parts[i]
         switch step.prayer.mode {
@@ -870,16 +998,18 @@ final class RoutineRunModel: Identifiable {
 
     private func tickPrayer() {
         guard let part = currentPart else { return }
-        partElapsed = max(0, stepElapsed - partStart)
+        partNow = max(0, stepNow - partStart)
+        let whole = partNow.rounded(.down)
+        if whole != partElapsed { partElapsed = whole }
         switch partStage {
         case .speaking:
-            if !voice.isSpeaking && partElapsed > 0.6 {
-                partStage = .settling(until: part.hasOwnTime ? max(partElapsed + 1.5, part.seconds) : partElapsed + 1.5)
+            if !voice.isSpeaking && partNow > 0.6 {
+                partStage = .settling(until: part.hasOwnTime ? max(partNow + 1.5, part.seconds) : partNow + 1.5)
             }
         case .settling(let until):
-            if partElapsed >= until { advancePart() }
+            if partNow >= until { advancePart() }
         case .timed:
-            if partElapsed >= max(2, part.seconds) { advancePart() }
+            if partNow >= max(2, part.seconds) { advancePart() }
         case .manual:
             break
         }
@@ -926,7 +1056,7 @@ final class RoutineRunModel: Identifiable {
             return
         }
         audioStage = .file(i)
-        audioStageStart = stepElapsed
+        audioStageStart = stepNow
         audioLine = audioFiles[i].title
         filePlayer?.stop()
         filePlayer = nil
@@ -948,7 +1078,7 @@ final class RoutineRunModel: Identifiable {
             return
         }
         audioStage = .line(index: i, round: round)
-        audioStageStart = stepElapsed
+        audioStageStart = stepNow
         audioLine = lines[i]
         guidanceQueue.removeAll()
         speak(RoutineSpeech.item(lines[i]), volume: Float(max(0, min(1, step.affirmations.voiceVolume))), isGuidance: false)
@@ -956,7 +1086,7 @@ final class RoutineRunModel: Identifiable {
 
     private func tickAudio() {
         guard let step = currentStep else { return }
-        let inStage = stepElapsed - audioStageStart
+        let inStage = stepNow - audioStageStart
         switch audioStage {
         case .idle, .finished:
             break
@@ -969,10 +1099,10 @@ final class RoutineRunModel: Identifiable {
         case .line(let i, let round):
             let estimate = muted ? PrayerText.estimatedSeconds(audioLine) : 0
             if inStage > max(0.6, estimate) && !voice.isSpeaking {
-                audioStage = .gap(index: i, round: round, until: stepElapsed + max(0, step.affirmations.gap))
+                audioStage = .gap(index: i, round: round, until: stepNow + max(0, step.affirmations.gap))
             }
         case .gap(let i, let round, let until):
-            if stepElapsed >= until {
+            if stepNow >= until {
                 let count = step.affirmations.lines.count
                 if i + 1 < count { startLine(index: i + 1, round: round) } else { startLine(index: 0, round: round + 1) }
             }
@@ -1103,7 +1233,8 @@ final class RoutineRunModel: Identifiable {
         stepClock = RoutineClock()
         stepClock.start(now.addingTimeInterval(-elapsed))
         stepStartOffset = offset
-        stepElapsed = elapsed
+        stepNow = elapsed
+        publishStepClock()
         nextCue = cues.firstIndex { $0.at > elapsed } ?? cues.count
         caption = ""
     }
@@ -1124,7 +1255,8 @@ final class RoutineRunModel: Identifiable {
         debugJump(to: step.id, elapsed: before + seconds)
         startBlock(blockIndex)
         blockStart = before
-        blockElapsed = seconds
+        blockNow = seconds
+        blockElapsed = seconds.rounded(.down)
         holds = earlier
         breathsTaken = (round - 1) * max(1, step.breathing.breaths)
         nextBlockCue = blockCues.firstIndex { $0.at > seconds } ?? blockCues.count
@@ -1242,7 +1374,8 @@ private final class RoutineRemote {
 /// Music under a routine step: one of Maria's soundscapes or an audio file, looped and ducked while the voice speaks.
 @MainActor
 final class RoutineMusicPlayer {
-    private let ambient = AmbientEngine()
+    /// Made when a step first plays a soundscape – not for every routine start.
+    private lazy var ambient = AmbientEngine()
     private var file: AVAudioPlayer?
     private(set) var current: RoutineMusic?
     private var ducked = false
@@ -1304,13 +1437,14 @@ final class RoutineMusicPlayer {
     func duck(_ on: Bool) {
         guard on != ducked else { return }
         ducked = on
-        ambient.duck(on)
+        if ambientOn { ambient.duck(on) }
         file?.setVolume(level, fadeDuration: 0.4)
     }
 
     private func applyVolume() {
         guard let current else { return }
         if current.source == .soundscape {
+            guard ambientOn else { return }
             ambient.volume = Float(max(0, min(1, current.volume)))
         } else {
             file?.setVolume(level, fadeDuration: 0.4)
@@ -1318,7 +1452,7 @@ final class RoutineMusicPlayer {
     }
 
     func pause() {
-        if current?.source == .soundscape { ambient.pause() }
+        if current?.source == .soundscape, ambientOn { ambient.pause() }
         file?.pause()
         #if os(iOS)
         if current?.source == .library { MusicLibrary.pause() }
@@ -1326,7 +1460,7 @@ final class RoutineMusicPlayer {
     }
 
     func resume() {
-        if current?.source == .soundscape { ambient.resume() }
+        if current?.source == .soundscape, ambientOn { ambient.resume() }
         file?.play()
         #if os(iOS)
         if current?.source == .library { MusicLibrary.resume() }

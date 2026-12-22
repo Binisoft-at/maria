@@ -5,62 +5,85 @@ import MariaCore
 import HealthKit
 #endif
 
-/// After the routine: the headline, what you did (hard facts), your pulse if the watch measured it, what it probably
-/// did for body and mind (soft facts with their studies), how you feel and a note. Only mood and note reach the
-/// journal (iCloud); the pulse is read from Apple Health for this screen and never stored.
+/// After the routine: the celebration and Done first (Done stays in reach at the bottom), then what you did (hard
+/// facts), how you feel and a note, your pulse if the watch measured it, and – folded away – the steps and what it
+/// probably did for body and mind (soft facts with their studies). Only mood and note reach the journal (iCloud); the
+/// pulse is read from Apple Health for this screen and never stored.
 struct RoutineSummaryView: View {
     @Bindable var model: RoutineRunModel
     let run: RoutineRun
     @Environment(AppModel.self) private var app
+    @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
     @State private var heart: HeartRateSummary?
     @State private var pulses: [String: StepPulse] = [:]
-    @State private var ring: Double = 0
     @FocusState private var noteFocused: Bool
 
     var body: some View {
         let hard = RoutineReport.hardFacts(run, streak: model.streak, previousBest: model.previousBest, heart: heart)
         let soft = RoutineReport.softFacts(run, streak: model.streak, previousBest: model.previousBest, heart: heart, pulses: pulses)
-        ScrollView {
-            VStack(spacing: 26) {
-                hero
-                factsGrid(hard)
-                if let heart {
-                    pulseCard(heart)
-                }
-                stepsCard
-                if !soft.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(verbatim: tr("What it did for you", "Was es dir gebracht hat"))
-                            .font(.display(24))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        ForEach(soft) { fact in
-                            softCard(fact)
+        VStack(spacing: 0) {
+            SessionTopBar(
+                leadingSymbol: "xmark",
+                leadingLabel: tr("Close", "Schließen"),
+                leadingAction: { app.closeRoutine() },
+                center: { SessionTitle(eyebrow: model.routine.displayTitle) },
+                trailing: { EmptyView() }
+            )
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            ScrollView {
+                VStack(spacing: 24) {
+                    hero
+                    if !model.leftOut.isEmpty {
+                        SessionNote(text: model.leftOutText, symbol: "text.badge.plus",
+                                    actionTitle: tr("Add", "Hinzufügen"),
+                                    action: { app.closeRoutine(then: model.leftOutRoute) })
+                    }
+                    factsGrid(hard)
+                    if model.didLog {
+                        reflectionCard
+                    }
+                    if let heart {
+                        pulseCard(heart)
+                    }
+                    SessionDisclosure(title: tr("Steps", "Schritte"), detail: "\(run.doneCount)/\(run.steps.count)") {
+                        stepsCard
+                    }
+                    if !soft.isEmpty {
+                        SessionDisclosure(title: tr("What it did for you", "Was es dir gebracht hat")) {
+                            VStack(spacing: 12) {
+                                ForEach(soft) { fact in
+                                    softCard(fact)
+                                }
+                            }
                         }
                     }
                 }
-                if model.didLog {
-                    moodCard
-                }
+                .padding(.horizontal, 22)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .safeAreaInset(edge: .bottom) {
+            SessionActionBar {
                 Button {
                     app.closeRoutine()
                 } label: {
                     Text(verbatim: tr("Done", "Fertig"))
                         .font(.headline)
-                        .padding(.horizontal, 34)
+                        .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Palette.ember.middle)
                 .keyboardShortcut(noteFocused ? nil : KeyboardShortcut.defaultAction)
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 34)
-            .padding(.bottom, 40)
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: 560)
         }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
         .task { await loadHeartRate() }
     }
 
@@ -68,32 +91,18 @@ struct RoutineSummaryView: View {
 
     private var hero: some View {
         let total = max(1, run.steps.count)
-        return VStack(spacing: 14) {
-            ZStack {
-                Circle().stroke(.white.opacity(0.18), lineWidth: 4)
-                Circle()
-                    .trim(from: 0, to: ring)
-                    .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image(systemName: run.doneCount >= total ? "sun.max.fill" : "sunrise.fill")
-                    .font(.system(size: 36, weight: .light))
-                    .symbolRenderingMode(.hierarchical)
-                    .symbolEffect(.bounce, value: ring)
-            }
-            .frame(width: 100, height: 100)
-            .onAppear {
-                withAnimation(.easeInOut(duration: 1.4).delay(0.2)) { ring = max(0.08, Double(run.doneCount) / Double(total)) }
-            }
-            Text(verbatim: RoutineReport.headline(run, isPrayer: model.routine.isPrayer, isIncantation: model.routine.isIncantation))
-                .font(.display(42))
-                .multilineTextAlignment(.center)
-            Text(verbatim: tr("\(run.doneCount) of \(run.steps.count) steps · \(TimeCode.short(run.seconds))",
-                              "\(run.doneCount) von \(run.steps.count) Schritten · \(TimeCode.short(run.seconds))"))
-                .font(.system(.headline, design: .serif))
-                .opacity(0.85)
+        return VStack(spacing: 10) {
+            SessionCelebration(
+                symbol: run.doneCount >= total ? "sun.max.fill" : "sunrise.fill",
+                fill: Double(run.doneCount) / Double(total),
+                title: Text(verbatim: RoutineReport.headline(run, isPrayer: model.routine.isPrayer, isIncantation: model.routine.isIncantation)),
+                subtitle: Text(verbatim: tr("\(run.doneCount) of \(run.steps.count) steps · \(TimeCode.short(run.seconds))",
+                                            "\(run.doneCount) von \(run.steps.count) Schritten · \(TimeCode.short(run.seconds))"))
+            )
             if !model.didLog {
                 Text(verbatim: tr("Not saved – no step done and under 30 seconds.", "Nicht gespeichert – kein Schritt erledigt und unter 30 Sekunden."))
                     .font(.footnote)
+                    .multilineTextAlignment(.center)
                     .opacity(0.7)
             }
         }
@@ -101,25 +110,44 @@ struct RoutineSummaryView: View {
 
     // MARK: Hard facts
 
+    /// A new best, worked out from the numbers (not from the fact's wording).
+    private func isRecord(_ fact: RoutineFact) -> Bool {
+        let best = model.previousBest
+        switch fact.id {
+        case "cold":
+            guard let seconds = run.done(.cold)?.seconds else { return false }
+            return best.cold > 0 && seconds > best.cold
+        case "plank":
+            guard let seconds = run.done(.plank)?.seconds else { return false }
+            return best.plank > 0 && seconds > best.plank
+        case "hold":
+            guard let hold = run.done(.wimHof)?.holds.max() else { return false }
+            return best.hold > 0 && hold > best.hold
+        default:
+            return false
+        }
+    }
+
     private func factsGrid(_ facts: [RoutineFact]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
             ForEach(facts) { fact in
-                let isRecord = fact.detail == tr("New record!", "Neuer Rekord!")
+                let newBest = isRecord(fact)
                 VStack(alignment: .leading, spacing: 5) {
                     Image(systemName: fact.symbol)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(tint(for: fact.id))
+                        .accessibilityHidden(true)
                     Text(verbatim: fact.value)
-                        .font(.timer(fact.id == "pulse" ? 19 : 26, weight: .semibold))
+                        .sessionTimer(fact.id == "pulse" ? 19 : 26, relativeTo: .title2, weight: .semibold, maxScale: 1.4)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text(verbatim: fact.title)
                         .font(.caption)
                         .opacity(0.75)
                     if !fact.detail.isEmpty {
-                        Label { Text(verbatim: fact.detail) } icon: { Image(systemName: isRecord ? "trophy.fill" : "trophy") }
+                        Label { Text(verbatim: fact.detail) } icon: { Image(systemName: newBest ? "trophy.fill" : "trophy") }
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(isRecord ? Color(hue: 0.13, saturation: 0.7, brightness: 1) : .white.opacity(0.7))
+                            .foregroundStyle(newBest ? Color(hue: 0.13, saturation: 0.7, brightness: 1) : .white.opacity(0.7))
                             .labelStyle(.titleAndIcon)
                     }
                 }
@@ -306,11 +334,14 @@ struct RoutineSummaryView: View {
 
     // MARK: Mood & note
 
-    private var moodCard: some View {
+    /// Mood after (only with the mood check-in on) and a note for the journal.
+    private var reflectionCard: some View {
         VStack(spacing: 12) {
-            Text(verbatim: tr("How do you feel now?", "Wie fühlst du dich jetzt?"))
-                .font(.system(.title3, design: .serif))
-            MoodPicker(mood: $model.moodAfter)
+            if moodCheckIn {
+                Text(verbatim: tr("How do you feel now?", "Wie fühlst du dich jetzt?"))
+                    .font(.system(.title3, design: .serif))
+                MoodPicker(mood: $model.moodAfter)
+            }
             TextField(text: $model.note, prompt: Text(verbatim: tr("A note for your journal", "Eine Notiz für dein Tagebuch")).foregroundStyle(.white.opacity(0.5)), axis: .vertical) {
                 Text(verbatim: tr("Note", "Notiz"))
             }
@@ -319,8 +350,11 @@ struct RoutineSummaryView: View {
             .focused($noteFocused)
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.12)))
-            Text(verbatim: tr("Mood and note go to your journal – the pulse stays in Apple Health.",
-                              "Stimmung und Notiz kommen ins Tagebuch – der Puls bleibt in Apple Health."))
+            Text(verbatim: moodCheckIn
+                 ? tr("Mood and note go to your journal – the pulse stays in Apple Health.",
+                      "Stimmung und Notiz kommen ins Tagebuch – der Puls bleibt in Apple Health.")
+                 : tr("The note goes to your journal – the pulse stays in Apple Health.",
+                      "Die Notiz kommt ins Tagebuch – der Puls bleibt in Apple Health."))
                 .font(.caption2)
                 .opacity(0.55)
         }
