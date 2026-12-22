@@ -38,11 +38,12 @@ struct JournalView: View {
                 // Sync trouble shows where your entries are, not only deep in Settings.
                 Section {
                     Button { app.openSettings(.sync) } label: {
-                        Label { Text(verbatim: problem).lineLimit(2) } icon: { Image(systemName: "exclamationmark.icloud") }
+                        Label { Text(verbatim: problem).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.icloud") }
                             .font(.subheadline)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Tone.warningText)
                     }
                     .buttonStyle(.borderless)
+                    .listRowBackground(Tone.surface)
                 }
             }
             Section {
@@ -61,8 +62,15 @@ struct JournalView: View {
             }
             if digest.isLoaded && digest.sessionCount == 0 {
                 Section {
-                    EmptyHint(symbol: "book.closed", title: "No sessions yet", message: "Finished sessions land here automatically. Log sessions from Insight Timer, Calm or freestyle sits too.", actionTitle: "Log a session") {
-                        app.sheet = .logEntry(nil)
+                    // The journal's one figure (buddy design v1.0): only while there is nothing to show yet.
+                    BuddyEmptyState(title: tr("No sessions yet", "Noch keine Sitzungen"),
+                                    message: tr("Finished sessions land here automatically. Log sessions from Insight Timer, Calm or freestyle sits too.",
+                                                "Abgeschlossene Sitzungen landen automatisch hier. Trag auch Sitzungen aus Insight Timer, Calm oder freies Sitzen ein."),
+                                    pose: .idle) {
+                        Button { app.sheet = .logEntry(nil) } label: {
+                            Text(verbatim: tr("Log a session", "Sitzung eintragen"))
+                        }
+                        .buttonStyle(.primaryAction)
                     }
                     .listRowBackground(Color.clear)
                 }
@@ -71,13 +79,17 @@ struct JournalView: View {
             if hasEarlier {
                 Section {
                     Button {
-                        withAnimation(.snappy) { window += 90 }
+                        withAnimation(Pace.ui) { window += 90 }
                     } label: {
                         Label { Text(verbatim: tr("Show earlier sessions", "Frühere Einträge zeigen")) } icon: { Image(systemName: "clock.arrow.circlepath") }
+                            .foregroundStyle(Tone.accentText)
                     }
+                    .listRowBackground(Tone.surface)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .navigationTitle("Journal")
         .onAppear { refreshDay() }
         .onChange(of: scenePhase) { _, phase in
@@ -120,21 +132,27 @@ struct JournalView: View {
         return VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("This week").eyebrowStyle().foregroundStyle(.secondary)
+                    Text("This week").eyebrowStyle().foregroundStyle(Tone.textSecondary)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(verbatim: "\(weekMinutes)")
-                            .displayFont(46)
+                            .timerFont(46, weight: .semibold)
+                            .foregroundStyle(Tone.textPrimary)
                             .contentTransition(.numericText(value: Double(weekMinutes)))
-                        Text("minutes").font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
+                        Text("minutes").font(.title3).foregroundStyle(Tone.textSecondary)
                     }
                 }
                 Spacer()
-                Label("\(streak)", systemImage: "flame.fill")
-                    .timerFont(20, weight: .semibold)
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Capsule().fill(Color.orange.opacity(0.14)))
-                    .accessibilityLabel("\(streak) day streak")
+                Label {
+                    Text(verbatim: "\(streak)")
+                } icon: {
+                    Image(systemName: "flame.fill").foregroundStyle(.orange)
+                }
+                .timerFont(20, weight: .semibold)
+                .foregroundStyle(Tone.onSubtle)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Capsule().fill(Tone.subtleSurface))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(streak) day streak")
             }
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(week, id: \.day) { item in
@@ -145,7 +163,7 @@ struct JournalView: View {
                             .frame(width: 12, height: max(12, 84 * item.seconds / maxDay))
                         Text(item.day.formatted(.dateTime.weekday(.narrow)))
                             .font(.caption2.weight(isToday ? .bold : .regular))
-                            .foregroundStyle(isToday ? .primary : .secondary)
+                            .foregroundStyle(isToday ? Tone.textPrimary : Tone.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -154,25 +172,34 @@ struct JournalView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(weekMinutes) minutes in the last seven days")
             Divider()
-            HStack(spacing: 0) {
-                tile("\(digest.longestStreak)", "best streak", "trophy.fill", .yellow)
-                tile(TimeCode.minutes(total), "all time", "hourglass", .teal)
-                tile(avgLift.map { String(format: "%+.1f", $0) } ?? "–", "mood lift", "sun.max.fill", .pink)
+            HStack(alignment: .top, spacing: 0) {
+                // No trophies and no "lift": the longest run of days and the average change, plainly.
+                tile("\(digest.longestStreak)", tr("longest streak", "längste Serie"), "calendar", Tone.brand)
+                tile(TimeCode.minutes(total), tr("all time", "insgesamt"), "hourglass", .teal)
+                tile(avgLift.map { String(format: "%+.1f", $0) } ?? "–", tr("mood change", "Stimmungsänderung"), "arrow.up.arrow.down", .pink)
             }
         }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .surfaceCard()
     }
 
-    private func tile(_ value: String, _ label: LocalizedStringKey, _ symbol: String, _ tint: Color) -> some View {
+    private func tile(_ value: String, _ label: String, _ symbol: String, _ tint: Color) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                Image(systemName: symbol).font(.caption).foregroundStyle(tint)
-                Text(value).timerFont(18, weight: .semibold).lineLimit(1).minimumScaleFactor(0.7)
+                Image(systemName: symbol).font(.caption).foregroundStyle(tint).accessibilityHidden(true)
+                Text(verbatim: value)
+                    .timerFont(18, weight: .semibold)
+                    .foregroundStyle(Tone.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
-            Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: label)
+                .font(.caption2)
+                .foregroundStyle(Tone.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Chart
@@ -207,7 +234,10 @@ struct JournalView: View {
         let kinds = chartKinds(data)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Minutes per day").font(.displayTitle3)
+                Text("Minutes per day")
+                    .font(.headline)
+                    .foregroundStyle(Tone.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Picker("Range", selection: $range) {
                     Text("2 W").tag(14)
@@ -229,8 +259,7 @@ struct JournalView: View {
             .chartLegend(position: .bottom, spacing: 8)
             .frame(height: 180)
         }
-        .padding(18)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .surfaceCard()
     }
 
     // MARK: Check-ins
@@ -239,11 +268,17 @@ struct JournalView: View {
     private func moodStrip(_ records: [CheckInRecord]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: tr("Check-ins", "Check-ins")).font(.displayTitle3)
+                Text(verbatim: tr("Check-ins", "Check-ins"))
+                    .font(.headline)
+                    .foregroundStyle(Tone.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { app.sheet = .checkIn } label: {
                     Label { Text(verbatim: tr("Check in", "Einchecken")) } icon: { Image(systemName: "plus") }
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Tone.accentText)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
             }
@@ -251,7 +286,7 @@ struct JournalView: View {
                 Text(verbatim: tr("How you feel before you practise – Maria keeps your last check-ins here.",
                                   "Wie es dir vor dem Üben geht – Maria behält deine letzten Check-ins hier."))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tone.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -266,9 +301,10 @@ struct JournalView: View {
                                     .background(Circle().fill(quadrant.palette.middle))
                                 Text(record.date.formatted(.dateTime.weekday(.abbreviated)))
                                     .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(Tone.textPrimary)
                                 Text(record.date.formatted(date: .omitted, time: .shortened))
                                     .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Tone.textSecondary)
                             }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(Text(verbatim: quadrant.title + ", " + record.date.formatted(date: .abbreviated, time: .shortened)))
@@ -278,8 +314,7 @@ struct JournalView: View {
                 }
             }
         }
-        .padding(18)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .surfaceCard()
     }
 
     // MARK: Heatmap (last 15 weeks)
@@ -294,7 +329,10 @@ struct JournalView: View {
         let firstWeekStart = calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeekStart) ?? today
         let goal = Double(max(1, goalMinutes) * 60)
         return VStack(alignment: .leading, spacing: 10) {
-            Text("Consistency").font(.displayTitle3)
+            Text("Consistency")
+                .font(.headline)
+                .foregroundStyle(Tone.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             HStack(alignment: .top, spacing: 4) {
                 ForEach(0..<weeks, id: \.self) { w in
                     VStack(spacing: 4) {
@@ -310,10 +348,9 @@ struct JournalView: View {
                 }
             }
             Text("Each square is a day; deeper colour = closer to your \(goalMinutes)-minute goal.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(Tone.textSecondary)
         }
-        .padding(18)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .surfaceCard()
     }
 }
 
@@ -350,6 +387,7 @@ private struct JournalEntries: View {
                 ForEach(group.logs) { log in
                     Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
                         .buttonStyle(.plain)
+                        .listRowBackground(Tone.surface)
                         .swipeActions {
                             Button(role: .destructive) {
                                 delete(log)
@@ -403,7 +441,10 @@ struct LogRow: View {
             }
             .frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(log.title).font(.system(.body, design: .serif, weight: .medium)).lineLimit(1)
+                Text(log.title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Tone.textPrimary)
+                    .lineLimit(2)
                 HStack(spacing: 6) {
                     Text(log.startedAt.formatted(date: .omitted, time: .shortened))
                     Text("·")
@@ -411,14 +452,16 @@ struct LogRow: View {
                     if !log.completed { Text("· ended early") }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tone.textSecondary)
                 if !log.note.isEmpty {
-                    Text(log.note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(log.note).font(.caption).foregroundStyle(Tone.textSecondary).lineLimit(2)
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                Text(TimeCode.minutes(log.durationSeconds)).font(.subheadline.weight(.semibold).monospacedDigit())
+                Text(TimeCode.minutes(log.durationSeconds))
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Tone.textPrimary)
                 if let after = Mood(rawValue: log.moodAfter) {
                     Image(systemName: after.symbol).foregroundStyle(after.color).font(.caption)
                 }
@@ -442,6 +485,10 @@ struct LogEditorView: View {
     @State private var moodBefore: Int
     @State private var moodAfter: Int
     @State private var note: String
+    /// The last save didn't go through: the sheet stays open with everything typed, and offers to try again.
+    @State private var saveFailed = false
+    /// Against double taps while a save runs.
+    @State private var isSaving = false
 
     init(log: SessionLog?) {
         self.log = log
@@ -477,7 +524,8 @@ struct LogEditorView: View {
                         HStack {
                             ForEach([3, 5, 10, 15, 20, 30, 45, 60], id: \.self) { m in
                                 Button("\(m)") { minutes = Double(m) }
-                                    .buttonStyle(.glass)
+                                    .buttonStyle(.secondaryAction)
+                                    .accessibilityAddTraits(Int(minutes) == m ? .isSelected : [])
                             }
                         }
                     }
@@ -499,18 +547,72 @@ struct LogEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
+            .safeAreaInset(edge: .bottom) {
+                if saveFailed { saveFailedNote }
+            }
             .navigationTitle(log == nil ? "Log a session" : "Edit entry")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(isSaving)
+                }
             }
         }
     }
 
+    /// Shown when saving failed: what happened, that nothing typed is lost, and one way to try again.
+    private var saveFailedNote: some View {
+        VStack(alignment: .leading, spacing: Gap.s) {
+            Label {
+                Text(verbatim: Self.saveFailedText)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Tone.errorText)
+            Button { save() } label: {
+                Text(verbatim: tr("Save again", "Erneut speichern"))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.primaryAction)
+            .disabled(isSaving)
+        }
+        .surfaceCard(padding: Gap.m)
+        .padding(.horizontal, Gap.page)
+        .padding(.bottom, Gap.xs)
+        .transition(.opacity)
+    }
+
+    private static var saveFailedText: String {
+        tr("Saving didn’t work. Your entry is still here.", "Das Speichern hat nicht geklappt. Deine Eingabe ist noch da.")
+    }
+
     private func save() {
+        guard !isSaving else { return }
+        isSaving = true
         let finalTitle = title.trimmingCharacters(in: .whitespaces).isEmpty ? "\(kind.title) · \(source.title)" : title
+        var inserted: SessionLog?
+        var restore: (() -> Void)?
         if let log {
+            // What the entry was, to put back if the save fails (nothing half-changed stays behind).
+            let original = (startedAt: log.startedAt, duration: log.durationSeconds, planned: log.plannedSeconds, title: log.title,
+                            kind: log.kind, source: log.source, moodBefore: log.moodBefore, moodAfter: log.moodAfter, note: log.note)
+            restore = {
+                log.startedAt = original.startedAt
+                log.durationSeconds = original.duration
+                log.plannedSeconds = original.planned
+                log.title = original.title
+                log.kind = original.kind
+                log.source = original.source
+                log.moodBefore = original.moodBefore
+                log.moodAfter = original.moodAfter
+                log.note = original.note
+            }
             log.startedAt = date
             // Only a changed length is written back: editing a note must not round a 12.5-minute session,
             // and the planned length of a session that ended early stays what it was.
@@ -525,14 +627,29 @@ struct LogEditorView: View {
             log.moodAfter = moodAfter
             log.note = note
         } else {
-            context.insert(SessionLog(startedAt: date, durationSeconds: minutes * 60, title: finalTitle, kind: kind, source: source, plannedSeconds: minutes * 60, moodBefore: moodBefore, moodAfter: moodAfter, note: note, deviceName: DeviceInfo.name))
-            #if os(iOS)
+            let entry = SessionLog(startedAt: date, durationSeconds: minutes * 60, title: finalTitle, kind: kind, source: source, plannedSeconds: minutes * 60, moodBefore: moodBefore, moodAfter: moodAfter, note: note, deviceName: DeviceInfo.name)
+            context.insert(entry)
+            inserted = entry
+        }
+        do {
+            try context.save()
+        } catch {
+            // The form keeps everything; the store goes back to how it was, so "Save again" starts clean and a
+            // cancelled sheet leaves nothing behind for a later save to pick up.
+            if let inserted { context.delete(inserted) }
+            restore?()
+            isSaving = false
+            withAnimation(Pace.ui) { saveFailed = true }
+            AccessibilityNotification.Announcement(Self.saveFailedText).post()
+            return
+        }
+        #if os(iOS)
+        if log == nil {
             let start = date
             let end = date.addingTimeInterval(minutes * 60)
             Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
-            #endif
         }
-        try? context.save()
+        #endif
         SharedSummary.update(context: context)
         app.show(log == nil ? String(localized: "Logged \(Int(minutes)) min") : String(localized: "Saved"))
         dismiss()

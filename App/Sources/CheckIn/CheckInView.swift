@@ -48,9 +48,13 @@ enum CheckInStore {
         return encoder
     }
 
+    /// What the check-in may recommend (the check-in screen, Today and the Siri mood intent): every practice you
+    /// still have – faith practices only when you chose them (the prayer goal, a favourite, one you played, pinned,
+    /// planned or made yourself; `SuggestionRule`). The candidate list in MariaCore stays as it is.
+    @MainActor
     static func catalog(_ practices: [Practice]) -> [String: TimeInterval] {
         var map: [String: TimeInterval] = [:]
-        for p in practices where !p.isArchived && !p.externalID.isEmpty && map[p.externalID] == nil {
+        for p in practices where !p.isArchived && !p.externalID.isEmpty && map[p.externalID] == nil && SuggestionRule.mayPropose(p) {
             map[p.externalID] = p.durationSeconds
         }
         return map
@@ -89,6 +93,7 @@ struct CheckInView: View {
     @State private var minutes = 10
     @State private var result: CheckInResult?
     @State private var forward = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(preset: CheckInAnswers? = nil) {
         if let preset {
@@ -132,7 +137,7 @@ struct CheckInView: View {
                         }
                     }
                     .id(step)
-                    .transition(.asymmetric(
+                    .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.asymmetric(
                         insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)
                     ))
@@ -143,10 +148,8 @@ struct CheckInView: View {
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize)
-            .background(alignment: .top) {
-                AmbientAura(palette: step == .result ? (result?.quadrant.palette ?? quadrant.palette) : quadrant.palette, height: 420)
-                    .animation(.easeInOut(duration: 0.6), value: quadrant)
-            }
+            // A calm page; the mood colour lives in the progress marks and the mood pad.
+            .pageBackground()
             .safeAreaInset(edge: .bottom) { if step != .result { bottomBar } }
             .navigationTitle("Check-in")
             .inlineNavigationTitle()
@@ -169,21 +172,22 @@ struct CheckInView: View {
             HStack(spacing: 6) {
                 ForEach(0..<5, id: \.self) { i in
                     Capsule()
-                        .fill(i <= step.rawValue ? AnyShapeStyle(quadrant.palette.middle) : AnyShapeStyle(HierarchicalShapeStyle.quaternary))
+                        .fill(i <= step.rawValue ? quadrant.palette.middle : Tone.divider)
                         .frame(width: i == step.rawValue ? 22 : 8, height: 6)
                 }
             }
-            .animation(.snappy, value: step)
+            .animation(Pace.ui, value: step)
             .padding(.bottom, 6)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Step \(step.rawValue + 1) of 5")
             Text(question)
-                .displayFont(30)
+                .font(.title.weight(.bold))
+                .foregroundStyle(Tone.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)
             Text(detail)
-                .font(.system(.body, design: .serif))
-                .foregroundStyle(.secondary)
+                .font(.body)
+                .foregroundStyle(Tone.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -193,13 +197,14 @@ struct CheckInView: View {
             header("How are you, really?", "Touch the spot that fits: up for more energy, right for more pleasant.")
             VStack(alignment: .leading, spacing: 2) {
                 Text(touchedPad ? quadrant.title : String(localized: "Somewhere here"))
-                    .displayFont(24)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Tone.textPrimary)
                     .contentTransition(.opacity)
                 Text(touchedPad ? quadrant.examples : String(localized: "There is no wrong answer."))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tone.textSecondary)
             }
-            .animation(.easeInOut(duration: 0.25), value: quadrant)
+            .animation(Pace.ui, value: quadrant)
             MoodPad(point: $point, isPlaced: touchedPad) {
                 if !touchedPad { touchedPad = true }
             }
@@ -296,13 +301,15 @@ struct CheckInView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Your check-in", systemImage: result.quadrant.symbol)
                         .font(.eyebrow).tracking(1.4).textCase(.uppercase)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tone.textSecondary)
                     Text(result.summary)
-                        .displayFont(28)
+                        .font(.title.weight(.semibold))
+                        .foregroundStyle(Tone.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text(result.insight)
-                        .font(.system(.body, design: .serif))
-                        .foregroundStyle(.secondary)
+                        .font(.body)
+                        .foregroundStyle(Tone.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let pick = result.primary, let practice = findPractice(pick.practiceID) {
@@ -311,32 +318,28 @@ struct CheckInView: View {
                             HStack(spacing: 12) {
                                 Button { begin(practice) } label: {
                                     Label { Text(verbatim: tr("Start · \(pick.minutes) min", "Starten · \(pick.minutes) Min.")) } icon: { Image(systemName: "play.fill") }
-                                        .font(.headline)
-                                        .lineLimit(1)
-                                        .minimumScaleFactor(0.8)
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
                                 }
-                                .buttonStyle(.glassProminent)
-                                .tint(practice.palette.middle)
+                                .buttonStyle(.primaryAction)
+                                // On the art: the dark action tokens (light lilac on deep blue) read well on every palette.
+                                .environment(\.colorScheme, .dark)
                                 Spacer(minLength: 0)
                             }
                             .padding(.top, 14)
                         }
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Why this").eyebrowStyle().foregroundStyle(.secondary)
+                            Text("Why this").eyebrowStyle().foregroundStyle(Tone.textSecondary)
                             Text(pick.reason)
-                                .font(.system(.body, design: .serif))
+                                .font(.body)
+                                .foregroundStyle(Tone.textPrimary)
                                 .fixedSize(horizontal: false, vertical: true)
                             if !pick.evidence.isEmpty {
                                 Label(pick.evidence, systemImage: "books.vertical")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Tone.textSecondary)
                             }
                         }
-                        .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .surfaceCard()
                     }
                 } else {
                     EmptyHint(symbol: "sparkles", title: "Nothing fitting in your library",
@@ -354,7 +357,7 @@ struct CheckInView: View {
                 let others = result.alternatives.filter { findPractice($0.practiceID) != nil }
                 if !others.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Or try").eyebrowStyle().foregroundStyle(.secondary)
+                        Text("Or try").eyebrowStyle().foregroundStyle(Tone.textSecondary)
                         ForEach(others) { pick in
                             if let practice = findPractice(pick.practiceID) {
                                 AlternativeRow(pick: pick, practice: practice) { begin(practice) }
@@ -367,15 +370,13 @@ struct CheckInView: View {
                         restart()
                     } label: {
                         Label("Check in again", systemImage: "arrow.counterclockwise")
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 4)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.secondaryAction)
                     Spacer()
                 }
                 Text("Maria suggests practices for everyday ups and downs. It is not a diagnosis – if you feel unwell for longer, please talk to someone you trust or a professional.")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Tone.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -400,26 +401,22 @@ struct CheckInView: View {
                     if let previous = Step(rawValue: step.rawValue - 1) { go(to: previous) }
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.headline)
-                        .frame(width: 30, height: 30)
                 }
-                .buttonStyle(.glass)
+                .buttonStyle(.secondaryAction)
                 .accessibilityLabel("Back")
             }
             Button {
                 next()
             } label: {
                 Text(nextTitle)
-                    .font(.headline)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
             }
-            .buttonStyle(.glassProminent)
-            .tint(quadrant.palette.middle)
+            .buttonStyle(.primaryAction)
             .disabled(step == .need && need == nil)
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 10)
+        .background(Tone.background.ignoresSafeArea(edges: .bottom))
     }
 
     private var nextTitle: String {
@@ -446,7 +443,7 @@ struct CheckInView: View {
 
     private func go(to target: Step) {
         forward = target.rawValue > step.rawValue
-        withAnimation(.smooth(duration: 0.4)) { step = target }
+        withAnimation(Pace.ui) { step = target }
     }
 
     private func computeResult() {
@@ -608,36 +605,54 @@ struct ChoiceTile: View {
     var detail: String?
     let symbol: String
     var isOn: Bool
+    /// Kept for callers; the tile uses the action tokens now (selected = action fill and a check mark).
     var tint: Color
     let action: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Corner.small, style: .continuous)
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(.title3)
                     .symbolVariant(isOn ? .fill : .none)
+                    .foregroundStyle(isOn ? Tone.actionForeground : Tone.accentText)
                     .frame(width: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(isOn ? Tone.actionForeground : Tone.textPrimary)
                     if let detail {
-                        Text(detail).font(.caption).opacity(0.75)
+                        Text(detail)
+                            .font(.caption)
+                            .foregroundStyle(isOn ? Tone.actionForeground.opacity(0.85) : Tone.textSecondary)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 if isOn {
-                    Image(systemName: "checkmark").font(.footnote.weight(.bold))
+                    Image(systemName: "checkmark")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Tone.actionForeground)
+                        .accessibilityHidden(true)
                 }
             }
-            .foregroundStyle(isOn ? Color.white : Color.primary)
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background {
+                shape.fill(isOn ? Tone.actionFill : Tone.surface)
+            }
+            .overlay {
+                shape.strokeBorder(Tone.divider, lineWidth: 1)
+                    .opacity(isOn ? 0 : 1)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .glassEffect(isOn ? .regular.tint(tint).interactive() : .regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .animation(.snappy(duration: 0.2), value: isOn)
+        .animation(Pace.fastUI, value: isOn)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -655,10 +670,14 @@ private struct AlternativeRow: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(Image(systemName: practice.symbol).font(.footnote).foregroundStyle(.white))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(practice.title).font(.system(.headline, design: .serif)).lineLimit(1)
+                    Text(practice.title)
+                        .font(.headline)
+                        .foregroundStyle(Tone.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                     Text("\(pick.minutes) min · \(firstSentence(pick.reason))")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tone.textSecondary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -666,12 +685,12 @@ private struct AlternativeRow: View {
                 Image(systemName: "play.circle.fill")
                     .font(.title2)
                     .foregroundStyle(practice.palette.middle)
+                    .accessibilityHidden(true)
             }
-            .padding(12)
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .surfaceCard(padding: Gap.s)
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func firstSentence(_ text: String) -> String {
@@ -700,22 +719,26 @@ struct CheckInCard: View {
                         .frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(recent == nil ? "How are you, really?" : "Check in again")
-                            .font(.displayTitle3)
+                            .font(.headline)
+                            .foregroundStyle(Tone.textPrimary)
                         if let recent, let pick = recent.result.primary {
                             Text("\(recent.result.quadrant.title) at \(recent.date.formatted(date: .omitted, time: .shortened)) · \(pickTitle) · \(pick.minutes) min")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                                .foregroundStyle(Tone.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         } else {
                             Text("A few quick questions – Maria picks the practice and how long.")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                                .foregroundStyle(Tone.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     Spacer(minLength: 0)
                     if recent == nil {
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Tone.textSecondary)
+                            .accessibilityHidden(true)
                     }
                 }
                 .contentShape(Rectangle())
@@ -731,16 +754,16 @@ struct CheckInCard: View {
                 } label: {
                     Image(systemName: "play.fill")
                         .font(.headline)
+                        .foregroundStyle(Tone.actionForeground)
                         .frame(width: 44, height: 44)
+                        .background(Circle().fill(Tone.actionFill))
+                        .contentShape(Circle())
                 }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.circle)
-                .tint(recent.result.quadrant.palette.middle)
+                .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: tr("Start \(pickTitle)", "\(pickTitle) starten")))
             }
         }
-        .padding(16)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .surfaceCard(padding: Gap.m)
     }
 
     private func title(_ id: String) -> String {
