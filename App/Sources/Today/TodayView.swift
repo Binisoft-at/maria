@@ -10,6 +10,7 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(filter: #Predicate<Practice> { !$0.isArchived }, sort: \Practice.title) private var practices: [Practice]
     @AppStorage(CheckInStore.key) private var lastCheckIn = Data()
+    @AppStorage(BuddyPresence.storageKey) private var presenceRaw = BuddyPresence.compact.rawValue
     @State private var suggestionShift = 0
     /// The time the screen was last built for – moves on when the moment of the day or the day itself
     /// changes, so greeting, suggestions and today's minutes don't stay on yesterday after a night in the background.
@@ -22,8 +23,8 @@ struct TodayView: View {
         let checkIn = CheckInStore.load(from: lastCheckIn)
         let plan = TodayPlanner.plan(app: app, practices: practices, digest: digest, checkIn: checkIn, now: now, shift: suggestionShift)
         ScrollView {
-            VStack(alignment: .leading, spacing: 30) {
-                header(moment)
+            VStack(alignment: .leading, spacing: Gap.xxl) {
+                header(moment, digest: digest)
                 if let hero = plan.now {
                     nowCard(hero, plan: plan)
                 } else if practices.isEmpty && app.isLibraryReady {
@@ -33,7 +34,7 @@ struct TodayView: View {
                 }
                 TodayRituals(day: now, heroIsRoutine: plan.now?.isRoutine == true)
                 quickTiles(checkIn: checkIn)
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Gap.m) {
                     RhythmStrip()
                     if showsFocusCycle {
                         FocusCycleCard()
@@ -42,13 +43,14 @@ struct TodayView: View {
                 upNext
                 shelf(String(localized: "Recently played"), subtitle: nil, items: recent)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Gap.page)
             .padding(.top, 6)
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
         .scrollRevealedTitle(String(localized: "Today"))
-        .background(alignment: .top) { AmbientAura(palette: moment.palette) }
+        // A calm page; the moment's colours live in the artwork of the card below.
+        .pageBackground()
         .navigationDestination(for: Practice.self) { practice in
             PracticeDetailView(practice: practice)
                 .zoomDestination(id: practice.persistentModelID, in: zoom)
@@ -91,21 +93,43 @@ struct TodayView: View {
 
     // MARK: Header
 
-    private func header(_ moment: DayMoment) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .eyebrowStyle()
-                .foregroundStyle(.secondary)
-            Text(verbatim: "\(moment.greeting).")
-                .displayFont(30)
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: moment.invitation)
-                .displayFont(18, weight: .regular)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    /// Maria's card – the one figure on Today: the date, the moment's greeting and one line. A first visit gets
+    /// "Choose a session", a return after a pause "a short moment" – never a word about missed days. Quiet presence
+    /// keeps the plain greeting (no figure, no hints).
+    @ViewBuilder
+    private func header(_ moment: DayMoment, digest: JournalDigest) -> some View {
+        let presence = BuddyPresence(rawValue: presenceRaw) ?? .compact
+        let state: TodayBuddyState = presence == .quiet ? TodayBuddyState.normal : TodayPlanner.buddyState(digest: digest, hasPractices: !practices.isEmpty, now: now)
+        let date = now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let title = "\(moment.greeting)."
+        switch state {
+        case .normal:
+            BuddyCard(eyebrow: date, title: title, message: moment.invitation, pose: .idle)
+        case .firstUse:
+            BuddyCard(eyebrow: date, title: title,
+                      message: tr("Pick a session that suits you today.", "Wähle eine Sitzung, die heute zu dir passt."),
+                      pose: .explaining) {
+                Button {
+                    app.openLibrary()
+                } label: {
+                    Text(verbatim: tr("Choose a session", "Sitzung auswählen"))
+                }
+                .buttonStyle(.primaryAction)
+                .accessibilityHint(Text(verbatim: tr("Opens the library", "Öffnet die Bibliothek")))
+            }
+        case .reentry:
+            BuddyCard(eyebrow: date, title: title,
+                      message: tr("You can start with a short moment.", "Du kannst mit einem kurzen Moment beginnen."),
+                      pose: .explaining) {
+                Button {
+                    app.play(spec: QuickSpecs.oneMinuteBreath, context: context)
+                } label: {
+                    Text(verbatim: tr("Continue", "Weiter"))
+                }
+                .buttonStyle(.primaryAction)
+                .accessibilityHint(Text(verbatim: tr("Starts one minute of breathing", "Startet eine Minute Atmen")))
+            }
         }
-        .padding(.top, 4)
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Now
@@ -124,7 +148,7 @@ struct TodayView: View {
             if plan.canShuffle {
                 return NowCard(action: hero, secondaryTitle: tr("Something else", "Etwas anderes"), secondarySymbol: "arrow.triangle.2.circlepath",
                                secondary: {
-                                   withAnimation(.snappy) { suggestionShift += 1 }
+                                   withAnimation(Pace.ui) { suggestionShift += 1 }
                                    Haptics.play(.selection)
                                }, open: openAction(for: hero))
             }
@@ -153,12 +177,12 @@ struct TodayView: View {
 
     private func quickTiles(checkIn: CheckInRecord?) -> some View {
         let recent = checkIn.flatMap { $0.date.timeIntervalSinceNow > -3 * 3600 ? $0 : nil }
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: Gap.m) {
             SectionHeader(title: tr("Quick start", "Schnellstart"))
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: Gap.s), GridItem(.flexible(), spacing: Gap.s)], spacing: Gap.s) {
                 QuickTile(title: recent == nil ? tr("Check in", "Einchecken") : tr("Check in again", "Neu einchecken"),
                           detail: recent.map { $0.result.quadrant.title + " · " + $0.date.formatted(date: .omitted, time: .shortened) }
-                            ?? tr("Maria picks what helps", "Maria wählt, was hilft"),
+                            ?? tr("Maria picks what may fit", "Maria wählt, was passen könnte"),
                           symbol: "heart.text.square", tint: Palette.ember.middle) {
                     app.sheet = .checkIn
                 }
@@ -229,24 +253,28 @@ struct TodayView: View {
         let pinned = practices.filter { $0.isPinned && $0.plannedAt == nil }
         let items = planned + pinned
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Gap.m) {
                 SectionHeader(title: String(localized: "Up next"), subtitle: String(localized: "Planned and pinned"))
                 VStack(spacing: 0) {
                     ForEach(items) { practice in
                         NavigationLink(value: practice) {
                             PracticeRow(practice: practice)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
+                                .padding(.horizontal, Gap.m)
+                                .padding(.vertical, Gap.xs)
                         }
                         .buttonStyle(.plain)
                         .contextMenu { PracticeContextMenu(practice: practice) }
                         if practice.id != items.last?.id {
-                            Divider().padding(.leading, 84)
+                            Rectangle()
+                                .fill(Tone.divider)
+                                .frame(height: 1)
+                                .padding(.leading, 86)
+                                .accessibilityHidden(true)
                         }
                     }
                 }
                 .padding(.vertical, 6)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .surfaceCard(padding: 0)
             }
         }
     }
@@ -254,7 +282,7 @@ struct TodayView: View {
     @ViewBuilder
     private func shelf(_ title: String, subtitle: String?, items: [Practice]) -> some View {
         if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Gap.m) {
                 SectionHeader(title: title, subtitle: subtitle)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 14) {
@@ -291,7 +319,7 @@ private struct TodayRituals: View {
         let hasPrayers = RoutineStore.shared.prayers.contains { !($0.prayerStep?.prayer.parts.isEmpty ?? true) }
         let hasIncantations = RoutineStore.shared.incantations.contains { RoutineStore.shared.isPlayable($0) }
         if showsRoutine || hasPrayers || hasIncantations {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Gap.l) {
                 SectionHeader(title: tr("Your rituals", "Deine Rituale"), actionTitle: tr("All", "Alle")) {
                     app.openRituals()
                 }
@@ -306,7 +334,8 @@ private struct TodayRituals: View {
 }
 
 /// Today's minutes against your goal, the streak and the week – from the shared journal digest (made in the
-/// background), so a new entry costs no pass over the whole journal here.
+/// background), so a new entry costs no pass over the whole journal here. Without a streak there is no flame and no
+/// "0 days": today's tile says "A minute counts." instead.
 private struct RhythmStrip: View {
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
@@ -319,18 +348,20 @@ private struct RhythmStrip: View {
         let todayMinutes = Int(todaySeconds / 60)
         let weekMinutes = Int(digest.seconds(lastDays: 7) / 60)
         let streak = digest.streak
+        // No session today and none yesterday: an invitation instead of a goal to catch up with.
+        let restarting = digest.isLoaded && streak == 0 && todaySeconds == 0
         Button {
             app.openJournal()
         } label: {
             HStack(spacing: 0) {
-                HStack(spacing: 12) {
+                HStack(spacing: Gap.s) {
                     ZStack {
                         Circle().stroke(Palette.stillwater.middle.opacity(0.18), lineWidth: 6)
                         Circle()
                             .trim(from: 0, to: fraction)
                             .stroke(Palette.stillwater.middle, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
-                            .animation(.spring(duration: 0.8), value: fraction)
+                            .animation(Pace.ui, value: fraction)
                         if fraction >= 1 {
                             Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Palette.stillwater.middle)
                         }
@@ -340,33 +371,62 @@ private struct RhythmStrip: View {
                         Text(verbatim: "\(todayMinutes)")
                             .timerFont(24, weight: .semibold)
                             .contentTransition(.numericText(value: Double(todayMinutes)))
-                        Text("of \(goalMinutes) min").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        if restarting {
+                            Text(verbatim: tr("A minute counts.", "Eine Minute zählt."))
+                                .font(.caption)
+                                .foregroundStyle(Tone.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text("of \(goalMinutes) min").font(.caption).foregroundStyle(Tone.textSecondary).lineLimit(1)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity)
-                Divider().frame(height: 36)
-                rhythmStat("\(streak)", streak == 1 ? String(localized: "day streak") : String(localized: "days streak"), symbol: "flame.fill", tint: .orange)
-                Divider().frame(height: 36)
+                if streak > 0 {
+                    divider
+                    rhythmStat("\(streak)", streak == 1 ? String(localized: "day streak") : String(localized: "days streak"), symbol: "flame.fill", tint: .orange)
+                }
+                divider
                 rhythmStat("\(weekMinutes)", String(localized: "min this week"), symbol: "calendar", tint: .teal)
             }
-            .padding(.vertical, 16)
-            .padding(.horizontal, 8)
-            .foregroundStyle(.primary)
+            .padding(.vertical, Gap.m)
+            .padding(.horizontal, Gap.xs)
+            .foregroundStyle(Tone.textPrimary)
             .redacted(reason: digest.isLoaded ? [] : .placeholder)
+            .surfaceCard(padding: 0)
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .accessibilityLabel("\(todayMinutes) of \(goalMinutes) minutes today, \(streak) day streak, \(weekMinutes) minutes this week")
+        .buttonStyle(PressableCardStyle())
+        .accessibilityLabel(accessibilityText(today: todayMinutes, streak: streak, week: weekMinutes, restarting: restarting))
         .accessibilityHint(Text(verbatim: tr("Opens your journal", "Öffnet dein Tagebuch")))
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Tone.divider)
+            .frame(width: 1, height: 36)
+            .accessibilityHidden(true)
+    }
+
+    private func accessibilityText(today: Int, streak: Int, week: Int, restarting: Bool) -> Text {
+        if streak > 0 {
+            return Text("\(today) of \(goalMinutes) minutes today, \(streak) day streak, \(week) minutes this week")
+        }
+        if restarting {
+            return Text(verbatim: tr("\(today) minutes today. A minute counts. \(week) minutes this week",
+                                     "Heute \(today) Minuten. Eine Minute zählt. Diese Woche \(week) Minuten"))
+        }
+        return Text(verbatim: tr("\(today) of \(goalMinutes) minutes today, \(week) minutes this week",
+                                 "Heute \(today) von \(goalMinutes) Minuten, diese Woche \(week) Minuten"))
     }
 
     private func rhythmStat(_ value: String, _ label: String, symbol: String, tint: Color) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: symbol).font(.caption).foregroundStyle(tint)
+                Image(systemName: symbol).font(.caption).foregroundStyle(tint).accessibilityHidden(true)
                 Text(verbatim: value).timerFont(22, weight: .semibold)
             }
-            Text(verbatim: label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(verbatim: label).font(.caption).foregroundStyle(Tone.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
     }

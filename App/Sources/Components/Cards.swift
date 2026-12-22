@@ -15,14 +15,15 @@ struct PracticeRow: View {
                     .shadow(color: .black.opacity(0.35), radius: 3)
             }
             .frame(width: 56, height: 56)
-            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(practice.title)
                         .font(.body.weight(.semibold))
-                        .lineLimit(1)
+                        .foregroundStyle(Tone.textPrimary)
+                        .lineLimit(2)
                     if practice.isPinned {
-                        Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary)
+                        Image(systemName: "pin.fill").font(.caption2).foregroundStyle(Tone.textSecondary)
                     }
                     if practice.isFavorite {
                         Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.pink)
@@ -34,13 +35,14 @@ struct PracticeRow: View {
                     Text(practice.kind.title)
                     if let planned = practice.plannedAt {
                         Text("·")
+                        // Overdue keeps its calendar symbol and the relative date – the colour only adds to it.
                         Label(planned.formatted(.relative(presentation: .named)), systemImage: "calendar")
                             .labelStyle(.titleAndIcon)
-                            .foregroundStyle(practice.isOverdue ? Color.orange : Color.secondary)
+                            .foregroundStyle(practice.isOverdue ? Tone.warningText : Tone.textSecondary)
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tone.textSecondary)
                 .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -69,28 +71,54 @@ struct PriorityDots: View {
     }
 }
 
-/// Glass capsule chip for filters.
+/// A filter chip. On a page it is a calm capsule: on = the action colour (with a check mark when it has no symbol of
+/// its own), off = the subtle surface; VoiceOver hears "selected" – the state never rests on colour alone.
+/// `vivid: true` keeps the glass chip tinted with `tint` for the colour worlds of the run screens.
 struct FilterChip: View {
     let title: String
     var symbol: String?
     var isOn: Bool
+    /// Used by `vivid` chips only; calm chips take their colours from the tokens.
     var tint: Color = .accentColor
+    /// Run screens (vivid colour worlds): the glass chip tinted with `tint`.
+    var vivid = false
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol) }
-                Text(title)
+        if vivid {
+            Button(action: action) {
+                label
+                    .foregroundStyle(isOn ? Color.white : Color.primary)
             }
-            .font(.subheadline.weight(isOn ? .semibold : .regular))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .foregroundStyle(isOn ? Color.white : Color.primary)
+            .buttonStyle(.plain)
+            .glassEffect(isOn ? .regular.tint(tint).interactive() : .regular.interactive(), in: .capsule)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
+        } else {
+            Button(action: action) {
+                label
+                    .foregroundStyle(isOn ? Tone.actionForeground : Tone.onSubtle)
+                    .background(Capsule().fill(isOn ? Tone.actionFill : Tone.subtleSurface))
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .animation(Pace.fastUI, value: isOn)
+            .accessibilityAddTraits(isOn ? .isSelected : [])
         }
-        .buttonStyle(.plain)
-        .glassEffect(isOn ? .regular.tint(tint).interactive() : .regular.interactive(), in: .capsule)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var label: some View {
+        HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol)
+            } else if isOn && !vivid {
+                Image(systemName: "checkmark").font(.caption.weight(.bold))
+            }
+            Text(title)
+        }
+        .font(.subheadline.weight(isOn ? .semibold : .regular))
+        .padding(.horizontal, 14)
+        .padding(.vertical, Gap.xs)
+        .frame(minHeight: 44)
     }
 }
 
@@ -174,6 +202,8 @@ struct TimelineBar: View {
     }
 }
 
+/// Nothing here yet, without the figure (for screens whose buddy is already elsewhere, or that need no buddy): a calm
+/// card with a symbol, a plain title, one sentence and one action. Screens with a buddy moment use `BuddyEmptyState`.
 struct EmptyHint: View {
     let symbol: String
     let title: LocalizedStringKey
@@ -182,14 +212,33 @@ struct EmptyHint: View {
     var action: (() -> Void)?
 
     var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            Text(message)
-        } actions: {
+        VStack(spacing: Gap.s) {
+            Image(systemName: symbol)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(Tone.accentText)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Tone.subtleSurface))
+                .accessibilityHidden(true)
+            VStack(spacing: Gap.xxs) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(Tone.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(Tone.textSecondary)
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action {
-                Button(actionTitle, action: action).buttonStyle(.glassProminent)
+                Button(action: action) {
+                    Text(actionTitle)
+                }
+                .buttonStyle(.primaryAction)
+                .padding(.top, Gap.xxs)
             }
         }
+        .frame(maxWidth: .infinity)
+        .surfaceCard()
     }
 }

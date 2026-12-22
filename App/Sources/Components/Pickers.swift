@@ -12,10 +12,19 @@ struct PaletteSwatchPicker: View {
                         palette = p
                         Haptics.play(.selection)
                     } label: {
+                        // The chosen one: a focus ring and a check mark (not only a colour change).
                         Circle()
                             .fill(p.gradient)
                             .frame(width: 36, height: 36)
-                            .overlay(Circle().strokeBorder(.primary.opacity(palette == p ? 0.9 : 0), lineWidth: 2.5).padding(-4))
+                            .overlay {
+                                if palette == p {
+                                    Image(systemName: "checkmark")
+                                        .font(.footnote.weight(.bold))
+                                        .foregroundStyle(.white)
+                                        .shadow(color: .black.opacity(0.45), radius: 2)
+                                }
+                            }
+                            .overlay(Circle().strokeBorder(Tone.focus.opacity(palette == p ? 1 : 0), lineWidth: 2).padding(-4))
                             .padding(4)
                     }
                     .buttonStyle(.plain)
@@ -47,8 +56,9 @@ struct SymbolPicker: View {
                 } label: {
                     Image(systemName: name)
                         .font(.title3)
+                        .foregroundStyle(symbol == name ? Tone.actionForeground : Tone.onSubtle)
                         .frame(width: 44, height: 44)
-                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(symbol == name ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.08)))
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(symbol == name ? Tone.actionFill : Tone.subtleSurface))
                 }
                 .buttonStyle(.plain)
                 // "cup.and.saucer.fill" → "cup and saucer": what VoiceOver says instead of the raw symbol name.

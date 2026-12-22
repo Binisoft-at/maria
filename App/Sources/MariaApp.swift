@@ -148,7 +148,7 @@ struct MenuBarPanel: View {
         Button(action: action) {
             Label(title, systemImage: symbol).frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glass)
+        .buttonStyle(.secondaryAction)
     }
 
     private func open() {

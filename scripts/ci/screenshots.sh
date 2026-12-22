@@ -138,6 +138,13 @@ for appearance in light dark; do
   shoot "39-buddy-gallery-$appearance" 4 buddy-gallery
   shoot "39b-buddy-components-$appearance" 4 buddy-components
   shoot "39c-buddy-tokens-$appearance" 4 buddy-tokens
+  # Buddy states and empty states (the app takes the demo journal or prayers out of its local store for these;
+  # the next shot with demo data puts them back).
+  shoot "40-today-first-use-$appearance" 4 today-first-use -MariaNow 12:30
+  shoot "41-today-reentry-$appearance" 4 today-reentry -MariaNow 12:30
+  shoot "42-journal-empty-$appearance" 5 journal-empty
+  shoot "43-prayers-empty-$appearance" 4 prayers-empty
+  shoot "44-search-empty-$appearance" 4 search-empty -MariaSearchQuery "Trampolin"
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

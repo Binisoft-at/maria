@@ -86,7 +86,7 @@ struct NowCard: View {
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: action.title)
-                    .displayFont(32)
+                    .font(.title.weight(.semibold))
                     .lineLimit(3)
                     .minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading)
@@ -111,12 +111,13 @@ struct NowCard: View {
         .foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .background { cardButton }
-        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .background {
-            RoundedRectangle(cornerRadius: 34, style: .continuous)
+            RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
                 .fill(action.tint)
                 .shadow(color: action.tint.opacity(0.3), radius: 22, y: 12)
         }
+        // Art underneath: the token buttons resolve to their dark values (light fill, dark text) – readable on the art.
         .environment(\.colorScheme, .dark)
     }
 
@@ -168,40 +169,50 @@ struct NowCard: View {
         }
     }
 
+    /// Start and the quiet second action side by side – stacked when big text needs the width.
     private var controls: some View {
-        HStack(spacing: 10) {
-            Button {
-                app.start(action.target, context: context)
-            } label: {
-                Label { Text(verbatim: action.verb) } icon: { Image(systemName: action.verbSymbol) }
-                    .font(.headline)
-                    .lineLimit(1)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Gap.s) {
+                startButton
+                secondaryButton
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.glassProminent)
-            .tint(action.tint)
-            .accessibilityLabel(Text(verbatim: "\(action.verb): \(action.title)"))
-            if let secondary, let secondaryTitle {
-                Button(action: secondary) {
-                    Label { Text(verbatim: secondaryTitle) } icon: { Image(systemName: secondarySymbol ?? "ellipsis") }
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.vertical, 5)
-                }
-                .buttonStyle(.glass)
+            VStack(alignment: .leading, spacing: Gap.xs) {
+                startButton
+                secondaryButton
             }
-            Spacer(minLength: 0)
+        }
+    }
+
+    private var startButton: some View {
+        Button {
+            app.start(action.target, context: context)
+        } label: {
+            Label { Text(verbatim: action.verb) } icon: { Image(systemName: action.verbSymbol) }
+                .font(.headline)
+        }
+        .buttonStyle(.primaryAction)
+        .accessibilityLabel(Text(verbatim: "\(action.verb): \(action.title)"))
+    }
+
+    @ViewBuilder
+    private var secondaryButton: some View {
+        if let secondary, let secondaryTitle {
+            Button(action: secondary) {
+                Label { Text(verbatim: secondaryTitle) } icon: { Image(systemName: secondarySymbol ?? "ellipsis") }
+                    .font(.subheadline.weight(.semibold))
+            }
+            .buttonStyle(.secondaryAction)
         }
     }
 }
 
-/// The art under a card's texts darkens a little under the finger (the texts on top don't move with it).
+/// The art under a card's texts fades a little under the finger, like the action buttons (the texts on top stay).
 private struct DimOnPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .brightness(configuration.isPressed ? -0.07 : 0)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(Pace.fastUI, value: configuration.isPressed)
     }
 }
 
@@ -222,25 +233,25 @@ struct QuickTile: View {
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(tint)
                     .frame(width: 40, height: 40)
-                    .background(Circle().fill(tint.opacity(0.16)))
+                    .background(Circle().fill(tint.opacity(0.15)))
+                    .accessibilityHidden(true)
                 Spacer(minLength: 0)
                 Text(verbatim: title)
                     .font(.headline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .foregroundStyle(Tone.textPrimary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: detail)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .foregroundStyle(Tone.textSecondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
-            .padding(16)
-            .contentShape(.rect)
+            .surfaceCard(padding: Gap.m)
+            .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         }
         .buttonStyle(PressableCardStyle())
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

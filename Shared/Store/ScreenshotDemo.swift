@@ -129,8 +129,17 @@ enum ScreenshotDemo {
         try? Data(screen.utf8).write(to: documents.appendingPathComponent("screenshot-ready.txt"))
     }
 
+    /// Set while an empty-state shot (a first visit, a return after a pause, an empty journal) has taken demo
+    /// sessions out of the local screenshot store: the next shot with demo data starts the demo journal over, whole.
+    static let journalTrimmedKey = "screenshot.demoJournalTrimmed"
+
     @MainActor
     static func insertLogs(_ context: ModelContext) {
+        if UserDefaults.standard.bool(forKey: journalTrimmedKey) {
+            deleteLogs(context, since: nil)
+            resetPracticeUse(context)
+            UserDefaults.standard.removeObject(forKey: journalTrimmedKey)
+        }
         let existing = (try? context.fetchCount(FetchDescriptor<SessionLog>())) ?? 0
         guard existing < 5 else { return }
         let calendar = Calendar.current
@@ -174,6 +183,67 @@ enum ScreenshotDemo {
         }
         LibraryService.practice(externalID: "loving-kindness", in: context)?.plannedAt = calendar.date(bySettingHour: 20, minute: 30, second: 0, of: Date())
         LibraryService.practice(externalID: "ultra-rest-long", in: context)?.isPinned = true
+        try? context.save()
+    }
+
+    /// Empty-state shots: takes the sessions out of the local screenshot store – all of them, or those from `start` on
+    /// (a pause before today) – and what the practices remember of them. Never used outside screenshot runs (their
+    /// store is local, without CloudKit). The next `insertLogs` puts the demo journal back.
+    @MainActor
+    static func removeLogs(_ context: ModelContext, since start: Date? = nil) {
+        deleteLogs(context, since: start)
+        if let start {
+            // The practices played after `start` were last played before it (or never).
+            let remaining = (try? context.fetch(FetchDescriptor<SessionLog>())) ?? []
+            var lastPlayed: [String: Date] = [:]
+            for log in remaining where !log.practiceExternalID.isEmpty {
+                lastPlayed[log.practiceExternalID] = max(lastPlayed[log.practiceExternalID] ?? .distantPast, log.startedAt)
+            }
+            for practice in (try? context.fetch(FetchDescriptor<Practice>())) ?? [] {
+                if let last = practice.lastPlayedAt, last >= start {
+                    practice.lastPlayedAt = lastPlayed[practice.externalID]
+                }
+            }
+        } else {
+            resetPracticeUse(context)
+        }
+        try? context.save()
+        UserDefaults.standard.set(true, forKey: journalTrimmedKey)
+    }
+
+    /// A first visit: no prayers or incantations of your own, the morning routine as it comes.
+    @MainActor
+    static func clearRituals() {
+        RoutineStore.shared.savePrayers([])
+        RoutineStore.shared.saveIncantations([])
+        RoutineStore.shared.save(Routine.morning)
+    }
+
+    @MainActor
+    private static func deleteLogs(_ context: ModelContext, since start: Date?) {
+        let descriptor: FetchDescriptor<SessionLog>
+        if let start {
+            descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate<SessionLog> { $0.startedAt >= start })
+        } else {
+            descriptor = FetchDescriptor<SessionLog>()
+        }
+        for log in (try? context.fetch(descriptor)) ?? [] {
+            context.delete(log)
+        }
+        try? context.save()
+    }
+
+    /// Plays, favourites, pins and plans back to a fresh library (the demo journal sets them again).
+    @MainActor
+    private static func resetPracticeUse(_ context: ModelContext) {
+        for practice in (try? context.fetch(FetchDescriptor<Practice>())) ?? [] {
+            practice.playCount = 0
+            practice.totalPlayedSeconds = 0
+            practice.lastPlayedAt = nil
+            practice.isFavorite = false
+            practice.isPinned = false
+            practice.plannedAt = nil
+        }
         try? context.save()
     }
 
