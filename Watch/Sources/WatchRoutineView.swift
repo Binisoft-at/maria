@@ -2,31 +2,43 @@ import SwiftUI
 import WatchKit
 import MariaCore
 
-/// The routine on the wrist. The middle page belongs to the step alone – a big clock, ring, orb or symbol, the text,
-/// and the one button it needs (double tap presses it) – readable at a glance, usable with wet hands. Pause, skip and
-/// end are one swipe to the right away, the whole sequence one swipe to the left. There is no close button: a run
-/// ends on the controls page, and only after a second question.
+/// The routine on the wrist. The middle page belongs to the step alone – the time as large as the screen allows, the
+/// step's words, and the one button it needs (double tap presses it) – readable at a glance, usable with wet hands.
+/// The motion lives in the frame (`RoutineStage`): light around the display's edge moving inward with the progress,
+/// the breath and the last seconds; nothing pulses in the middle. Pause, back, skip and end are one swipe to the right
+/// away (with Maria's volume), the whole sequence one swipe to the left – a finished step there is one tap from coming
+/// back. There is no close button: a run ends on the controls page, and only after a second question.
 struct WatchRoutineView: View {
     let model: WatchRoutineModel
     let onClose: () -> Void
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var page: WatchRunPage = .main
     @State private var asksToEnd = false
-    /// The crown sets the Wim Hof rounds before the breathing starts.
+    /// A finished step tapped in the sequence while the step on screen has run a while – asks first.
+    @State private var backTarget: Int?
+    /// The crown sets the Wim Hof rounds before the breathing starts …
     @FocusState private var crownOnRounds: Bool
+    /// … and Maria's volume otherwise (the same setting as − / + on the controls page and the slider in Settings).
+    @FocusState private var crownOnVolume: Bool
+    @State private var crownVolume = Double(WatchSound.volume)
+    @State private var volumeTurns = 0
+    @State private var showsVolume = false
 
     var body: some View {
-        ZStack {
-            RoutineBackdrop(model: model, dimmed: dimmed)
-                .ignoresSafeArea()
+        let look = RoutineLook.of(model)
+        return ZStack {
+            RoutineStage(look: look, glow: glow, dimmed: dimmed, reduceMotion: reduceMotion,
+                         isActive: scenePhase == .active, quiet: page != .main || model.isFinished)
             if model.isFinished {
                 WatchRoutineSummary(model: model) { close() }
             } else if let step = model.step {
                 TabView(selection: $page) {
                     controlsPage(step)
                         .tag(WatchRunPage.controls)
-                    stepScreen(step)
+                    stepScreen(step, look: look)
                         .tag(WatchRunPage.main)
                     if hasSequence {
                         sequencePage
@@ -34,26 +46,50 @@ struct WatchRoutineView: View {
                     }
                 }
                 .tabViewStyle(.page)
+            } else if model.isWrappingUp {
+                wrapUp
             }
         }
-        .onAppear { model.start() }
-        // A new step – after "Done", a skip or a timer that ran out: back to the step itself.
+        .onAppear {
+            model.start()
+            refocus()
+        }
+        // A new step – after "Done", a skip, a timer that ran out or going back: the step itself.
         .onChange(of: model.index) { _, _ in showStep() }
-        // The crown belongs to the rounds only while the step is on screen.
-        .onChange(of: page) { _, newPage in
-            if newPage != .main { crownOnRounds = false }
+        .onChange(of: page) { _, _ in refocus() }
+        .onChange(of: model.state) { _, _ in refocus() }
+        .onChange(of: model.isWaterLocked) { _, _ in refocus() }
+        // The crown on the step and − / + on the controls page set the same volume.
+        .onChange(of: crownVolume) { _, value in
+            model.setVolume(value)
+            if page == .main { volumeTurns += 1 }
+        }
+        .task(id: volumeTurns) {
+            guard volumeTurns > 0 else { return }
+            withAnimation(.easeOut(duration: 0.15)) { showsVolume = true }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeIn(duration: 0.3)) { showsVolume = false }
         }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .mariaDebugAskToEnd)) { _ in asksToEnd = true }
         .onReceive(NotificationCenter.default.publisher(for: .mariaDebugShowPage)) { note in
             page = WatchRunPage.debug(note.object as? String)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .mariaDebugShowVolume)) { _ in showsVolume = true }
         #endif
         .confirmationDialog(Text(verbatim: model.routine.endQuestion), isPresented: $asksToEnd, titleVisibility: .visible) {
             Button(role: .destructive) { model.end() } label: { Text(verbatim: model.routine.endTitle) }
             Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
         } message: {
             Text(verbatim: tr("What you did so far is kept.", "Was du bisher geschafft hast, bleibt gespeichert."))
+        }
+        .confirmationDialog(Text(verbatim: backQuestion), isPresented: asksToGoBack, titleVisibility: .visible,
+                            presenting: backTarget) { target in
+            Button { goBack(to: target) } label: { Text(verbatim: tr("Go back", "Zurückgehen")) }
+            Button(role: .cancel) {} label: { Text(verbatim: tr("Stay here", "Hierbleiben")) }
+        } message: { _ in
+            Text(verbatim: tr("The step on screen comes again afterwards.", "Der aktuelle Schritt kommt danach wieder."))
         }
     }
 
@@ -67,53 +103,148 @@ struct WatchRoutineView: View {
         withAnimation(.easeInOut(duration: 0.3)) { page = .main }
     }
 
-    /// The double tap presses the step's button – only while the step itself is on screen.
-    private var doubleTapEnabled: Bool { page == .main && !model.isWaterLocked }
+    /// The double tap presses the step's button – only while the step itself is on screen, and not while the moment
+    /// of the step before still covers it (two quick double taps must not finish two steps).
+    private var doubleTapEnabled: Bool { page == .main && !model.isWaterLocked && model.moment == nil }
 
     /// A prayer or incantations step that runs: the words get the room, the button shrinks to a circle.
     private var isReading: Bool {
         model.state == .running && (model.mode == .prayer || model.mode == .audio)
     }
 
+    // MARK: Crown
+
+    /// The crown sets the volume on the step's page – not while the water lock holds it, and not while a text-only
+    /// prayer scrolls with it.
+    private var crownSetsVolume: Bool {
+        guard model.hasSound, !model.isWaterLocked, page == .main else { return false }
+        if model.mode == .prayer, model.step?.prayer.mode == .text, model.state == .running { return false }
+        return true
+    }
+
+    /// Wim Hof before the start: the crown turns the rounds (back at a breathing that had been done, "Keep" or
+    /// "Again" take the screen instead).
+    private var roundsOnScreen: Bool { model.state == .ready && model.mode == .breathing && model.restored?.isDone != true }
+
+    private func refocus() {
+        guard page == .main, !model.isFinished else {
+            crownOnRounds = false
+            crownOnVolume = false
+            return
+        }
+        if roundsOnScreen {
+            crownOnRounds = true
+        } else if crownSetsVolume {
+            crownOnVolume = true
+        }
+    }
+
+    // MARK: The frame
+
+    /// What the frame shows for the step on screen.
+    private var glow: RoutineGlow {
+        var g = RoutineGlow()
+        g.flash = model.flash
+        if model.isFinished {
+            g.isFrozen = true
+            return g
+        }
+        guard model.step != nil else { return g }
+        switch model.state {
+        case .ready:
+            break
+        case .countdown:
+            g.isCalm = false
+            g.finalUntil = model.countdownUntil
+            g.finalSeconds = 3
+        case .running:
+            g.isCalm = model.isPaused
+            g.isFrozen = model.isPaused
+            switch model.mode {
+            case .timer, .challenge:
+                if model.target > 0 && !model.isOvertime {
+                    g.showsProgress = true
+                    g.progress = model.progress
+                    g.progressLength = Double(model.target)
+                    g.progressStart = model.runAnchor
+                    g.finalUntil = model.goalDate
+                }
+                if model.mode == .challenge && model.isOvertime { g.heat = max(0.25, model.stage.fire) }
+            case .breathing:
+                if let plan = model.plan, let block = model.block {
+                    g.breath = RoutineGlow.Breath(plan: plan, block: block, anchor: model.blockAnchor, frozen: model.blockElapsed)
+                }
+            case .check, .prayer, .audio:
+                break
+            }
+        }
+        return g
+    }
+
     // MARK: The step (middle page)
 
-    private func stepScreen(_ step: RoutineStep) -> some View {
-        let single = model.steps.count == 1
-        return VStack(spacing: 4) {
-            // A prayer or an incantation on its own has no steps to show – the dots would say nothing.
-            if !single {
-                HStack(spacing: 4) {
-                    StepDots(model: model)
-                    Spacer(minLength: 4)
-                    pulseBadge
-                }
-            }
-            HStack(spacing: 5) {
-                Image(systemName: step.symbol)
-                    .font(.footnote.weight(.semibold))
-                    .accessibilityHidden(true)
-                Text(verbatim: step.displayTitle)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Spacer(minLength: 0)
-                if single { pulseBadge }
-            }
+    private func stepScreen(_ step: RoutineStep, look: RoutineLook) -> some View {
+        VStack(spacing: 3) {
+            header(step)
             Group {
-                if typeSize.isAccessibilitySize && !isReading {
-                    // Large text: the step scrolls instead of being cut.
-                    ScrollView { center(step) }
+                if typeSize.isAccessibilitySize && model.state == .ready {
+                    // Large text: the ready step scrolls instead of being cut – the big number gets a fixed height to
+                    // grow into (a scroll view offers none).
+                    ScrollView {
+                        if model.mode == .timer || model.mode == .challenge || roundsOnScreen {
+                            center(step, look: look).frame(height: 130)
+                        } else {
+                            center(step, look: look).frame(minHeight: 90)
+                        }
+                    }
                 } else {
-                    center(step)
+                    center(step, look: look)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             mainAction(step)
-                // Always-On: the button steps back, the clock and the words stay bright.
+                // Always-On: the button steps back, the time and the words stay bright.
                 .opacity(dimmed ? 0.3 : 1)
         }
         .foregroundStyle(.white)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 6)
+        .overlay(alignment: .top) { topBanner }
+        .overlay { momentCard }
+        .animation(.easeOut(duration: 0.25), value: model.moment?.id)
+        .animation(.easeOut(duration: 0.25), value: model.undoOffer?.id)
+        // The crown is Maria's volume here – no need to leave the step for it.
+        .focusable(crownSetsVolume && !roundsOnScreen)
+        .focused($crownOnVolume)
+        .digitalCrownRotation($crownVolume, from: 0.1, through: 1, by: 0.05, sensitivity: .low, isContinuous: false,
+                              isHapticFeedbackEnabled: true)
+    }
+
+    /// The step's symbol and name, the pulse, and one mark per step below.
+    private func header(_ step: RoutineStep) -> some View {
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Image(systemName: step.symbol)
+                    .font(.caption.weight(.semibold))
+                    .accessibilityHidden(true)
+                Text(verbatim: step.displayTitle)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 2)
+                if isReading {
+                    // Reading: the words have the room, the time stays small up here.
+                    Text(verbatim: model.clockText)
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .opacity(0.8)
+                        .accessibilityHidden(true)
+                }
+                pulseBadge
+            }
+            // A prayer or an incantation on its own has no steps to show – the marks would say nothing.
+            if model.steps.count > 1 {
+                StepDots(model: model)
+            }
+        }
     }
 
     @ViewBuilder
@@ -129,36 +260,138 @@ struct WatchRoutineView: View {
         }
     }
 
+    /// The volume while the crown turns – or, right after a step ended, the way back to it.
     @ViewBuilder
-    private func center(_ step: RoutineStep) -> some View {
+    private var topBanner: some View {
+        if showsVolume {
+            VolumeCapsule(level: crownVolume)
+                .transition(.opacity)
+        } else if let offer = model.undoOffer, !dimmed {
+            undoBanner(offer)
+                .transition(.move(edge: .top).combined(with: .opacity))
+        }
+    }
+
+    private func undoBanner(_ offer: WatchRoutineModel.UndoOffer) -> some View {
+        Button { model.undo() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.caption.weight(.bold))
+                Text(verbatim: tr("Undo", "Rückgängig"))
+                    .font(.footnote.weight(.bold))
+                    .fixedSize()
+                Text(verbatim: offer.title)
+                    .font(.caption2)
+                    .opacity(0.85)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .background(Capsule().fill(.black.opacity(0.72)))
+            .overlay(Capsule().strokeBorder(LinearGradient(colors: [.cyan, .mint, .yellow, .pink], startPoint: .leading, endPoint: .trailing),
+                                            lineWidth: 1.2))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: tr("Undo – back to \(offer.title)", "Rückgängig – zurück zu \(offer.title)")))
+    }
+
+    /// The clear end of a step: what was done, with its time – a tap (or a moment) and the next step is there.
+    @ViewBuilder
+    private var momentCard: some View {
+        if let moment = model.moment {
+            VStack(spacing: 3) {
+                Image(systemName: moment.isDone ? "checkmark" : "forward.end.fill")
+                    .font(.system(size: 38, weight: .heavy, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: moment.isDone ? [.mint, .green, .yellow] : [.white, .gray],
+                                                    startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .accessibilityHidden(true)
+                Text(verbatim: moment.title)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text(verbatim: momentLine(moment))
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .opacity(0.85)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(.white)
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black.opacity(0.74)))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(LinearGradient(colors: moment.isDone ? [.mint, .green, .yellow, .orange] : [.white.opacity(0.6), .gray],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
+            .padding(.top, 30)
+            .padding(.bottom, 4)
+            .contentShape(Rectangle())
+            .onTapGesture { model.dismissMoment() }
+            .transition(.scale(scale: 0.85).combined(with: .opacity))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func momentLine(_ moment: WatchRoutineModel.StepMoment) -> String {
+        guard moment.isDone else { return tr("Skipped", "Übersprungen") }
+        let done = tr("Done", "Erledigt")
+        return moment.seconds >= 1 ? "\(done) · \(TimeCode.clock(moment.seconds))" : done
+    }
+
+    @ViewBuilder
+    private func center(_ step: RoutineStep, look: RoutineLook) -> some View {
         switch model.state {
         case .countdown(let count):
-            countdown(count)
+            countdown(count, look: look)
         case .ready:
-            ready(step)
+            ready(step, look: look)
         case .running:
-            running(step)
-                .overlay {
-                    // Paused: one tap on the word goes on – no need to swipe to the controls for that.
-                    if model.isPaused {
-                        PausedBadge { model.togglePause() }
-                    }
+            if model.isPaused && model.restored != nil {
+                // Back at a step: its time is on the clock – go on from there, or redo it.
+                VStack(spacing: 4) {
+                    running(step, look: look)
+                    restoredRow
                 }
+            } else {
+                running(step, look: look)
+                    .overlay {
+                        // Paused: one tap on the word goes on – no need to swipe to the controls for that.
+                        if model.isPaused {
+                            PausedBadge { model.togglePause() }
+                        }
+                    }
+            }
+        }
+    }
+
+    private var restoredRow: some View {
+        HStack(spacing: 6) {
+            Button { model.togglePause() } label: {
+                FittingLabel(title: tr("Resume", "Weiter"), symbol: "play.fill")
+                    .font(.footnote.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
+            Button { model.restart() } label: {
+                FittingLabel(title: tr("Restart", "Neu"), symbol: "arrow.counterclockwise")
+                    .font(.footnote.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
         }
     }
 
     // MARK: Before the step
 
-    private func countdown(_ count: Int) -> some View {
-        VStack(spacing: 2) {
-            Text(verbatim: "\(count)")
-                .font(.system(size: 64, weight: .light, design: .rounded))
-                .monospacedDigit()
-                .contentTransition(.numericText(countsDown: true))
-                .animation(.easeOut(duration: 0.25), value: count)
+    private func countdown(_ count: Int, look: RoutineLook) -> some View {
+        VStack(spacing: 0) {
+            HeroDigits(text: "\(count)", fill: look.digits, dimmed: dimmed, label: "\(count)")
             Text(verbatim: countdownCaption)
-                .font(.caption2)
+                .font(.caption2.weight(.semibold))
                 .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .opacity(0.85)
         }
     }
@@ -174,15 +407,56 @@ struct WatchRoutineView: View {
         }
     }
 
-    /// Everything where it fits; on 40 / 41 mm without the big symbol and the note, scrolling as a last resort – so
-    /// nothing slides under the title or the buttons.
-    private func ready(_ step: RoutineStep) -> some View {
-        ViewThatFits(in: .vertical) {
-            readyContent(step, density: .full)
-            readyContent(step, density: .compact)
-            readyContent(step, density: .minimal)
-            ScrollView { readyContent(step, density: .compact) }
+    /// A clear start: "Ready", the goal as large as the screen allows (or the step's symbol), the record.
+    @ViewBuilder
+    private func ready(_ step: RoutineStep, look: RoutineLook) -> some View {
+        switch model.mode {
+        case .timer, .challenge:
+            let goal = model.mode == .timer ? model.preferredChoice : step.seconds
+            VStack(spacing: 1) {
+                readyTag
+                HeroDigits(text: TimeCode.clock(Double(goal)), fill: look.digits, dimmed: dimmed,
+                           label: tr("Goal \(TimeCode.short(Double(goal)))", "Ziel \(TimeCode.short(Double(goal)))"))
+                if model.best > 0 {
+                    record
+                } else if !step.note.isEmpty && model.mode == .challenge {
+                    Text(verbatim: step.note)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .opacity(0.8)
+                }
+            }
+        case .breathing where model.restored?.isDone != true:
+            breathingReady(step, look: look)
+        case .breathing, .check, .prayer, .audio:
+            ViewThatFits(in: .vertical) {
+                readyContent(step, density: .full)
+                readyContent(step, density: .compact)
+                readyContent(step, density: .minimal)
+                ScrollView { readyContent(step, density: .compact) }
+            }
         }
+    }
+
+    /// "Ready" – or, back at a step that had been done, what it had.
+    private var readyTag: some View {
+        HStack(spacing: 3) {
+            if let old = model.restored, old.isDone {
+                Image(systemName: "arrow.uturn.backward")
+                Text(verbatim: old.seconds >= 1 ? tr("Was \(TimeCode.clock(old.seconds))", "War \(TimeCode.clock(old.seconds))")
+                                                : tr("Was done", "War erledigt"))
+            } else {
+                Image(systemName: "flag.fill")
+                Text(verbatim: tr("Ready", "Bereit"))
+            }
+        }
+        .font(.caption2.weight(.bold))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(.black.opacity(0.3)))
+        .overlay(Capsule().strokeBorder(LinearGradient(colors: [.yellow, .orange, .pink, .cyan], startPoint: .leading, endPoint: .trailing),
+                                        lineWidth: 1))
     }
 
     /// How much the ready screen shows: everything, without decoration and notes, or just the essentials.
@@ -192,35 +466,11 @@ struct WatchRoutineView: View {
     private func readyContent(_ step: RoutineStep, density: Density) -> some View {
         let compact = density != .full
         VStack(spacing: 3) {
+            if density != .minimal { readyTag }
             switch model.mode {
-            case .timer:
-                Text(verbatim: TimeCode.clock(Double(model.preferredChoice)))
-                    .font(Self.clockFont)
-                    .monospacedDigit()
-                    .opacity(0.9)
-                record
-            case .challenge:
-                Text(verbatim: TimeCode.clock(Double(step.seconds)))
-                    .font(Self.clockFont)
-                    .monospacedDigit()
-                    .opacity(0.9)
-                Text(verbatim: tr("Goal", "Ziel")).font(.caption2).opacity(0.8)
-                record
-            case .breathing:
-                rounds(compact: compact)
-                if density != .minimal {
-                    // Pace and record on one line.
-                    HStack(spacing: 6) {
-                        Text(verbatim: "× \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
-                            .font(.caption2)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        record
-                    }
-                }
             case .prayer:
                 if !compact {
-                    Image(systemName: step.prayer.mode.symbol).font(.system(size: 30))
+                    Image(systemName: step.prayer.mode.symbol).font(.system(size: 30, weight: .semibold))
                 }
                 Text(verbatim: "\(step.prayer.mode.title) · " + tr("\(model.partCount) parts", "\(model.partCount) Teile"))
                     .font(.footnote)
@@ -228,16 +478,26 @@ struct WatchRoutineView: View {
                     .minimumScaleFactor(0.7)
             case .audio:
                 if !compact {
-                    Image(systemName: "waveform").font(.system(size: 30))
+                    Image(systemName: "waveform").font(.system(size: 30, weight: .semibold))
                 }
                 Text(verbatim: audioSummary(step))
                     .font(.footnote)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.7)
-            case .check:
+            case .breathing:
                 if !compact {
-                    Image(systemName: step.symbol).font(.system(size: 36))
+                    Image(systemName: "wind").font(.system(size: 30, weight: .semibold))
+                }
+                Text(verbatim: tr("\(model.rounds) rounds · × \(model.breathsPerRound)", "\(model.rounds) Runden · × \(model.breathsPerRound)"))
+                    .font(.footnote)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            case .check, .timer, .challenge:
+                if !compact {
+                    Image(systemName: step.symbol)
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(LinearGradient(colors: [.white, .yellow, .orange], startPoint: .top, endPoint: .bottom))
                 }
             }
             if let hint = model.emptyHint {
@@ -256,58 +516,53 @@ struct WatchRoutineView: View {
         }
     }
 
-    /// Wim Hof rounds before the start: the crown turns them (− / + too).
-    private func rounds(compact: Bool) -> some View {
-        HStack(spacing: 8) {
-            Button { model.changeRounds(by: -1) } label: { Image(systemName: "minus") }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .frame(width: 40, height: 40)
-                .disabled(model.rounds <= 1)
-                .accessibilityLabel(Text(verbatim: tr("One round less", "Eine Runde weniger")))
-            Group {
-                if compact {
-                    // One line, as high as the buttons.
-                    Text(verbatim: "\(model.rounds) " + (model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden")))
-                        .font(.headline.monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                } else {
-                    VStack(spacing: 0) {
-                        Text(verbatim: "\(model.rounds)")
-                            .font(.system(size: 30, weight: .light, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .animation(.snappy, value: model.rounds)
-                        Text(verbatim: model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden"))
-                            .font(.caption2)
-                            .opacity(0.8)
+    /// Wim Hof before the start: the rounds as the big number – the crown turns them (− / + too).
+    private func breathingReady(_ step: RoutineStep, look: RoutineLook) -> some View {
+        VStack(spacing: 1) {
+            readyTag
+            HStack(spacing: 4) {
+                roundButton(-1)
+                VStack(spacing: 0) {
+                    HeroDigits(text: "\(model.rounds)", fill: look.digits, countsDown: false, dimmed: dimmed,
+                               label: model.rounds == 1 ? tr("1 round", "1 Runde") : tr("\(model.rounds) rounds", "\(model.rounds) Runden"))
+                    Text(verbatim: model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden"))
+                        .font(.caption2)
+                        .opacity(0.8)
+                }
+                .padding(.horizontal, 4)
+                .background(RoundedRectangle(cornerRadius: 12).strokeBorder(crownOnRounds ? Color.green : Color.clear, lineWidth: 1.5))
+                .focusable()
+                .focused($crownOnRounds)
+                .digitalCrownRotation(roundsBinding, from: 1, through: 10, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                .onTapGesture { crownOnRounds = true }
+                .onAppear { if page == .main { crownOnRounds = true } }
+                .accessibilityElement(children: .combine)
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: model.changeRounds(by: 1)
+                    case .decrement: model.changeRounds(by: -1)
+                    @unknown default: break
                     }
                 }
+                roundButton(1)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 10).strokeBorder(crownOnRounds ? Color.green : Color.clear, lineWidth: 1.5))
-            .focusable()
-            .focused($crownOnRounds)
-            .digitalCrownRotation(roundsBinding, from: 1, through: 10, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-            .onTapGesture { crownOnRounds = true }
-            .onAppear { if page == .main { crownOnRounds = true } }
-            .accessibilityElement(children: .combine)
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: model.changeRounds(by: 1)
-                case .decrement: model.changeRounds(by: -1)
-                @unknown default: break
-                }
+            HStack(spacing: 6) {
+                Text(verbatim: "× \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                record
             }
-            Button { model.changeRounds(by: 1) } label: { Image(systemName: "plus") }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .frame(width: 40, height: 40)
-                .disabled(model.rounds >= 10)
-                .accessibilityLabel(Text(verbatim: tr("One round more", "Eine Runde mehr")))
+            .font(.caption2)
         }
+    }
+
+    private func roundButton(_ delta: Int) -> some View {
+        Button { model.changeRounds(by: delta) } label: { Image(systemName: delta < 0 ? "minus" : "plus") }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.circle)
+            .frame(width: 38, height: 38)
+            .disabled(delta < 0 ? model.rounds <= 1 : model.rounds >= 10)
+            .accessibilityLabel(Text(verbatim: delta < 0 ? tr("One round less", "Eine Runde weniger") : tr("One round more", "Eine Runde mehr")))
     }
 
     private var roundsBinding: Binding<Double> {
@@ -325,6 +580,7 @@ struct WatchRoutineView: View {
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.yellow)
+            .lineLimit(1)
         }
     }
 
@@ -344,178 +600,146 @@ struct WatchRoutineView: View {
     // MARK: While it runs
 
     @ViewBuilder
-    private func running(_ step: RoutineStep) -> some View {
+    private func running(_ step: RoutineStep, look: RoutineLook) -> some View {
         switch model.mode {
         case .check:
-            checkStep(step)
+            checkClock(step, look: look)
         case .timer, .challenge:
-            goalClock
+            goalClock(look)
         case .breathing:
-            breathing
+            breathing(look)
         case .prayer:
             prayer(step)
         case .audio:
-            incantations
+            incantations(look)
         }
     }
 
-    /// A step you just do (water, teeth …): its symbol is the hero, the note below, the time small. A long note on
-    /// 40 / 41 mm gets a smaller symbol, then scrolls – it never runs under the title or the button.
-    private func checkStep(_ step: RoutineStep) -> some View {
-        ViewThatFits(in: .vertical) {
-            checkContent(step, symbolSize: 42)
-            checkContent(step, symbolSize: 26)
-            ScrollView { checkContent(step, symbolSize: 26) }
-        }
+    /// Counting up from the step's start – in Always-On the system counts on.
+    private var countUp: HeroDigits.Live? { model.runAnchor.map { HeroDigits.Live.up($0, plus: false) } }
+
+    private var elapsedLabel: String {
+        tr("\(TimeCode.short(model.elapsed)) so far", "\(TimeCode.short(model.elapsed)) bisher")
     }
 
-    private func checkContent(_ step: RoutineStep, symbolSize: CGFloat) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: step.symbol)
-                .font(.system(size: symbolSize, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
-                .accessibilityHidden(true)
+    /// A step you just do (water, teeth …): the time it takes, as large as it fits, the note below.
+    private func checkClock(_ step: RoutineStep, look: RoutineLook) -> some View {
+        VStack(spacing: 2) {
+            HeroDigits(text: model.clockText, fill: look.digits, countsDown: false, dimmed: dimmed, live: countUp, label: elapsedLabel)
             if let hint = model.emptyHint {
                 Text(verbatim: hint)
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if !step.note.isEmpty {
                 Text(verbatim: step.note)
-                    .font(.footnote)
+                    .font(.caption2)
                     .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .opacity(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(verbatim: model.clockText)
-                .font(.caption2.monospacedDigit())
-                .opacity(0.75)
         }
     }
 
-    /// Timer and challenge: a ring towards the goal, then the time past it – with fire on the plank.
-    private var goalClock: some View {
+    /// Timer and challenge: the time left as the hero, then the time past the goal – with fire on the plank. In
+    /// Always-On the system counts the seconds, so they stay readable with the wrist down.
+    private func goalClock(_ look: RoutineLook) -> some View {
         let overtime = model.isOvertime
         let challenge = model.mode == .challenge
         let stage = model.stage
-        // The ring gets whatever height is left between title and buttons (about 65 pt on 40/41 mm), so the clock
-        // is sized from the ring and kept inside its inscribed width – a fixed 40 pt font was cut to "3…" there.
-        return GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
-            ZStack {
-                if !overtime {
-                    Circle().stroke(.white.opacity(0.2), lineWidth: 5)
-                    Circle()
-                        .trim(from: 0, to: model.progress)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(dimmed ? nil : .linear(duration: 1), value: model.progress)
+        return VStack(spacing: 1) {
+            HeroDigits(text: model.clockText, fill: look.digits, countsDown: !overtime, dimmed: dimmed, live: goalLive,
+                       label: goalLabel)
+            HStack(spacing: 3) {
+                if challenge && overtime {
+                    Image(systemName: "flame.fill")
+                        .foregroundStyle(LinearGradient(colors: [.yellow, .orange, .red], startPoint: .top, endPoint: .bottom))
                 }
-                VStack(spacing: 0) {
-                    if challenge && overtime {
-                        Image(systemName: "flame.fill")
-                            .font(.title3)
-                            .foregroundStyle(.yellow)
-                            .scaleEffect(0.9 + 0.5 * stage.fire)
-                            .symbolEffect(.pulse, options: .repeating, isActive: !dimmed && !model.isPaused)
-                    }
-                    Text(verbatim: model.clockText)
-                        .font(.system(size: max(18, side * 0.3), weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                    Text(verbatim: goalCaption(stage: stage, challenge: challenge, overtime: overtime))
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .opacity(0.9)
-                }
-                .frame(maxWidth: overtime ? side : side * 0.74)
+                Text(verbatim: goalCaption(stage: stage, challenge: challenge, overtime: overtime))
             }
-            .frame(width: side, height: side)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .padding(2)
+    }
+
+    private var goalLive: HeroDigits.Live? {
+        guard let anchor = model.runAnchor, let goal = model.goalDate else { return nil }
+        return model.isOvertime ? HeroDigits.Live.up(goal, plus: true) : HeroDigits.Live.down(anchor...goal)
+    }
+
+    private var goalLabel: String {
+        if let left = model.secondsLeft { return tr("\(TimeCode.short(Double(left))) left", "noch \(TimeCode.short(Double(left)))") }
+        let over = max(0, model.elapsed - Double(model.target))
+        return tr("\(TimeCode.short(over)) past the goal", "\(TimeCode.short(over)) über dem Ziel")
     }
 
     private func goalCaption(stage: ChallengeStage, challenge: Bool, overtime: Bool) -> String {
         let total = TimeCode.clock(model.elapsed.rounded(.down))
         if challenge { return overtime ? "\(stage.headline) · \(total)" : stage.headline }
         if overtime { return "\(RoutineSpeech.done) · \(total)" }
-        return model.line.isEmpty ? tr("of \(TimeCode.clock(Double(model.target)))", "von \(TimeCode.clock(Double(model.target)))") : model.line
+        return tr("of \(TimeCode.clock(Double(model.target)))", "von \(TimeCode.clock(Double(model.target)))")
     }
 
-    /// Wim Hof: the orb breathes with you, "17/30", the hold time, the recovery breath.
-    private var breathing: some View {
+    /// Wim Hof: the breath count, the hold time or the recovery seconds as the hero – the frame breathes with you.
+    private func breathing(_ look: RoutineLook) -> some View {
         let round = model.block?.round ?? 1
-        return VStack(spacing: 2) {
-            BreathOrb(scale: model.orbScale, animation: .easeInOut(duration: 0.2), animationValue: model.orbScale,
-                      inner: BreathOrb<EmptyView>.iceInner, outer: BreathOrb<EmptyView>.iceOuter, dimmed: dimmed) {
-                orbLabel
+        let roundText = tr("Round \(round)/\(model.rounds)", "Runde \(round)/\(model.rounds)")
+        return VStack(spacing: 1) {
+            switch model.block {
+            case .breaths?:
+                if let breath = model.breath {
+                    HeroDigits(text: "\(breath.number)", fill: look.digits, countsDown: false, dimmed: dimmed,
+                               label: tr("Breath \(breath.number) of \(model.breathsPerRound)", "Atemzug \(breath.number) von \(model.breathsPerRound)"))
+                    caption("\(breath.phase.title) · \(breath.number)/\(model.breathsPerRound)")
+                } else {
+                    bigWord(model.line.isEmpty ? BreathPhase.inhale.title : model.line)
+                }
+            case .retention?:
+                HeroDigits(text: TimeCode.clock(model.blockElapsed.rounded(.down)), fill: look.digits, countsDown: false,
+                           dimmed: dimmed, live: model.blockAnchor.map { HeroDigits.Live.up($0, plus: false) },
+                           label: tr("Holding \(TimeCode.short(model.blockElapsed))", "Halten \(TimeCode.short(model.blockElapsed))"))
+                    .contentShape(Rectangle())
+                    // Eyes closed: a tap anywhere on the time ends the hold.
+                    .onTapGesture { model.breathe() }
+                caption(tr("Hold – tap to breathe", "Halten – tippen zum Atmen"))
+            case .recovery?:
+                if let left = recoveryHoldLeft {
+                    HeroDigits(text: "\(left)", fill: look.digits, dimmed: dimmed, label: "\(recoveryWord) \(left)")
+                } else {
+                    bigWord(recoveryWord)
+                }
+                caption(recoveryWord)
+            case .rest?:
+                HeroDigits(text: "\(Int((model.blockRemaining ?? 0).rounded(.up)))", fill: look.digits, dimmed: dimmed,
+                           label: tr("Breathe normally", "Normal atmen"))
+                caption(tr("Breathe normally", "Normal atmen"))
+            case nil:
+                EmptyView()
             }
-            .frame(maxWidth: 96, maxHeight: 96)
-            .contentShape(Circle())
-            // While holding, the whole orb is the "Breathe" button – eyes closed, tap anywhere on it.
-            .onTapGesture { model.breathe() }
-            Text(verbatim: tr("Round \(round)/\(model.rounds)", "Runde \(round)/\(model.rounds)"))
+            Text(verbatim: roundText)
                 .font(.caption2.monospacedDigit())
-                .opacity(0.85)
+                .opacity(0.8)
         }
     }
 
-    @ViewBuilder
-    private var orbLabel: some View {
-        switch model.block {
-        case .breaths?:
-            if let breath = model.breath {
-                VStack(spacing: -2) {
-                    Text(verbatim: "\(breath.number)")
-                        .font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                    Text(verbatim: "/\(model.breathsPerRound)")
-                        .font(.caption2.monospacedDigit())
-                        .opacity(0.8)
-                }
-            } else {
-                Text(verbatim: model.line.isEmpty ? BreathPhase.inhale.title : model.line)
-                    .font(.footnote.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, 6)
-            }
-        case .retention?:
-            VStack(spacing: 0) {
-                Text(verbatim: TimeCode.clock(model.blockElapsed.rounded(.down)))
-                    .font(.system(size: 26, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                Text(verbatim: tr("Hold", "Halten")).font(.caption2)
-            }
-        case .recovery?:
-            VStack(spacing: 0) {
-                Text(verbatim: recoveryWord)
-                    .font(.footnote.weight(.semibold))
-                    .minimumScaleFactor(0.6)
-                if let left = recoveryHoldLeft {
-                    Text(verbatim: "\(left)")
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                }
-            }
-        case .rest?:
-            VStack(spacing: 0) {
-                Text(verbatim: tr("Breathe normally", "Normal atmen"))
-                    .font(.caption2.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                if let left = model.blockRemaining {
-                    Text(verbatim: "\(Int(left.rounded(.up)))")
-                        .font(.title3.monospacedDigit())
-                }
-            }
-        case nil:
-            EmptyView()
-        }
+    private func caption(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+    }
+
+    private func bigWord(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.system(.title2, design: .rounded).weight(.heavy))
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Recovery: breathe in, hold (counting down), let go.
@@ -534,8 +758,8 @@ struct WatchRoutineView: View {
         return Int((holdEnd - model.blockElapsed).rounded(.up))
     }
 
-    /// The prayer part: title with posture and repeats, then the text – all of it scrolls with the crown, so on the
-    /// smallest watch the words get the room between the title and the small button row.
+    /// The prayer part: title with posture and repeats, then the text – all of it scrolls (with the crown in a
+    /// text-only prayer), so on the smallest watch the words get the room between the title and the small button row.
     @ViewBuilder
     private func prayer(_ step: RoutineStep) -> some View {
         if let part = model.part {
@@ -547,6 +771,8 @@ struct WatchRoutineView: View {
                             if !part.title.isEmpty {
                                 Text(verbatim: part.title)
                                     .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(LinearGradient(colors: [.white, Color(hue: 0.12, saturation: 0.35, brightness: 1)],
+                                                                    startPoint: .top, endPoint: .bottom))
                                     .lineLimit(2)
                             }
                             Spacer(minLength: 0)
@@ -594,26 +820,32 @@ struct WatchRoutineView: View {
         }
     }
 
-    /// Incantations: the recording playing or the affirmation spoken right now.
-    private var incantations: some View {
-        VStack(spacing: 4) {
-            switch model.audioItem {
-            case .file(let title, _)?:
-                Image(systemName: "waveform")
-                    .font(.system(size: 30))
-                    .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !model.isPaused && !dimmed)
-                Text(verbatim: title.isEmpty ? tr("Recording", "Aufnahme") : title)
-                    .font(.footnote.weight(.semibold))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            case .line(let text)?:
-                Text(verbatim: text)
-                    .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.5)
-            case nil:
-                EmptyView()
+    /// Incantations: the recording playing (its time as the hero) or the affirmation spoken right now.
+    @ViewBuilder
+    private func incantations(_ look: RoutineLook) -> some View {
+        switch model.audioItem {
+        case .file(let title, _)?:
+            VStack(spacing: 2) {
+                HeroDigits(text: model.clockText, fill: look.digits, countsDown: false, dimmed: dimmed, live: countUp, label: elapsedLabel)
+                Label {
+                    Text(verbatim: title.isEmpty ? tr("Recording", "Aufnahme") : title)
+                } icon: {
+                    Image(systemName: "waveform")
+                }
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             }
+        case .line(let text)?:
+            Text(verbatim: text)
+                .font(.system(.title3, design: .rounded).weight(.bold))
+                .foregroundStyle(LinearGradient(colors: look.digits, startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+                .multilineTextAlignment(.center)
+                .minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        case nil:
+            EmptyView()
         }
     }
 
@@ -653,7 +885,24 @@ struct WatchRoutineView: View {
 
     @ViewBuilder
     private var readyButtons: some View {
-        if model.mode == .timer && model.choices.count > 1 {
+        if let old = model.restored, old.isDone {
+            // Back at a step that waits again (breathing, a prayer, incantations, a finished shower): keep what it
+            // was, or do it again.
+            Button { model.keepRestored() } label: {
+                FittingLabel(title: tr("Keep", "Behalten"), symbol: "checkmark")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glass)
+            Button { model.begin() } label: {
+                FittingLabel(title: tr("Again", "Nochmal"), symbol: "play.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(.green)
+            .handGestureShortcut(.primaryAction, isEnabled: doubleTapEnabled)
+        } else if model.mode == .timer && model.choices.count > 1 {
             ForEach(model.choices, id: \.self) { seconds in
                 choiceButton(seconds)
             }
@@ -755,9 +1004,53 @@ struct WatchRoutineView: View {
         }
     }
 
+    // MARK: All done (the last step by a tap)
+
+    /// A few seconds before the summary: the last step can still be taken back.
+    private var wrapUp: some View {
+        VStack(spacing: 4) {
+            Spacer(minLength: 0)
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundStyle(LinearGradient(colors: [.yellow, .orange, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .accessibilityHidden(true)
+            Text(verbatim: tr("All steps done", "Alle Schritte geschafft"))
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+            if let last = model.results.last {
+                Text(verbatim: "\(last.title) · " + (last.isDone ? TimeCode.clock(last.seconds) : tr("skipped", "übersprungen")))
+                    .font(.caption2.monospacedDigit())
+                    .opacity(0.8)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button { model.undo() } label: {
+                    FittingLabel(title: tr("Undo", "Rückgängig"), symbol: "arrow.uturn.backward")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                Button { model.finishNow() } label: {
+                    FittingLabel(title: tr("Finish", "Fertig"), symbol: "checkmark")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(.green)
+                .handGestureShortcut(.primaryAction)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6)
+    }
+
     // MARK: Controls (left page)
 
-    /// The control besides End, Pause and Skip: what the big button does not do on its own.
+    /// The control besides End, Pause, Back and Skip: what the big button does not do on its own.
     private enum ExtraControl { case done, finishNow, none }
 
     private func extraControl(_ step: RoutineStep) -> ExtraControl {
@@ -768,9 +1061,9 @@ struct WatchRoutineView: View {
         return .none
     }
 
-    /// End, pause, skip – then "Done" or "Finish now" where the big button does something else, and the water lock
-    /// or Mute in a free cell. Big targets in the same places as in a session, the way the Workout app has them.
-    /// A prayer or an incantation on its own has no step to skip.
+    /// End and pause, back and skip – then "Done" or "Finish now" where the big button does something else, the water
+    /// lock, Mute or Restart in the cells left, and Maria's volume below. Big targets in the same places as in a
+    /// session, the way the Workout app has them. A prayer or an incantation on its own has no step to skip.
     private func controlsPage(_ step: RoutineStep) -> some View {
         var controls = [
             WatchRunControlItem(id: "end", title: tr("End", "Beenden"), symbol: "xmark", tint: .red) { asksToEnd = true },
@@ -781,7 +1074,16 @@ struct WatchRoutineView: View {
                 showStep()
             },
         ]
-        if model.steps.count > 1 {
+        let multi = model.steps.count > 1
+        if multi || model.canGoBack {
+            controls.append(WatchRunControlItem(id: "back", title: multi ? tr("Back", "Zurück") : tr("Part back", "Teil zurück"),
+                                                symbol: "backward.end.fill", tint: Color(hue: 0.75, saturation: 0.45, brightness: 1),
+                                                isEnabled: model.canGoBack) {
+                model.back()
+                showStep()
+            })
+        }
+        if multi {
             controls.append(WatchRunControlItem(id: "skip", title: tr("Skip step", "Überspringen"), symbol: "forward.end.fill",
                                                 tint: .cyan) { model.skip() })
         }
@@ -814,11 +1116,19 @@ struct WatchRoutineView: View {
                 showStep()
             })
         }
+        var restart: [WatchRunControlItem] = []
+        if model.state == .running && !isReading && model.elapsed >= 3 {
+            restart.append(WatchRunControlItem(id: "restart", title: tr("Restart", "Neu starten"), symbol: "arrow.counterclockwise",
+                                               tint: .orange) {
+                model.restart()
+                showStep()
+            })
+        }
         // While reading, muting is what you need; otherwise the water lock (the shower) comes first.
-        for item in (isReading ? mute + water : water + mute) where controls.count < 4 {
+        for item in (isReading ? mute + water : water + mute) + restart where controls.count < 6 {
             controls.append(item)
         }
-        return WatchRunControlsPage(controls: controls)
+        return WatchRunControlsPage(controls: controls, volume: model.hasSound ? $crownVolume : nil)
     }
 
     // MARK: Sequence (right page)
@@ -841,23 +1151,24 @@ struct WatchRoutineView: View {
                     Text(verbatim: tr("Sequence", "Ablauf"))
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .padding(.bottom, 2)
                     if model.steps.count > 1 {
+                        Text(verbatim: tr("Tap a finished step to go back to it.", "Tippe auf einen erledigten Schritt, um zurückzugehen."))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 2)
                         ForEach(Array(model.steps.enumerated()), id: \.offset) { i, step in
-                            WatchSequenceRow(symbol: step.symbol, number: i + 1, title: step.displayTitle,
-                                             detail: TimeCode.minutes(step.estimatedSeconds), dot: model.dot(i))
+                            sequenceRow(i, step: step)
                                 .id(i)
                         }
                     } else if model.mode == .prayer, let step = model.step {
                         ForEach(Array(step.prayer.parts.enumerated()), id: \.offset) { i, part in
-                            WatchSequenceRow(symbol: nil, number: i + 1, title: Self.partTitle(part, number: i + 1), detail: nil,
-                                             dot: partDot(i, of: model.partIndex))
+                            partRow(i, title: Self.partTitle(part, number: i + 1))
                                 .id(i)
                         }
                     } else {
                         ForEach(Array(model.audioItems.enumerated()), id: \.offset) { i, item in
-                            WatchSequenceRow(symbol: nil, number: i + 1, title: Self.itemTitle(item), detail: nil,
-                                             dot: partDot(i, of: model.audioIndex))
+                            partRow(i, title: Self.itemTitle(item))
                                 .id(i)
                         }
                     }
@@ -870,6 +1181,62 @@ struct WatchRoutineView: View {
                 withAnimation { proxy.scrollTo(row, anchor: .center) }
             }
         }
+    }
+
+    /// A step of the routine: a finished or skipped one goes back to it with a tap (its time comes back with it).
+    @ViewBuilder
+    private func sequenceRow(_ i: Int, step: RoutineStep) -> some View {
+        let dot = model.dot(i)
+        let result = i < model.results.count ? model.results[i] : nil
+        let detail = result.map { $0.isDone && $0.seconds >= 1 ? TimeCode.clock($0.seconds) : "" } ?? TimeCode.minutes(step.estimatedSeconds)
+        let row = WatchSequenceRow(symbol: step.symbol, number: i + 1, title: step.displayTitle,
+                                   detail: detail.isEmpty ? nil : detail, dot: dot, canReturn: result != nil)
+        if result != nil {
+            Button { returnTo(i) } label: { row.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text(verbatim: tr("Goes back to this step", "Geht zu diesem Schritt zurück")))
+        } else {
+            row
+        }
+    }
+
+    /// A part of a prayer or incantation on its own: one already read goes back to it with a tap.
+    @ViewBuilder
+    private func partRow(_ i: Int, title: String) -> some View {
+        let current = model.currentPart
+        let dot = partDot(i, of: current)
+        let row = WatchSequenceRow(symbol: nil, number: i + 1, title: title, detail: nil, dot: dot,
+                                   canReturn: dot == .done && model.canGoBack)
+        if dot == .done && model.state == .running && !model.isPaused {
+            Button { model.goToPart(i); showStep() } label: { row.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        } else {
+            row
+        }
+    }
+
+    private func returnTo(_ i: Int) {
+        // The step on screen has run a while – its time would be dropped, so ask first.
+        if model.state == .running && model.elapsed >= 10 {
+            backTarget = i
+        } else {
+            goBack(to: i)
+        }
+    }
+
+    private func goBack(to i: Int) {
+        model.goBack(to: i)
+        showStep()
+    }
+
+    private var asksToGoBack: Binding<Bool> {
+        Binding(get: { backTarget != nil }, set: { if !$0 { backTarget = nil } })
+    }
+
+    private var backQuestion: String {
+        guard let i = backTarget, model.steps.indices.contains(i) else { return "" }
+        let title = model.steps[i].displayTitle
+        return tr("Back to \(title)?", "Zurück zu \(title)?")
     }
 
     private func partDot(_ i: Int, of current: Int) -> WatchRoutineModel.Dot {
@@ -890,153 +1257,48 @@ struct WatchRoutineView: View {
         case .line(let text): return text
         }
     }
-
-    static let clockFont = Font.system(size: 44, weight: .semibold, design: .rounded)
 }
 
-/// One dot per step: done, skipped, the current one (wide) and the ones ahead.
+/// One mark per step: done (green), skipped (outlined), the current one (wide, warm) and the ones ahead.
 private struct StepDots: View {
     let model: WatchRoutineModel
 
     var body: some View {
         let count = model.steps.count
-        let size: CGFloat = count > 10 ? 4 : 6
+        let width: CGFloat = count > 10 ? 6 : 10
+        let height: CGFloat = count > 10 ? 3 : 4
         HStack(spacing: count > 10 ? 2 : 3) {
             ForEach(0..<count, id: \.self) { i in
                 switch model.dot(i) {
                 case .done:
-                    Circle().fill(.white).frame(width: size, height: size)
+                    Capsule().fill(LinearGradient(colors: [.mint, .green], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: width, height: height)
                 case .skipped:
-                    Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1).frame(width: size, height: size)
+                    Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 1).frame(width: width, height: height)
                 case .current:
-                    Capsule().fill(.white).frame(width: size * 2.4, height: size)
+                    Capsule().fill(LinearGradient(colors: [.white, .yellow, .orange], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: width * 2.4, height: height + 1)
                 case .upcoming:
-                    Circle().fill(.white.opacity(0.3)).frame(width: size, height: size)
+                    Capsule().fill(.white.opacity(0.28)).frame(width: width, height: height)
                 }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: tr("Step \(model.index + 1) of \(count)", "Schritt \(model.index + 1) von \(count)")))
-    }
-}
-
-/// The colours behind a step – the plank's change with its stages and catch fire past the goal.
-private struct RoutineBackdrop: View {
-    let model: WatchRoutineModel
-    let dimmed: Bool
-
-    var body: some View {
-        let look = Self.look(model)
-        let fire = !dimmed && !model.isFinished && model.mode == .challenge && model.isOvertime ? model.stage.fire : 0
-        ZStack(alignment: .bottom) {
-            LinearGradient(colors: look.colors, startPoint: .top, endPoint: .bottom)
-                .id(look.key)
-                .transition(.opacity)
-            if fire > 0 {
-                RoutineFire(intensity: fire, paused: model.isPaused)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 60 + 90 * fire)
-                    .transition(.opacity)
-            }
-            Color.black.opacity(dimmed ? 0.6 : 0.12)
-        }
-        .animation(.easeInOut(duration: 1), value: look.key)
-        .animation(.easeInOut(duration: 1), value: fire > 0)
-    }
-
-    private static func hsb(_ hue: Double, _ saturation: Double, _ brightness: Double) -> Color {
-        WatchHues.hsb(hue, saturation, brightness)
-    }
-
-    private static func color(_ value: RoutineHSB) -> Color {
-        Color(hue: value.hue, saturation: value.saturation, brightness: value.brightness)
-    }
-
-    private static func look(_ model: WatchRoutineModel) -> (colors: [Color], key: String) {
-        if model.isFinished {
-            return (WatchHues.finished, "finished")
-        }
-        let step = model.step
-        let key = "\(model.index)"
-        switch model.mode {
-        case .challenge:
-            let stage = model.stage
-            // A new key every 10 seconds: the plank fades into its next look.
-            return ([color(stage.primary), color(stage.secondary)], "\(key)-\(stage.tens)-\(stage.stage)")
-        case .timer:
-            if step?.effect == .cold { return ([hsb(0.55, 0.7, 0.55), hsb(0.6, 0.8, 0.2)], key) }
-            return ([hsb(0.58, 0.4, 0.42), hsb(0.62, 0.45, 0.18)], key)
-        case .breathing:
-            let holding = model.isHolding
-            return (holding ? [hsb(0.62, 0.7, 0.3), hsb(0.68, 0.8, 0.1)] : [hsb(0.53, 0.65, 0.45), hsb(0.62, 0.75, 0.16)], "\(key)-\(holding)")
-        case .prayer:
-            return (WatchHues.prayer, key)
-        case .audio:
-            return (WatchHues.incantation, key)
-        case .check:
-            switch step?.effect {
-            case .water?: return ([hsb(0.56, 0.6, 0.5), hsb(0.6, 0.7, 0.2)], key)
-            case .teeth?: return ([hsb(0.46, 0.45, 0.45), hsb(0.55, 0.55, 0.18)], key)
-            default: return ([hsb(0.62, 0.3, 0.38), hsb(0.66, 0.35, 0.15)], key)
-            }
-        }
-    }
-}
-
-/// Flames along the bottom past the plank's goal – they grow with `intensity` (0 … 1).
-struct RoutineFire: View {
-    let intensity: Double
-    /// Holds the flames still while the plank is paused (no 30 fps redraws for nothing).
-    var paused = false
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            Canvas { context, size in
-                context.blendMode = .plusLighter
-                let count = 7
-                let slot = size.width / CGFloat(count)
-                for layer in 0..<2 {
-                    let core = layer == 1
-                    for i in 0..<count {
-                        let seed = Double(i) * 1.37 + (core ? 0.6 : 0)
-                        let speed = 6.0 + Double(i % 3)
-                        let flicker = 0.72 + 0.28 * sin(time * speed + seed * 3)
-                        let tall = (i % 2 == 0 ? 1.0 : 0.78) * (core ? 0.55 : 1.0)
-                        let reach = (0.35 + 0.65 * intensity) * flicker * tall
-                        let height = size.height * CGFloat(reach)
-                        let width = slot * (core ? 0.9 : 1.6)
-                        let x = slot * (CGFloat(i) + 0.5)
-                        let sway = CGFloat(sin(time * 2.6 + seed)) * width * 0.18
-                        let bottom = size.height
-                        var flame = Path()
-                        flame.move(to: CGPoint(x: x - width / 2, y: bottom))
-                        flame.addQuadCurve(to: CGPoint(x: x + sway, y: bottom - height),
-                                           control: CGPoint(x: x - width * 0.55, y: bottom - height * 0.45))
-                        flame.addQuadCurve(to: CGPoint(x: x + width / 2, y: bottom),
-                                           control: CGPoint(x: x + width * 0.55, y: bottom - height * 0.45))
-                        flame.closeSubpath()
-                        let colors: [Color] = core ? [.yellow, .orange.opacity(0)] : [.red, .orange, .yellow.opacity(0)]
-                        context.fill(flame, with: .linearGradient(Gradient(colors: colors),
-                                                                  startPoint: CGPoint(x: x, y: bottom),
-                                                                  endPoint: CGPoint(x: x, y: bottom - height)))
-                    }
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .accessibilityLabel(Text(verbatim: tr("Step \(min(model.index, count - 1) + 1) of \(count)",
+                                              "Schritt \(min(model.index, count - 1) + 1) von \(count)")))
     }
 }
 
 /// One line of a run's sequence: the step's symbol (or number) tinted by its state – done green, skipped faint, the
-/// one running now bold behind a green bar. One line each, so nothing wraps on 40 mm.
+/// one running now bold behind a green bar. One line each, so nothing wraps on 40 mm. A step you can go back to shows
+/// a small return arrow.
 struct WatchSequenceRow: View {
     let symbol: String?
     let number: Int
     let title: String
     let detail: String?
     let dot: WatchRoutineModel.Dot
+    var canReturn = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -1065,8 +1327,14 @@ struct WatchSequenceRow: View {
                     .lineLimit(1)
                     .fixedSize()
             }
+            if canReturn {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.caption2.weight(.semibold))
+                    .opacity(0.7)
+                    .accessibilityHidden(true)
+            }
         }
-        .opacity(dot == .skipped ? 0.4 : dot == .done ? 0.8 : 1)
+        .opacity(dot == .skipped ? 0.5 : dot == .done ? 0.85 : 1)
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(verbatim: value))

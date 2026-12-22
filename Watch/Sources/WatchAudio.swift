@@ -327,6 +327,15 @@ final class WatchAudio: NSObject {
         play(WatchAudio.file(named: "watch-chime-\(chime.rawValue)") { WatchAudio.renderChime(chime) }, gain: 0.6)
     }
 
+    /// The countdown of a timer or challenge (cold shower, plank): a soft tick every 10 seconds, a short beep a
+    /// second at the end when the voice is off. They play with the screen dark too and don't need the breath chimes.
+    enum Tick: String { case soft, count }
+
+    func tick(_ tick: Tick) {
+        guard isEnabled else { return }
+        play(WatchAudio.file(named: "watch-tick-\(tick.rawValue)") { WatchAudio.renderTick(tick) }, gain: tick == .soft ? 0.5 : 0.85)
+    }
+
     private func play(_ url: URL?, gain: Float) {
         guard let url else { return }
         do {
@@ -377,6 +386,13 @@ final class WatchAudio: NSObject {
         return BellSynth.chime(frequency: frequency, duration: 1.1, sampleRate: sampleRate)
     }
 
+    nonisolated static func renderTick(_ tick: Tick) -> [Float] {
+        switch tick {
+        case .soft: return BellSynth.chime(frequency: 1_318.5, duration: 0.35, sampleRate: sampleRate)
+        case .count: return BellSynth.chime(frequency: 880, duration: 0.45, sampleRate: sampleRate)
+        }
+    }
+
     /// Pre-renders the sounds in the background so the first strike has no delay.
     nonisolated static func warmUp() {
         Task.detached(priority: .utility) {
@@ -391,6 +407,9 @@ final class WatchAudio: NSObject {
             }
             for chime in [Chime.inhale, .exhale, .hold] {
                 _ = file(named: "watch-chime-\(chime.rawValue)") { renderChime(chime) }
+            }
+            for tick in [Tick.soft, .count] {
+                _ = file(named: "watch-tick-\(tick.rawValue)") { renderTick(tick) }
             }
         }
     }

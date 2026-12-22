@@ -113,6 +113,18 @@ echo "$devices" | while read -r udid size; do
   # Always-On (wrist down): dimmed backdrop, minutes instead of seconds, a still orb.
   shoot "25-session-dimmed" 5 session-breath -MariaDimmed YES
   shoot "26-routine-plank-dimmed" 4 routine-plank -MariaDimmed YES
+  # The routine run: the cold shower (and its last seconds), a step's clear end, Undo, going back, the breathing,
+  # the volume while the crown turns (Maria's volume at 70 %), the wrap-up after the last step, Theater Mode help.
+  shoot "27-routine-shower" 4 routine-shower
+  shoot "28-routine-shower-final" 1 routine-shower-final
+  shoot "29-routine-shower-final-dimmed" 1 routine-shower-final -MariaDimmed YES
+  shoot "30-routine-done" 3 routine-done
+  shoot "31-routine-undo" 4 routine-undo
+  shoot "32-routine-back" 4 routine-back
+  shoot "33-routine-breathing-run" 4 routine-breathing-run
+  shoot "34-routine-volume" 2 routine-volume -watch.volume 0.7
+  shoot "35-routine-wrapup" 4 routine-wrapup
+  shoot "36-theater-help" 3 theater-help
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 ls -la "$out"
