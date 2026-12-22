@@ -736,7 +736,8 @@ private struct JournalMatches: View {
         if !logs.isEmpty {
             Section("Journal") {
                 ForEach(logs) { log in
-                    Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
+                    // Tone text: the row's primary text in textPrimary, its `.secondary` lines derive from it.
+                    Button { app.sheet = .logEntry(log) } label: { LogRow(log: log).foregroundStyle(Tone.textPrimary) }
                         .buttonStyle(.plain)
                         .listRowBackground(Tone.surface)
                 }

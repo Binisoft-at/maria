@@ -248,10 +248,15 @@ struct TimerSetupView: View {
                             .contentTransition(.numericText())
                         Text("minutes").foregroundStyle(Tone.textSecondary)
                         Slider(value: $minutes, in: 1...90, step: 1)
-                        // Six chips don't fit an iPhone SE or mini row: scroll there instead of squeezing the numbers.
+                        // Six chips rarely fit one iPhone row: two rows of three there, a scroll row only as the last
+                        // resort – never squeezed numbers.
                         ViewThatFits(in: .horizontal) {
-                            minuteChips
-                            ScrollView(.horizontal, showsIndicators: false) { minuteChips }
+                            minuteChips(Self.chipMinutes)
+                            VStack(spacing: Gap.xs) {
+                                minuteChips(Array(Self.chipMinutes.prefix(3)))
+                                minuteChips(Array(Self.chipMinutes.suffix(3)))
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) { minuteChips(Self.chipMinutes) }
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -291,9 +296,11 @@ struct TimerSetupView: View {
         }
     }
 
-    private var minuteChips: some View {
+    private static let chipMinutes = [5, 10, 15, 20, 30, 45]
+
+    private func minuteChips(_ values: [Int]) -> some View {
         HStack {
-            ForEach([5, 10, 15, 20, 30, 45], id: \.self) { m in
+            ForEach(values, id: \.self) { m in
                 Button("\(m)") { withAnimation(Pace.ui) { minutes = Double(m) } }
                     .buttonStyle(.secondaryAction)
             }
