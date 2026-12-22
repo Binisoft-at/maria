@@ -205,6 +205,11 @@ final class RoutineRunModel: Identifiable {
     var remaining: TimeInterval { max(0, Double(target) - stepElapsed) }
     var isOvertime: Bool { stepState == .running && stepElapsed >= Double(target) }
 
+    /// Active seconds of the routine at this moment – read once (the end dialog), without redrawing every second.
+    var activeSecondsNow: TimeInterval {
+        phase == .running ? routineClock.elapsed(Date()) : totalElapsed
+    }
+
     var currentBlock: WimHofBlock? {
         guard let plan, plan.blocks.indices.contains(blockIndex) else { return nil }
         return plan.blocks[blockIndex]
@@ -356,6 +361,11 @@ final class RoutineRunModel: Identifiable {
         // The new lines are made in the background (what exists already is kept); until then the Apple voice reads them.
         if routine.voice { voice.ensureInBackground(RoutinePhrases.items(for: resolved), voiceID: voiceID) }
         Haptics.play(.success)
+        // It had nothing to play at all (its "Add" screen was open) and now has: it starts like any other start.
+        if !hasStarted {
+            if let first = steps.first { chosenTarget = Self.rememberedTarget(for: first) }
+            prepareAndStart()
+        }
     }
 
     // MARK: Lifecycle

@@ -167,6 +167,10 @@ final class AppModel {
         // The player's full-screen cover has to be gone before the routine's can appear.
         let playerWasShown = isPlayerPresented
         if let current = player {
+            if current.isActive, current.listenedTime >= 30 {
+                // Ended, not lost: the session so far is in the journal.
+                show(tr("“\(current.spec.title)” ended – saved to your journal.", "„\(current.spec.title)“ beendet – im Tagebuch gespeichert."))
+            }
             current.tearDown(log: current.isActive)
             isPlayerPresented = false
             player = nil

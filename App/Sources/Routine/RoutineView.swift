@@ -79,9 +79,10 @@ struct RoutineView: View {
 
     private var endTitle: String { model.routine.endTitle }
 
+    /// Read when the dialog opens – not tied to the once-a-second clock, so the screen doesn't redraw with it.
     private var endMessage: String {
         let done = model.results.filter(\.isDone).count
-        if done == 0 && model.totalElapsed < 30 {
+        if done == 0 && model.activeSecondsNow < 30 {
             return tr("Nothing is saved yet – no step done and under 30 seconds.", "Noch wird nichts gespeichert – kein Schritt erledigt und unter 30 Sekunden.")
         }
         if model.routine.isPrayer {
