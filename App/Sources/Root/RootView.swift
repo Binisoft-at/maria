@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import CoreSpotlight
 import MariaCore
 
 extension Notification.Name {
@@ -64,6 +65,10 @@ struct RootView: View {
                     PendingLaunch.url = url
                 }
             }
+            // Handoff, Siri suggestions and Spotlight (waits for start-up like the intents do).
+            .onContinueUserActivity(MariaActivity.practiceType) { MariaActivity.handle($0) }
+            .onContinueUserActivity(MariaActivity.routineType) { MariaActivity.handle($0) }
+            .onContinueUserActivity(CSSearchableItemActionType) { MariaActivity.handle($0) }
             .task { await startUp() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {

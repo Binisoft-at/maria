@@ -99,7 +99,9 @@ enum ThaliaSettings {
 }
 
 /// Keeps <Group>/Maria/exchange in step: after own saves, after the own CloudKit import, in the foreground,
-/// at the day change and when the switch changes – debounced (about 2 s), written off the main thread.
+/// at the day change and when the switch changes – debounced, read and written off the main thread.
+/// Saves come in bursts (a mood tap, every pause in typing a note), so they wait `saveDelay`; everything else
+/// `delay`.
 @MainActor
 @Observable
 final class ThaliaSync {
@@ -111,8 +113,14 @@ final class ThaliaSync {
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var pendingDue: Date?
     @ObservationIgnored private var running = false
     @ObservationIgnored private var again = false
+
+    /// Debounce for the foreground, the day change, imports and the switch.
+    nonisolated static let delay: TimeInterval = 2
+    /// Debounce after a save of this app: one write for a whole session end with mood and note.
+    nonisolated static let saveDelay: TimeInterval = 10
 
     /// Only the real app: no screenshot or demo run, no SwiftUI preview.
     static var isAllowed: Bool {
@@ -128,12 +136,12 @@ final class ThaliaSync {
         guard self.container == nil, Self.isAllowed else { return }
         self.container = container
         let center = NotificationCenter.default
-        func on(_ name: Notification.Name, _ object: Any? = nil) {
+        func on(_ name: Notification.Name, _ object: Any? = nil, after delay: TimeInterval = ThaliaSync.delay) {
             observers.append(center.addObserver(forName: name, object: object, queue: .main) { _ in
-                MainActor.assumeIsolated { ThaliaSync.shared.schedule() }
+                MainActor.assumeIsolated { ThaliaSync.shared.schedule(after: delay) }
             })
         }
-        on(ModelContext.didSave)
+        on(ModelContext.didSave, after: Self.saveDelay)
         on(.NSCalendarDayChanged)
         on(NSUbiquitousKeyValueStore.didChangeExternallyNotification, NSUbiquitousKeyValueStore.default)
         #if os(macOS)
@@ -150,13 +158,20 @@ final class ThaliaSync {
         schedule()
     }
 
-    /// Debounced: many saves in a row write once, about 2 s after the last.
-    func schedule() {
+    /// Debounced: many changes in a row write once, `delay` after the last. A sooner request (the app comes to the
+    /// front) replaces a later one that is still waiting.
+    func schedule(after delay: TimeInterval = ThaliaSync.delay) {
         guard container != nil else { return }
+        let due = Date().addingTimeInterval(delay)
+        // Already due sooner: keep that one.
+        if let pendingDue, pending != nil, pendingDue < due { return }
         pending?.cancel()
+        pendingDue = due
         pending = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
             guard !Task.isCancelled else { return }
+            ThaliaSync.shared.pending = nil
+            ThaliaSync.shared.pendingDue = nil
             await ThaliaSync.shared.run()
         }
     }
@@ -176,25 +191,27 @@ final class ThaliaSync {
             }
         }
         let deliver = ThaliaSettings.deliver
-        var sessions: [MariaExchangeSession] = []
-        if deliver {
-            let context = ModelContext(container)
-            // A fresh install shows an empty store until the first iCloud download – never empty Thalia's days then.
-            let total = (try? context.fetchCount(FetchDescriptor<SessionLog>())) ?? 0
-            if total == 0 && SyncMonitor.shared.importCount == 0 { return }
-            let calendar = Calendar.current
-            let cutoff = calendar.date(byAdding: .day, value: -(BinisoftExchange.keepDays + 1), to: calendar.startOfDay(for: Date())) ?? .distantPast
-            let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate { $0.startedAt >= cutoff })
-            let logs = (try? context.fetch(descriptor)) ?? []
-            sessions = logs.map {
-                MariaExchangeSession(uuid: $0.uuid.uuidString, startedAt: $0.startedAt, durationSeconds: $0.durationSeconds,
-                                     kindRaw: $0.kindRaw, title: $0.title, completed: $0.completed, sourceRaw: $0.sourceRaw)
-            }
-        }
+        let imports = SyncMonitor.shared.importCount
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
-        let snapshot = sessions
-        let written = await Task.detached(priority: .utility) {
-            ThaliaExchange.write(sessions: snapshot, deliver: deliver, appVersion: version)
+        // The journal is read on its own context off the main thread (a fetch of a few hundred entries after every
+        // save used to run on the main actor).
+        let written = await Task.detached(priority: .utility) { () -> Date? in
+            var sessions: [MariaExchangeSession] = []
+            if deliver {
+                let context = ModelContext(container)
+                // A fresh install shows an empty store until the first iCloud download – never empty Thalia's days then.
+                let total = (try? context.fetchCount(FetchDescriptor<SessionLog>())) ?? 0
+                if total == 0 && imports == 0 { return nil }
+                let calendar = Calendar.current
+                let cutoff = calendar.date(byAdding: .day, value: -(BinisoftExchange.keepDays + 1), to: calendar.startOfDay(for: Date())) ?? .distantPast
+                let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate { $0.startedAt >= cutoff })
+                let logs = (try? context.fetch(descriptor)) ?? []
+                sessions = logs.map {
+                    MariaExchangeSession(uuid: $0.uuid.uuidString, startedAt: $0.startedAt, durationSeconds: $0.durationSeconds,
+                                         kindRaw: $0.kindRaw, title: $0.title, completed: $0.completed, sourceRaw: $0.sourceRaw)
+                }
+            }
+            return ThaliaExchange.write(sessions: sessions, deliver: deliver, appVersion: version)
         }.value
         if let written {
             lastWritten = written

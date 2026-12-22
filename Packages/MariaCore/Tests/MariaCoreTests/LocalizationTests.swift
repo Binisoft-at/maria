@@ -60,6 +60,58 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(DayMoment.evening.greeting, "Guten Abend")
     }
 
+    /// `tr()` keeps the language it worked out – a new choice (or a reload) is picked up at once.
+    func testLanguageIsKeptUntilTheChoiceChanges() {
+        XCTAssertEqual(AppLanguage.current, .de)
+        XCTAssertEqual(tr("Calm", "Ruhig"), "Ruhig")
+
+        AppLanguage.chosen = .en
+        XCTAssertEqual(AppLanguage.current, .en)
+        XCTAssertEqual(tr("Calm", "Ruhig"), "Calm")
+
+        // Written behind `chosen`'s back: the kept value stays until reload().
+        UserDefaults.standard.set("de", forKey: AppLanguage.overrideKey)
+        XCTAssertEqual(AppLanguage.current, .en)
+        AppLanguage.reload()
+        XCTAssertEqual(AppLanguage.current, .de)
+
+        AppLanguage.chosen = nil
+        XCTAssertNil(AppLanguage.chosen)
+        XCTAssertEqual(AppLanguage.current, AppLanguage.deviceDefault, "automatic follows the device again")
+
+        AppLanguage.chosen = .de
+        XCTAssertEqual(PracticeKind.breathing.title, "Atmung")
+    }
+
+    func testLanguageCacheIsSafeAcrossThreads() {
+        AppLanguage.chosen = .de
+        let answers = Answers()
+        DispatchQueue.concurrentPerform(iterations: 64) { i in
+            if i % 16 == 0 { AppLanguage.reload() }
+            answers.append(tr("en", "de"))
+        }
+        XCTAssertEqual(answers.all.count, 64)
+        XCTAssertEqual(Set(answers.all), ["de"])
+    }
+
+    /// Collects answers from many threads (a class, so the concurrent closure never mutates a captured var).
+    private final class Answers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [String] = []
+
+        func append(_ text: String) {
+            lock.lock()
+            list.append(text)
+            lock.unlock()
+        }
+
+        var all: [String] {
+            lock.lock()
+            defer { lock.unlock() }
+            return list
+        }
+    }
+
     func testAIPromptAsksForGermanContentWithEnglishKeywords() {
         let german = AIPrompt.make(goal: "Eine kurze Atemübung", language: .de)
         XCTAssertTrue(german.contains("You are creating an import file"), "the prompt itself stays English")

@@ -91,11 +91,18 @@
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Maria starts a playlist or song from your Music app during a routine step you chose it for, and pauses it when the step is done.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Maria reads your mindful minutes so your journal and Apple Health tell the same story, and the heart rate your Apple Watch measured during your morning routine, to show how your body responded. Heart rate is only shown, never stored by Maria.</string>
+	<string>Maria reads the heart rate your Apple Watch measured during your morning routine, to show how your body responded. Heart rate is only shown, never stored by Maria.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Maria saves finished sessions as mindful minutes in Apple Health.</string>
+	<string>Maria saves finished sessions as mindful minutes in Apple Health and, if you turn it on, your moods as State of Mind.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Maria wakes you for your morning routine like an alarm – even in Silent mode – when you turn on “As alarm”.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>$(APP_BUNDLE_ID).practice</string>
+		<string>$(APP_BUNDLE_ID).routine</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

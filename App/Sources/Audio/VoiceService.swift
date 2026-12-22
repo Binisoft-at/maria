@@ -55,7 +55,8 @@ final class VoiceService {
     var appleVoiceID: String { didSet { UserDefaults.standard.set(appleVoiceID, forKey: Prefs.appleVoiceID); syncToWatch() } }
 
     @ObservationIgnored private var player: AVAudioPlayer?
-    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
+    /// Made on the first Apple-voice line, not at launch (creating it talks to the speech service).
+    @ObservationIgnored private var synthesizerStorage: AVSpeechSynthesizer?
     @ObservationIgnored private let speechDelegate = SpeechDelegate()
     @ObservationIgnored private let playerDelegate = PlayerDelegate()
     @ObservationIgnored private let sequencer = SpeechSequencer()
@@ -78,7 +79,6 @@ final class VoiceService {
         modelID = d.string(forKey: Prefs.voiceModel) ?? ElevenLabsModel.multilingualV2.rawValue
         appleVoiceID = d.string(forKey: Prefs.appleVoiceID) ?? ""
         hasAPIKey = !(Keychain.string(for: Self.keyAccount) ?? "").isEmpty
-        synthesizer.delegate = speechDelegate
         // The finished object travels along: a callback that arrives after the next line has started must not end it.
         speechDelegate.onFinish = { [weak self] utterance in
             Task { @MainActor in self?.utteranceFinished(utterance) }
@@ -86,6 +86,14 @@ final class VoiceService {
         playerDelegate.onFinish = { [weak self] finished in
             Task { @MainActor in self?.clipFinished(finished) }
         }
+    }
+
+    private var synthesizer: AVSpeechSynthesizer {
+        if let synthesizerStorage { return synthesizerStorage }
+        let made = AVSpeechSynthesizer()
+        made.delegate = speechDelegate
+        synthesizerStorage = made
+        return made
     }
 
     // MARK: Key & account
@@ -209,7 +217,7 @@ final class VoiceService {
         return dir
     }()
 
-    static func clipRequests(_ items: [SpeechItem]) -> [ClipRequest] {
+    nonisolated static func clipRequests(_ items: [SpeechItem]) -> [ClipRequest] {
         var seen = Set<ClipRequest>()
         var out: [ClipRequest] = []
         for item in items {
@@ -228,19 +236,40 @@ final class VoiceService {
     }
 
     func clipURL(text: String, style: VoiceStyle, voiceID: String) -> URL {
-        let key = Fingerprint.voiceClip(text: text, voiceID: voiceID, modelID: modelID, style: style)
-        return Self.cacheDirectory.appendingPathComponent("\(key).mp3")
+        Self.clipURL(text: text, style: style, voiceID: voiceID, modelID: modelID)
     }
 
+    nonisolated static func clipURL(text: String, style: VoiceStyle, voiceID: String, modelID: String) -> URL {
+        let key = Fingerprint.voiceClip(text: text, voiceID: voiceID, modelID: modelID, style: style)
+        return cacheDirectory.appendingPathComponent("\(key).mp3")
+    }
+
+    /// The clip of a line if it is in the cache – a look-up in `ClipIndex`, no file system access.
     func cachedClip(text: String, style: VoiceStyle, voiceID: String?) -> URL? {
         guard let voiceID else { return nil }
         let url = clipURL(text: text, style: style, voiceID: voiceID)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+        return ClipIndex.shared.contains(url.lastPathComponent) ? url : nil
     }
 
     func missingClips(_ items: [SpeechItem], voiceID: String?) -> [ClipRequest] {
         guard let voiceID else { return [] }
-        return Self.clipRequests(items).filter { cachedClip(text: $0.text, style: $0.style, voiceID: voiceID) == nil }
+        return Self.missingClips(items, voiceID: voiceID, modelID: modelID)
+    }
+
+    /// The planning part on its own (pure, any thread): splits the items into clips and keeps those not cached yet.
+    nonisolated static func missingClips(_ items: [SpeechItem], voiceID: String, modelID: String) -> [ClipRequest] {
+        clipRequests(items).filter {
+            !ClipIndex.shared.contains(clipURL(text: $0.text, style: $0.style, voiceID: voiceID, modelID: modelID).lastPathComponent)
+        }
+    }
+
+    /// `missingClips` off the main thread – for long scripts (a whole practice, a prayer list) that a screen asks about.
+    func missingClipsInBackground(_ items: [SpeechItem], voiceID: String?) async -> [ClipRequest] {
+        guard let voiceID else { return [] }
+        let model = modelID
+        return await Task.detached(priority: .userInitiated) {
+            VoiceService.missingClips(items, voiceID: voiceID, modelID: model)
+        }.value
     }
 
     var cacheSizeText: String {
@@ -255,6 +284,7 @@ final class VoiceService {
         for url in (try? fm.contentsOfDirectory(at: Self.cacheDirectory, includingPropertiesForKeys: nil)) ?? [] {
             try? fm.removeItem(at: url)
         }
+        ClipIndex.shared.reset()
         #if os(iOS)
         WatchBridge.shared.forgetSentClips()
         #endif
@@ -351,7 +381,7 @@ final class VoiceService {
     /// is kept for next time.
     private func fetchClip(_ request: ClipRequest, url: URL, client: ElevenLabsClient, voiceID: String, model: String) async -> ClipOutcome {
         if let running = inFlight[url] { return await running.value }
-        if FileManager.default.fileExists(atPath: url.path) { return ClipOutcome() }
+        if ClipIndex.shared.contains(url.lastPathComponent) { return ClipOutcome() }
         await acquireFetchSlot()
         if let running = inFlight[url] {
             releaseFetchSlot()
@@ -361,7 +391,7 @@ final class VoiceService {
             releaseFetchSlot()
             return ClipOutcome(error: CancellationError().localizedDescription)
         }
-        if FileManager.default.fileExists(atPath: url.path) {
+        if ClipIndex.shared.contains(url.lastPathComponent) {
             releaseFetchSlot()
             return ClipOutcome()
         }
@@ -411,6 +441,7 @@ final class VoiceService {
                     previousText: request.previous, nextText: request.next
                 )
                 try data.write(to: url, options: .atomic)
+                ClipIndex.shared.add(url.lastPathComponent)
                 return ClipOutcome()
             } catch {
                 let api = error as? ElevenLabsError
@@ -470,12 +501,12 @@ final class VoiceService {
     func pause() {
         sequencer.pause()
         player?.pause()
-        if synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
+        if let synthesizer = synthesizerStorage, synthesizer.isSpeaking { synthesizer.pauseSpeaking(at: .word) }
     }
 
     func resume() {
         player?.play()
-        if synthesizer.isPaused { synthesizer.continueSpeaking() }
+        if let synthesizer = synthesizerStorage, synthesizer.isPaused { synthesizer.continueSpeaking() }
         sequencer.resume()
     }
 
@@ -485,7 +516,7 @@ final class VoiceService {
         player?.stop()
         player = nil
         currentUtterance = nil
-        if synthesizer.isSpeaking || synthesizer.isPaused {
+        if let synthesizer = synthesizerStorage, synthesizer.isSpeaking || synthesizer.isPaused {
             synthesizer.stopSpeaking(at: .immediate)
         }
     }
@@ -547,6 +578,51 @@ final class VoiceService {
 
     /// Natural voices in the app's language, best quality first (no novelty or robotic voices).
     static var bestAppleVoices: [AVSpeechSynthesisVoice] { SpeechVoices.ranked }
+}
+
+/// The file names in the voice cache, read with one directory listing and kept in step when a clip is written or the
+/// cache is cleared – so "is this line cached?" (asked for every sentence of a practice, on launch, by the ready
+/// screen and the watch transfer) is a set look-up instead of a file system call. Thread-safe.
+final class ClipIndex: @unchecked Sendable {
+    static let shared = ClipIndex()
+
+    private let lock = NSLock()
+    private var names: Set<String>?
+    private var changes = 0
+
+    func contains(_ name: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if names == nil { names = Self.scan() }
+        return names?.contains(name) ?? false
+    }
+
+    /// A clip was written.
+    func add(_ name: String) {
+        lock.lock()
+        names?.insert(name)
+        changes += 1
+        lock.unlock()
+    }
+
+    /// The cache was cleared (or changed behind the index's back): the next look-up lists the folder again.
+    func reset() {
+        lock.lock()
+        names = nil
+        changes += 1
+        lock.unlock()
+    }
+
+    /// Goes up with every new clip and every reset – lets the watch transfer skip its folder scan when nothing changed.
+    var generation: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return changes
+    }
+
+    private static func scan() -> Set<String> {
+        Set((try? FileManager.default.contentsOfDirectory(atPath: VoiceService.cacheDirectory.path)) ?? [])
+    }
 }
 
 #if os(iOS)

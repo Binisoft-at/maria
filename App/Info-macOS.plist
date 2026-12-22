@@ -88,5 +88,10 @@
 	<string>$(SHARED_CLOUDKIT_CONTAINER)</string>
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>$(APP_BUNDLE_ID).practice</string>
+		<string>$(APP_BUNDLE_ID).routine</string>
+	</array>
 </dict>
 </plist>

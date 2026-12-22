@@ -2,10 +2,15 @@ import AVFoundation
 import MariaCore
 
 /// Real-time procedural ambience (rain, ocean, drone …) via AVAudioEngine + AVAudioSourceNode.
+///
+/// Created with every player and routine (on the tap that opens them) – but the audio graph, whose output node sets
+/// up the audio hardware, is only built when the first sound is set or started (`wireIfNeeded`), not on that tap.
 @MainActor
 final class AmbientEngine {
     private let engine = AVAudioEngine()
     private let mixer = AVAudioMixerNode()
+    /// The mixer is attached and connected to the output.
+    private var isWired = false
     private var source: AVAudioSourceNode?
     private(set) var soundscape: Soundscape = .silence
     private var baseVolume: Float = 0.45
@@ -17,7 +22,11 @@ final class AmbientEngine {
     private var shouldRun = false
     private var configObserver: NSObjectProtocol?
 
-    init() {
+    init() {}
+
+    private func wireIfNeeded() {
+        guard !isWired else { return }
+        isWired = true
         engine.attach(mixer)
         engine.connect(mixer, to: engine.mainMixerNode, format: nil)
         mixer.outputVolume = 0
@@ -33,6 +42,7 @@ final class AmbientEngine {
 
     func start(_ soundscape: Soundscape) {
         shouldRun = true
+        wireIfNeeded()
         observeConfigurationChanges()
         AudioSessionManager.activate()
         setSoundscape(soundscape)
@@ -49,6 +59,7 @@ final class AmbientEngine {
 
     func setSoundscape(_ kind: Soundscape) {
         guard kind != soundscape || (source == nil && buildTask == nil) else { return }
+        wireIfNeeded()
         soundscape = kind
         buildTask?.cancel()
         buildTask = nil
@@ -93,12 +104,14 @@ final class AmbientEngine {
 
     func pause() {
         shouldRun = false
+        guard isWired else { return }
         engine.pause()
     }
 
     func resume() {
         shouldRun = true
-        guard !engine.isRunning else { return }
+        // Never started: nothing to resume (a sound starts with `start`).
+        guard isWired, !engine.isRunning else { return }
         AudioSessionManager.activate()
         try? engine.start()
     }
@@ -112,6 +125,10 @@ final class AmbientEngine {
         fadeTask?.cancel()
         buildTask?.cancel()
         buildTask = nil
+        guard isWired else {
+            soundscape = .silence
+            return
+        }
         mixer.outputVolume = 0
         engine.stop()
         if let source {
@@ -135,7 +152,7 @@ final class AmbientEngine {
     }
 
     private func restartAfterConfigurationChange() {
-        guard shouldRun, !engine.isRunning else { return }
+        guard shouldRun, isWired, !engine.isRunning else { return }
         AudioSessionManager.activate()
         engine.prepare()
         do {
@@ -146,6 +163,8 @@ final class AmbientEngine {
     }
 
     private func applyVolume(animated: Bool) {
+        // Not built yet: the volume is applied when the first sound starts.
+        guard isWired else { return }
         let target = soundscape == .silence ? 0 : baseVolume * (ducked ? 0.45 : 1)
         fadeTask?.cancel()
         guard animated else {
@@ -192,14 +211,30 @@ enum AudioSessionManager {
     /// A routine step plays a playlist in the Music app: Maria's sounds must mix with it, not stop it.
     nonisolated(unsafe) static var mixWithMusicApp = false
 
+    #if os(iOS)
+    /// The options the session was last activated with – nil when it isn't known to be active (never activated,
+    /// deactivated, interrupted, or the media services restarted).
+    nonisolated(unsafe) private static var activeOptions: AVAudioSession.CategoryOptions?
+    nonisolated(unsafe) private static var observers: [NSObjectProtocol] = []
+    #endif
+
+    /// Called for every spoken line and breath cue (every few seconds). `setCategory` and `setActive` are synchronous
+    /// calls to the audio server, so they only run when something changed.
     static func activate() {
         #if os(iOS)
+        observeSessionChanges()
         let session = AVAudioSession.sharedInstance()
         let mix = UserDefaults.standard.bool(forKey: Prefs.mixWithOthers) || mixWithMusicApp
+        let options: AVAudioSession.CategoryOptions = mix ? [.mixWithOthers] : []
+        if let activeOptions, activeOptions == options, session.category == .playback, session.categoryOptions == options {
+            return
+        }
         do {
-            try session.setCategory(.playback, mode: .default, options: mix ? [.mixWithOthers] : [])
+            try session.setCategory(.playback, mode: .default, options: options)
             try session.setActive(true)
+            activeOptions = options
         } catch {
+            activeOptions = nil
             print("[Maria] Audio session error: \(error)")
         }
         #endif
@@ -207,7 +242,24 @@ enum AudioSessionManager {
 
     static func deactivate() {
         #if os(iOS)
+        activeOptions = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         #endif
     }
+
+    #if os(iOS)
+    /// An interruption (a call, another app's audio) or a media-server restart deactivates the session without
+    /// asking: the next `activate` has to set it up again.
+    private static func observeSessionChanges() {
+        guard observers.isEmpty else { return }
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            if type == AVAudioSession.InterruptionType.began.rawValue { activeOptions = nil }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { _ in
+            activeOptions = nil
+        })
+    }
+    #endif
 }

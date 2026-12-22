@@ -84,6 +84,9 @@ struct RoutineEditorView: View {
             stepsSection
             guidanceSection
             reminderSection
+            #if os(iOS)
+            RoutineAlarmSection(reminder: draft.routine.reminder)
+            #endif
             Section {
                 Button(role: .destructive) { showReset = true } label: {
                     Label { Text(verbatim: tr("Reset to default", "Auf Standard zurücksetzen")) } icon: { Image(systemName: "arrow.counterclockwise") }

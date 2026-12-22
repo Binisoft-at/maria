@@ -18,6 +18,9 @@ struct MariaApp: App {
         container = MariaStore.shared
         // Day files for Thalia (App Group), rebuilt from the synced store – not in demo or screenshot runs.
         ThaliaSync.shared.start(container: container)
+        // Intents, notifications and alarms reach this app model; Siri and Spotlight learn the library (not in demo or
+        // screenshot runs).
+        SystemIntegration.start(app: model, container: container)
         BellPlayer.warmUp()
         #if os(iOS)
         Self.styleNavigationTitles()

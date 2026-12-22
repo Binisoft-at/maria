@@ -281,8 +281,12 @@ struct SettingsForm: View {
                 .onChange(of: healthEnabled) { _, on in
                     if on { Task { _ = await HealthService.shared.requestAuthorization() } }
                 }
+            StateOfMindToggle()
         } header: { Text("Apple Health") } footer: {
-            Text("Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria.")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria.")
+                Text(verbatim: StateOfMindToggle.footer)
+            }
         }
     }
     #else
