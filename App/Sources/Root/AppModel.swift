@@ -218,6 +218,7 @@ final class AppModel {
     }
 
     private func presentRoutine(afterCover: Bool = false) {
+        isRoutineMinimized = false
         if sheet != nil || afterCover {
             // Full-screen covers can't appear on top of an open sheet: close the sheet first.
             sheet = nil
@@ -239,6 +240,7 @@ final class AppModel {
         let wasShown = isRoutinePresented
         routine?.tearDown()
         isRoutinePresented = false
+        isRoutineMinimized = false
         routine = nil
         guard let route else { return }
         if wasShown {
