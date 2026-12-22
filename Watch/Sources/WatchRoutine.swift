@@ -125,6 +125,9 @@ final class WatchRoutineModel: Identifiable {
     private(set) var restored: RoutineStepResult?
     /// All steps are done (the last one by a tap): a few seconds to take it back before the summary.
     private(set) var wrapUpUntil: Date?
+    /// What the steps after one you went back to had – each comes back with its step (Keep, or its time on the
+    /// clock), and counts if the routine ends before it, so going back never loses a step you did.
+    private(set) var parked: [Int: RoutineStepResult] = [:]
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let audio = WatchAudio()
@@ -159,8 +162,8 @@ final class WatchRoutineModel: Identifiable {
     @ObservationIgnored private let autoBegin: Bool
     /// Cue haptics wait until the start haptic has played out (they would run into each other).
     @ObservationIgnored private var hapticQuietUntil = Date.distantPast
-    /// The seconds before a timer's or challenge's goal (`WatchCountdown`).
-    @ObservationIgnored private var countdownCues: [CountdownCue] = []
+    /// The seconds before a timer's or challenge's goal (`GoalCountdown`).
+    @ObservationIgnored private var countdownCues: [GoalCountdownCue] = []
     @ObservationIgnored private var nextCountdown = 0
     @ObservationIgnored private var momentCount = 0
     /// What the last step says when the wrap-up is over.
@@ -214,7 +217,10 @@ final class WatchRoutineModel: Identifiable {
 
     func dot(_ i: Int) -> Dot {
         if i < results.count { return results[i].isDone ? .done : .skipped }
-        return i == index && !isFinished ? .current : .upcoming
+        if i == index && !isFinished { return .current }
+        // Done before you went back to an earlier step – it comes back with its result.
+        if let earlier = parked[i] { return earlier.isDone ? .done : .skipped }
+        return .upcoming
     }
 
     /// Timer: the goals offered before it starts (1 and 2 minutes for the cold shower).
@@ -608,7 +614,13 @@ final class WatchRoutineModel: Identifiable {
         guard !isFinished, stepIndex >= 0, stepIndex < results.count, stepIndex < steps.count else { return }
         let old = results[stepIndex]
         let now = Date()
+        for i in (stepIndex + 1)..<results.count { parked[i] = results[i] }
+        // The step on screen had come back with a result itself: that one waits too.
+        if let kept = restored, step != nil, results.count == index, index > stepIndex { parked[index] = kept }
+        parked[stepIndex] = nil
         if step != nil, results.count == index { leaveStep() }
+        // A line still being said belongs to the step you leave.
+        audio.interruptSpeech()
         results.removeSubrange(stepIndex...)
         wrapUpUntil = nil
         wrapUpLines = []
@@ -774,7 +786,7 @@ final class WatchRoutineModel: Identifiable {
             // Before the goal the watch's countdown speaks the time left; the goal and the time past it come from the
             // routine's cues.
             cues = RoutineCues.cues(for: step, target: target).filter { $0.at >= Double(target) }
-            countdownCues = WatchCountdown.cues(target: target, every: step.cueEvery)
+            countdownCues = GoalCountdown.cues(target: target, every: step.cueEvery)
             nextCue = cues.firstIndex { $0.at > already } ?? cues.count
             nextCountdown = countdownCues.firstIndex { $0.at > already } ?? countdownCues.count
             if mode == .timer, step.waterLock, !resumed { lockWater() }
@@ -934,7 +946,8 @@ final class WatchRoutineModel: Identifiable {
             cueHaptic { CountdownHaptics.play(haptic) }
             if cue.ticks { audio.tick(.soft) }
             guard let text = cue.text else { continue }
-            if routine.voice && canSpeak {
+            // Spoken in the routine's own voice – a count in a second voice (the phone's clip not here yet) beeps.
+            if routine.voice && canSpeak && audio.speaksInOwnVoice(RoutineSpeech.item(text)) {
                 say([text])
             } else if cue.left <= 10 {
                 audio.tick(.count)
@@ -991,7 +1004,13 @@ final class WatchRoutineModel: Identifiable {
         let next = from + 1
         if next < steps.count {
             undoOffer = UndoOffer(id: momentCount, stepIndex: from, title: step.displayTitle, until: now.addingTimeInterval(undoSeconds))
-            enter(next, autoStart: !automatic, saying: lines)
+            if let earlier = parked.removeValue(forKey: next) {
+                // A step done before you went back: it comes with what it had.
+                enter(next, autoStart: false, saying: lines)
+                restore(earlier)
+            } else {
+                enter(next, autoStart: !automatic, saying: lines)
+            }
         } else if automatic || steps.count == 1 {
             undoOffer = nil
             finishRoutine(endedEarly: false, saying: lines)
@@ -1237,16 +1256,30 @@ final class WatchRoutineModel: Identifiable {
     private func finishRoutine(endedEarly: Bool, saying lines: [String] = []) {
         guard !isFinished else { return }
         if endedEarly, step != nil, results.count == index {
-            record(.skipped)
+            if let old = restored, old.isDone {
+                // A step you came back to keeps what it had – or its time on the clock, if you went on with it.
+                if state == .running, mode == .timer || mode == .challenge || mode == .check {
+                    record(.done)
+                } else {
+                    results.append(old)
+                }
+            } else {
+                record(.skipped)
+            }
             leaveStep()
         }
-        // Steps you didn't get to count as skipped.
+        // Steps you didn't get to count as skipped – unless you had done them before going back.
         let now = Date()
         for i in results.count..<steps.count {
+            if let earlier = parked[i] {
+                results.append(earlier)
+                continue
+            }
             let step = steps[i]
             results.append(RoutineStepResult(stepID: step.id, kind: step.kind, effect: step.effect, title: step.displayTitle,
                                              start: max(0, now.timeIntervalSince(startedAt)), seconds: 0, status: .skipped))
         }
+        parked = [:]
         isFinished = true
         self.endedEarly = endedEarly
         timer?.invalidate()

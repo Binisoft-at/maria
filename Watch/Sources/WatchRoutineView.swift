@@ -329,7 +329,7 @@ struct WatchRoutineView: View {
             .padding(.bottom, 4)
             .contentShape(Rectangle())
             .onTapGesture { model.dismissMoment() }
-            .transition(.scale(scale: 0.85).combined(with: .opacity))
+            .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.85).combined(with: .opacity))
             .accessibilityElement(children: .combine)
         }
     }
@@ -1188,7 +1188,9 @@ struct WatchRoutineView: View {
     private func sequenceRow(_ i: Int, step: RoutineStep) -> some View {
         let dot = model.dot(i)
         let result = i < model.results.count ? model.results[i] : nil
-        let detail = result.map { $0.isDone && $0.seconds >= 1 ? TimeCode.clock($0.seconds) : "" } ?? TimeCode.minutes(step.estimatedSeconds)
+        // A step done before you went back to an earlier one shows what it had – it comes back with it.
+        let earlier = result ?? model.parked[i]
+        let detail = earlier.map { $0.isDone && $0.seconds >= 1 ? TimeCode.clock($0.seconds) : "" } ?? TimeCode.minutes(step.estimatedSeconds)
         let row = WatchSequenceRow(symbol: step.symbol, number: i + 1, title: step.displayTitle,
                                    detail: detail.isEmpty ? nil : detail, dot: dot, canReturn: result != nil)
         if result != nil {

@@ -188,6 +188,16 @@ final class WatchAudio: NSObject {
         })
     }
 
+    /// The line would be heard in the routine's own voice: the phone's clips are here for all of it – or no phone voice
+    /// is set up and the Apple voice says everything anyway. A countdown number in a second voice sounds wrong.
+    func speaksInOwnVoice(_ item: SpeechItem) -> Bool {
+        guard let voiceID, let setup else { return true }
+        return SpeechScript.steps(item.text, style: item.style).allSatisfy { step in
+            guard let text = step.text else { return true }
+            return WatchBridge.clipURL(named: setup.clipFileName(text: text, style: item.style, voiceID: voiceID)) != nil
+        }
+    }
+
     private func speakLine(_ text: String, style: VoiceStyle, gain: Float, done: @escaping () -> Void) {
         lineDone = done
         if let voiceID, let setup, let url = WatchBridge.clipURL(named: setup.clipFileName(text: text, style: style, voiceID: voiceID)) {

@@ -425,9 +425,12 @@ public enum RoutinePhrases {
                     let cues = RoutineCues.timer(target: target, every: step.cueEvery, autoFinish: step.autoFinish, limit: target + 300)
                     items += cues.compactMap(\.text).map { RoutineSpeech.item($0) }
                 }
+                // The watch's countdown before the goal ("20 seconds left", "10", 5 … 1).
+                items += GoalCountdown.phrases(targets: targets.sorted(), every: step.cueEvery).map { RoutineSpeech.item($0) }
             case .challenge:
                 items += RoutineCues.challenge(target: step.seconds, every: step.cueEvery, limit: step.seconds + 600)
                     .compactMap(\.text).map { RoutineSpeech.item($0) }
+                items += GoalCountdown.phrases(targets: [step.seconds], every: step.cueEvery).map { RoutineSpeech.item($0) }
             case .breathing:
                 items += WimHofPlan(step.breathing).phrases.map { RoutineSpeech.item($0) }
             case .prayer:

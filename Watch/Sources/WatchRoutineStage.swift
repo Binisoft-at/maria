@@ -41,7 +41,7 @@ struct RoutineLook {
 
     static var icyDigits: [Color] { [.white, h(0.53, 0.22, 1), h(0.6, 0.38, 1)] }
     static var warmDigits: [Color] { [.white, h(0.13, 0.35, 1), h(0.03, 0.5, 1)] }
-    static func digits(_ hue: Double) -> [Color] { [.white, h(hue, 0.18, 1), h(hue + 0.06, 0.32, 1)] }
+    static func lightDigits(_ hue: Double) -> [Color] { [.white, h(hue, 0.18, 1), h(hue + 0.06, 0.32, 1)] }
 
     static var finished: RoutineLook {
         make("finished", hues: [0.08, 0.95, 0.12, 0.85, 0.75], saturation: 0.8, brightness: 0.55, digits: warmDigits)
@@ -72,28 +72,28 @@ struct RoutineLook {
             let p = stage.primary.hue, q = stage.secondary.hue
             return make("\(key)-\(stage.tens)", hues: [p, p + 0.07, q, p - 0.09, q + 0.15],
                         saturation: max(0.7, stage.primary.saturation), brightness: 0.5 + 0.08 * min(1, stage.heat),
-                        digits: digits(p))
+                        digits: lightDigits(p))
         case .breathing:
             switch model.block {
             case .retention?:
-                return make("\(key)-hold", hues: [0.68, 0.75, 0.62, 0.82, 0.7], saturation: 0.8, brightness: 0.38, digits: digits(0.72))
+                return make("\(key)-hold", hues: [0.68, 0.75, 0.62, 0.82, 0.7], saturation: 0.8, brightness: 0.38, digits: lightDigits(0.72))
             case .recovery?:
-                return make("\(key)-recover", hues: [0.42, 0.5, 0.36, 0.55, 0.46], saturation: 0.8, brightness: 0.5, digits: digits(0.45))
+                return make("\(key)-recover", hues: [0.42, 0.5, 0.36, 0.55, 0.46], saturation: 0.8, brightness: 0.5, digits: lightDigits(0.45))
             case .rest?:
                 return make("\(key)-rest", hues: [0.55, 0.6, 0.5, 0.66, 0.58], saturation: 0.7, brightness: 0.45, digits: icyDigits)
             case .breaths?, nil:
                 return make(key, hues: [0.5, 0.56, 0.45, 0.62, 0.52], saturation: 0.85, brightness: 0.52, digits: icyDigits)
             }
         case .prayer:
-            return make(key, hues: [0.75, 0.1, 0.85, 0.08, 0.7], saturation: 0.6, brightness: 0.4, digits: digits(0.12))
+            return make(key, hues: [0.75, 0.1, 0.85, 0.08, 0.7], saturation: 0.6, brightness: 0.4, digits: lightDigits(0.12))
         case .audio:
-            return make(key, hues: [0.9, 0.05, 0.83, 0.97, 0.75], saturation: 0.75, brightness: 0.48, digits: digits(0.92))
+            return make(key, hues: [0.9, 0.05, 0.83, 0.97, 0.75], saturation: 0.75, brightness: 0.48, digits: lightDigits(0.92))
         case .check:
             switch step?.effect {
             case .water?:
                 return make(key, hues: [0.55, 0.5, 0.6, 0.47, 0.65], saturation: 0.8, brightness: 0.52, digits: icyDigits)
             case .teeth?:
-                return make(key, hues: [0.45, 0.4, 0.5, 0.35, 0.55], saturation: 0.7, brightness: 0.5, digits: digits(0.45))
+                return make(key, hues: [0.45, 0.4, 0.5, 0.35, 0.55], saturation: 0.7, brightness: 0.5, digits: lightDigits(0.45))
             default:
                 return make(key, hues: [0.08, 0.95, 0.75, 0.12, 0.85], saturation: 0.75, brightness: 0.5, digits: warmDigits)
             }
