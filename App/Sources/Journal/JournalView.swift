@@ -142,17 +142,20 @@ struct JournalView: View {
                     }
                 }
                 Spacer()
-                Label {
-                    Text(verbatim: "\(streak)")
-                } icon: {
-                    Image(systemName: "flame.fill").foregroundStyle(.orange)
+                // Only while there is a run of days (like the routine card): no flame with a 0 after a pause.
+                if streak > 0 {
+                    Label {
+                        Text(verbatim: "\(streak)")
+                    } icon: {
+                        Image(systemName: "flame.fill").foregroundStyle(.orange)
+                    }
+                    .timerFont(20, weight: .semibold)
+                    .foregroundStyle(Tone.onSubtle)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Capsule().fill(Tone.subtleSurface))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(streak) day streak")
                 }
-                .timerFont(20, weight: .semibold)
-                .foregroundStyle(Tone.onSubtle)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Capsule().fill(Tone.subtleSurface))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(streak) day streak")
             }
             HStack(alignment: .bottom, spacing: 8) {
                 ForEach(week, id: \.day) { item in
@@ -600,15 +603,16 @@ struct LogEditorView: View {
         var restore: (() -> Void)?
         if let log {
             // What the entry was, to put back if the save fails (nothing half-changed stays behind).
+            // The raw kind and source, so an unknown value from a newer app version comes back unchanged.
             let original = (startedAt: log.startedAt, duration: log.durationSeconds, planned: log.plannedSeconds, title: log.title,
-                            kind: log.kind, source: log.source, moodBefore: log.moodBefore, moodAfter: log.moodAfter, note: log.note)
+                            kindRaw: log.kindRaw, sourceRaw: log.sourceRaw, moodBefore: log.moodBefore, moodAfter: log.moodAfter, note: log.note)
             restore = {
                 log.startedAt = original.startedAt
                 log.durationSeconds = original.duration
                 log.plannedSeconds = original.planned
                 log.title = original.title
-                log.kind = original.kind
-                log.source = original.source
+                log.kindRaw = original.kindRaw
+                log.sourceRaw = original.sourceRaw
                 log.moodBefore = original.moodBefore
                 log.moodAfter = original.moodAfter
                 log.note = original.note
