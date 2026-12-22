@@ -80,15 +80,34 @@ struct PlayerView: View {
         .confirmationDialog("End this session?", isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button("End and save to journal") { player.finish(completed: false) }
             Button("End without saving", role: .destructive) { app.closePlayer(discard: true) }
-            Button("Keep going", role: .cancel) {}
+            Button(role: .cancel) {} label: { Text(verbatim: tr("Back to the session", "Zurück zur Sitzung")) }
         } message: {
-            Text(player.listenedTime < 30 ? "Sessions shorter than 30 seconds aren’t saved." : "Saved sessions count for your streak and minutes.")
+            Text(verbatim: endMessage)
         }
         .background(keyboardShortcuts)
         #if os(iOS)
         .statusBarHidden(player.eyesClosed || !chromeShown)
         .persistentSystemOverlays(player.eyesClosed || !chromeShown ? .hidden : .automatic)
         #endif
+    }
+
+    // MARK: Ending
+
+    /// Ending early: under 30 seconds nothing could be saved, so it ends at once – no question in between. Later the
+    /// dialog offers to save or discard.
+    private func requestEnd() {
+        if player.listenedTime < 30 {
+            app.closePlayer(discard: true)
+        } else {
+            showEndConfirm = true
+        }
+    }
+
+    /// Read when the dialog opens. No streak talk; a breathing practice adds what to do when dizzy.
+    private var endMessage: String {
+        let saved = tr("Saved sessions appear in your journal.", "Gespeicherte Sitzungen erscheinen in deinem Tagebuch.")
+        guard player.isBreathingPractice else { return saved }
+        return saved + " " + tr("If you feel dizzy, stop and breathe normally.", "Wenn dir schwindelig ist: aufhören und normal atmen.")
     }
 
     // MARK: Top bar
@@ -128,7 +147,7 @@ struct PlayerView: View {
             if player.isActive {
                 Button { withAnimation { player.eyesClosed = true } } label: { Label("Eyes-closed mode", systemImage: "moon") }
                 Divider()
-                Button(role: .destructive) { showEndConfirm = true } label: { Label("End session", systemImage: "stop.fill") }
+                Button(role: .destructive) { requestEnd() } label: { Label("End session", systemImage: "stop.fill") }
             }
         } label: {
             SessionMenuLabel(symbol: "slider.horizontal.3")
@@ -192,7 +211,7 @@ struct PlayerView: View {
             if moodCheckIn {
                 VStack(spacing: 10) {
                     Text("How are you arriving?")
-                        .font(.system(.headline, design: .serif))
+                        .font(.headline)
                     MoodPicker(mood: $player.moodBefore, compact: true)
                 }
                 .padding(.vertical, 12)
@@ -345,9 +364,13 @@ struct PlayerView: View {
     private func bottom(_ palette: Palette) -> some View {
         switch player.phase {
         case .ready:
-            SessionPrimaryButton(title: tr("Start", "Starten"), symbol: "play.fill", tint: palette.middle) { player.begin() }
+            VStack(spacing: 12) {
+                safetyLine
+                SessionPrimaryButton(title: tr("Start", "Starten"), symbol: "play.fill", tint: palette.middle) { player.begin() }
+            }
         case .preparing:
             VStack(spacing: 10) {
+                safetyLine
                 SessionPrimaryButton(title: tr("Start now", "Jetzt starten"), symbol: "play.fill", tint: palette.middle) {
                     player.startWithoutWaiting()
                 }
@@ -357,13 +380,35 @@ struct PlayerView: View {
                     .opacity(0.6)
             }
         case .countdown:
-            SessionPrimaryButton(title: tr("Start now", "Jetzt starten"), symbol: "play.fill", tint: palette.middle) {
-                player.skipCountdown()
+            VStack(spacing: 12) {
+                safetyLine
+                SessionPrimaryButton(title: tr("Start now", "Jetzt starten"), symbol: "play.fill", tint: palette.middle) {
+                    player.skipCountdown()
+                }
             }
         case .playing, .paused:
             activeControls(palette)
         case .finished:
             EmptyView()
+        }
+    }
+
+    /// Before fast exhales or long holds (kapalabhati, Wim Hof-like breathing): one compact line above Start – no
+    /// extra confirmation. The full notes stay on the practice's page.
+    @ViewBuilder
+    private var safetyLine: some View {
+        if player.needsSafetyLine {
+            Label {
+                Text(verbatim: tr("Sit or lie down – never in water or while driving. If you feel dizzy or unwell, stop and breathe normally.",
+                                  "Im Sitzen oder Liegen – nie im Wasser oder am Steuer. Wird dir schwindelig oder unwohl: aufhören und normal atmen."))
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.shield")
+            }
+            .font(.footnote.weight(.medium))
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 460)
+            .opacity(0.9)
         }
     }
 
@@ -385,12 +430,12 @@ struct PlayerView: View {
             }
             .opacity(chromeShown ? 1 : 0)
             .allowsHitTesting(chromeShown)
-            // Ending early is always one tap away: then save to the journal or discard.
-            SessionEndButton(title: String(localized: "End session")) { showEndConfirm = true }
+            // Ending early is always one tap away: under 30 seconds at once, later save to the journal or discard.
+            SessionEndButton(title: String(localized: "End session")) { requestEnd() }
                 .opacity(chromeShown ? 1 : 0)
                 .allowsHitTesting(chromeShown)
         }
-        .simultaneousGesture(LongPressGesture(minimumDuration: 1.2).onEnded { _ in showEndConfirm = true })
+        .simultaneousGesture(LongPressGesture(minimumDuration: 1.2).onEnded { _ in requestEnd() })
     }
 
     // MARK: Gestures & keys
@@ -583,7 +628,7 @@ private struct EyesClosedView: View {
                     .frame(width: 70, height: 70)
                     .scaleEffect(scale)
                 Text(player.currentSegment?.title ?? "")
-                    .font(.system(.footnote, design: .serif))
+                    .font(.footnote)
                     .foregroundStyle(.white.opacity(0.35))
                 Text(verbatim: "−" + TimeCode.clock(player.remaining))
                     .font(.timer(12))
@@ -604,12 +649,20 @@ private struct EyesClosedView: View {
 
 // MARK: - Completion
 
-/// After a session: the celebration and Done first, then streak, mood and note below.
+/// After a session: the celebration and Done first, then streak, the confirmation (only once the journal entry is
+/// really saved – with a small Maria and one nod), mood and note below. A failed save says so and offers to try again;
+/// what was typed stays.
 struct CompletionView: View {
     @Bindable var player: PlayerModel
     @Environment(AppModel.self) private var app
     @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
+    @AppStorage(BuddyPresence.storageKey) private var storedPresence = BuddyPresence.compact.rawValue
     @FocusState private var noteFocused: Bool
+    /// The saved entry the nod belongs to – set after the note appears, so the nod plays once per saved session.
+    @State private var nodFor: UUID?
+    @State private var failedRetries = 0
+
+    private var showsFigure: Bool { (BuddyPresence(rawValue: storedPresence) ?? .compact).showsFigure }
 
     /// Return ends the note (the keyboard would otherwise stay up over "Done" – a multi-line field has no other way out).
     private var noteBinding: Binding<String> {
@@ -632,8 +685,9 @@ struct CompletionView: View {
                 SessionCelebration(
                     symbol: player.completed ? "checkmark" : "leaf",
                     fill: player.completed ? 1 : max(0.1, player.progress),
-                    title: Text(player.completed ? "Well done." : (player.didLog ? "Session saved." : "Session ended.")),
-                    subtitle: Text(player.didLog || player.completed
+                    // Saying it was saved is the note's job, once the save is confirmed.
+                    title: Text(verbatim: player.completed ? tr("Session complete.", "Sitzung abgeschlossen.") : tr("Session ended.", "Sitzung beendet.")),
+                    subtitle: Text(player.didLog || player.saveFailed || player.completed
                                    ? "\(TimeCode.short(player.sessionTime)) of \(player.spec.title)"
                                    : "Shorter than 30 seconds – not added to your journal.")
                 )
@@ -641,6 +695,10 @@ struct CompletionView: View {
                 if player.didLog {
                     // Its own view: typing the note doesn't recount the journal for the streak.
                     CompletionStats()
+                    savedNote
+                    reflection
+                } else if player.saveFailed {
+                    saveFailedNote
                     reflection
                 }
             }
@@ -678,18 +736,74 @@ struct CompletionView: View {
         }
     }
 
+    /// The confirmed save: a small Maria (not in quiet presence) nods once next to the words. Solid surface, so it
+    /// reads on any colour of the session's world.
+    private var savedNote: some View {
+        HStack(alignment: .center, spacing: Gap.s) {
+            if showsFigure {
+                BuddyFigure(pose: .happy, size: 56, halo: false)
+                    .buddyNod(trigger: nodFor)
+            }
+            CompletionNote(title: tr("Your session is saved.", "Deine Sitzung ist erfasst."),
+                           message: tr("You can still add a note.", "Du kannst noch eine Notiz ergänzen."))
+        }
+        .surfaceCard(padding: Gap.m)
+        .frame(maxWidth: 440)
+        // After the note is on screen, so the nod really plays – once for this entry (no sound, no extra haptic).
+        .task(id: player.loggedEntry?.uuid) { nodFor = player.loggedEntry?.uuid }
+    }
+
+    /// The save failed: no success words – what happened, that the entry is still there, and a way to try again.
+    private var saveFailedNote: some View {
+        VStack(alignment: .leading, spacing: Gap.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Gap.xs) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Tone.errorText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: tr("Saving didn’t work. Your entry is still here.", "Das Speichern hat nicht geklappt. Deine Eingabe ist noch da."))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Tone.textPrimary)
+                    if failedRetries > 0 {
+                        Text(verbatim: tr("Still not saved – try again in a moment.", "Noch nicht gespeichert – versuch es gleich noch einmal."))
+                            .font(.footnote)
+                            .foregroundStyle(Tone.textSecondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button {
+                if !player.retrySave() { failedRetries += 1 }
+            } label: {
+                Text(verbatim: tr("Save again", "Erneut speichern"))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.secondaryAction)
+        }
+        .surfaceCard(padding: Gap.m)
+        .frame(maxWidth: 440)
+    }
+
     /// Mood after (only with the mood check-in on) and a note for the journal.
     private var reflection: some View {
         VStack(spacing: 12) {
             if moodCheckIn {
-                Text("How do you feel now?").font(.system(.title3, design: .serif))
+                Text("How do you feel now?").font(.title3.weight(.semibold))
                 MoodPicker(mood: $player.moodAfter)
                 if player.moodBefore > 0 && player.moodAfter > 0 {
-                    let delta = player.moodAfter - player.moodBefore
-                    Text(delta > 0 ? "Lighter than when you arrived." : delta == 0 ? "Steady." : "That’s okay – rest isn’t a performance task.")
-                        .font(.system(.subheadline, design: .serif)).italic()
-                        .multilineTextAlignment(.center)
-                        .opacity(0.85)
+                    // Noted, not judged: the same reply whether it went up or stayed.
+                    Group {
+                        if player.moodAfter >= player.moodBefore {
+                            Text(verbatim: tr("Noted.", "Notiert."))
+                        } else {
+                            Text("That’s okay – rest isn’t a performance task.")
+                        }
+                    }
+                    .font(.subheadline).italic()
+                    .multilineTextAlignment(.center)
+                    .opacity(0.85)
                 }
             }
             TextField("A note for your journal", text: noteBinding, axis: .vertical)

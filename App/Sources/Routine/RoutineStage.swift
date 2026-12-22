@@ -158,7 +158,7 @@ private struct RoutineReadyStage: View {
             }
             if !step.note.isEmpty {
                 Text(verbatim: step.note)
-                    .font(.system(.body, design: .serif))
+                    .font(.body)
                     .italic()
                     .multilineTextAlignment(.center)
                     .opacity(0.82)
@@ -214,7 +214,7 @@ private struct RoutineReadyStage: View {
                          ? tr("Ends by itself. The screen stays on and you hear the time left.", "Endet von selbst. Der Bildschirm bleibt an, du hörst die Restzeit.")
                          : tr("Keeps counting past the goal until you tap Done.", "Läuft nach dem Ziel weiter, bis du auf Erledigt tippst."))
                 } icon: { Image(systemName: step.autoFinish ? "speaker.wave.2.fill" : "infinity") }
-                    .font(.system(.subheadline, design: .serif))
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .opacity(0.85)
             }
@@ -223,7 +223,7 @@ private struct RoutineReadyStage: View {
                 Label {
                     Text(verbatim: tr("Goal · the clock keeps running past it. You hear the time left.", "Ziel · die Uhr läuft danach weiter. Du hörst die Restzeit."))
                 } icon: { Image(systemName: "flag.checkered") }
-                    .font(.system(.subheadline, design: .serif))
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .opacity(0.85)
                 if model.records.plank > 0 && step.effect == .plank {
@@ -238,10 +238,14 @@ private struct RoutineReadyStage: View {
                     .font(.subheadline.weight(.medium))
                     .multilineTextAlignment(.center)
                     .opacity(0.9)
-                Label { Text(verbatim: tr("Sit or lie down – never in water or while driving.", "Im Sitzen oder Liegen – nie im Wasser oder am Steuer."))
+                Label {
+                    Text(verbatim: tr("Sit or lie down – never in water or while driving. If you feel dizzy or unwell, stop and breathe normally.",
+                                      "Im Sitzen oder Liegen – nie im Wasser oder am Steuer. Wird dir schwindelig oder unwohl: aufhören und normal atmen."))
+                        .fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "exclamationmark.shield") }
                     .font(.footnote)
-                    .opacity(0.75)
+                    .multilineTextAlignment(.center)
+                    .opacity(0.85)
             }
         case .prayer:
             VStack(spacing: 8) {
@@ -268,7 +272,7 @@ private struct RoutineReadyStage: View {
             }
         case .check:
             Text(verbatim: tr("Maria keeps the time – tap Done when you’re finished.", "Maria misst die Zeit – tipp auf Erledigt, wenn du fertig bist."))
-                .font(.system(.subheadline, design: .serif))
+                .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .opacity(0.8)
         }
@@ -348,7 +352,7 @@ private struct RoutineRunningStage: View {
                 SessionHeroDigits(text: TimeCode.clock(model.stepElapsed), template: "00:00", colors: palette.digits,
                                   glow: palette.accent, countsDown: false)
                 Text(verbatim: tr("Maria keeps the time – tap Done when you’re finished.", "Maria misst die Zeit – tipp auf Erledigt, wenn du fertig bist."))
-                    .font(.system(.subheadline, design: .serif))
+                    .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .opacity(0.8)
             }
@@ -455,6 +459,13 @@ private struct RoutineBreathingStage: View {
                                   glow: palette.accent, countsDown: false,
                                   accessibilityText: tr("Holding \(TimeCode.clock(model.blockElapsed))", "Halten \(TimeCode.clock(model.blockElapsed))"))
                 word(tr("Breathe out – and hold. Tap Breathe when you need air.", "Ausatmen – und halten. Tipp auf Atmen, wenn du Luft brauchst."))
+                // The way out is the big button – said plainly, in small type.
+                Label { Text(verbatim: tr("Unwell? Tap Breathe and breathe normally.", "Unwohl? Tipp auf Atmen und atme normal.")) } icon: {
+                    Image(systemName: "exclamationmark.shield")
+                }
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .opacity(0.8)
             case .recovery?:
                 let duration = model.blockDuration ?? 20
                 let seconds = model.blockElapsed
@@ -624,7 +635,7 @@ private struct PrayerByHeart: View {
         VStack(spacing: 10) {
             Label { Text(verbatim: part.spoken ? tr("Your turn", "Jetzt du") : tr("By heart – your turn", "Auswendig – jetzt du"))
             } icon: { Image(systemName: "bell.fill") }
-                .font(.system(.title3, design: .serif).weight(.medium))
+                .font(.title3.weight(.medium))
             SessionHeroDigits(text: TimeCode.clock(left.rounded(.up)), template: RoutineClockText.template(part.seconds),
                               colors: palette.digits, glow: palette.accent,
                               accessibilityText: tr("\(TimeCode.clock(left.rounded(.up))) left", "noch \(TimeCode.clock(left.rounded(.up)))"))
@@ -664,7 +675,7 @@ struct RoutineAudioPanel: View {
                 .animation(.easeInOut(duration: 0.6), value: model.audioLine)
             if isGap {
                 Text(verbatim: tr("Now you – say it out loud.", "Jetzt du – sag es laut."))
-                    .font(.system(.headline, design: .serif))
+                    .font(.headline)
                     .opacity(0.85)
             }
             let detailText = detail(a)
@@ -737,7 +748,7 @@ private struct RoutineDoneStage: View {
                                   accessibilityText: tr("Took \(TimeCode.clock(moment.seconds))", "Dauer \(TimeCode.clock(moment.seconds))"))
                 if !moment.line.isEmpty {
                     Text(verbatim: moment.line)
-                        .font(.system(.title3, design: .serif).weight(.semibold))
+                        .font(.title3.weight(.semibold))
                         .multilineTextAlignment(.center)
                 }
                 VStack(spacing: 8) {

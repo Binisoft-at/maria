@@ -46,7 +46,7 @@ struct RoutineView: View {
         .confirmationDialog(Text(verbatim: model.routine.endQuestion), isPresented: $showEndConfirm, titleVisibility: .visible) {
             Button { model.finish(save: true) } label: { Text(verbatim: tr("End and save", "Beenden und speichern")) }
             Button(role: .destructive) { app.closeRoutine() } label: { Text(verbatim: tr("End without saving", "Beenden ohne Speichern")) }
-            Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
+            Button(role: .cancel) {} label: { Text(verbatim: backTitle) }
         } message: {
             Text(verbatim: endMessage)
         }
@@ -85,20 +85,39 @@ struct RoutineView: View {
 
     private var endTitle: String { model.routine.endTitle }
 
-    /// Read when the dialog opens – not tied to the once-a-second clock, so the screen doesn't redraw with it.
-    private var endMessage: String {
+    /// The neutral way back in the end dialog.
+    private var backTitle: String {
+        if model.routine.isPrayer { return tr("Back to the prayer", "Zurück zum Gebet") }
+        if model.routine.isIncantation { return tr("Back to the incantation", "Zurück zur Incantation") }
+        return tr("Back to the routine", "Zurück zur Routine")
+    }
+
+    /// Ending early: with no step done and under 30 seconds nothing could be saved, so it ends at once – no question
+    /// in between. Otherwise the dialog offers to save or discard. Read on the tap, not tied to the clock.
+    private func requestEnd() {
         let done = model.results.filter(\.isDone).count
         if done == 0 && model.activeSecondsNow < 30 {
-            return tr("Nothing is saved yet – no step done and under 30 seconds.", "Noch wird nichts gespeichert – kein Schritt erledigt und unter 30 Sekunden.")
+            app.closeRoutine()
+        } else {
+            showEndConfirm = true
         }
+    }
+
+    /// Read when the dialog opens – not tied to the once-a-second clock, so the screen doesn't redraw with it. No
+    /// streak talk; during breathing it adds what to do when dizzy.
+    private var endMessage: String {
+        let done = model.results.filter(\.isDone).count
+        let saved: String
         if model.routine.isPrayer {
-            return tr("Saved, the prayer counts for your streak.", "Gespeichert zählt das Gebet für deine Serie.")
+            saved = tr("Saved, the prayer appears in your journal.", "Gespeichert erscheint das Gebet in deinem Tagebuch.")
+        } else if model.routine.isIncantation {
+            saved = tr("Saved, it appears in your journal.", "Gespeichert erscheint sie in deinem Tagebuch.")
+        } else {
+            saved = tr("\(done) of \(model.steps.count) steps done. Saved, the morning appears in your journal.",
+                       "\(done) von \(model.steps.count) Schritten erledigt. Gespeichert erscheint der Morgen in deinem Tagebuch.")
         }
-        if model.routine.isIncantation {
-            return tr("Saved, it counts for its streak.", "Gespeichert zählt sie für ihre Serie.")
-        }
-        return tr("\(done) of \(model.steps.count) steps done. Saved, the morning counts for your streak.",
-                  "\(done) von \(model.steps.count) Schritten erledigt. Gespeichert zählt der Morgen für deine Serie.")
+        guard model.currentStep?.kind == .breathing else { return saved }
+        return saved + " " + tr("If you feel dizzy, stop and breathe normally.", "Wenn dir schwindelig ist: aufhören und normal atmen.")
     }
 
     /// "Add" on a left-out step: the routine keeps running in the mini player while you add the text.
@@ -128,7 +147,7 @@ struct RoutineView: View {
                 .padding(.top, 14)
                 .padding(.bottom, 6)
             captionLine(step)
-            RoutineControls(model: model) { showEndConfirm = true }
+            RoutineControls(model: model) { requestEnd() }
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
@@ -188,7 +207,7 @@ struct RoutineView: View {
                 }
             }
             Divider()
-            Button(role: .destructive) { showEndConfirm = true } label: {
+            Button(role: .destructive) { requestEnd() } label: {
                 Label { Text(verbatim: endTitle) } icon: { Image(systemName: "stop.fill") }
             }
         } label: {
@@ -232,7 +251,7 @@ struct RoutineView: View {
     private func captionLine(_ step: RoutineStep) -> some View {
         let shows = (step.kind == .timer || step.kind == .challenge) && model.stepState == .running && !model.caption.isEmpty
         Text(verbatim: shows ? model.caption : " ")
-            .font(.system(.title3, design: .serif))
+            .font(.title3)
             .italic()
             .multilineTextAlignment(.center)
             .lineLimit(2)
@@ -339,7 +358,7 @@ struct RoutineView: View {
                     .sessionDisplay(30, relativeTo: .title)
                     .multilineTextAlignment(.center)
                 Text(verbatim: message)
-                    .font(.system(.body, design: .serif))
+                    .font(.body)
                     .multilineTextAlignment(.center)
                     .opacity(0.8)
             }
