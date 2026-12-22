@@ -139,16 +139,25 @@ final class WatchSessionModel: Identifiable {
     private var clockElapsed: TimeInterval { accumulated + Date().timeIntervalSince(clockStart) }
 
     /// Wakes up exactly when something happens – the next bell or line, the next breath phase (haptic, chime, cue)
-    /// and, while the screen shows it, the next second of the clock. A silent 10-minute timer needs about 600
-    /// wake-ups with the screen on and almost none with the wrist down, instead of 2,400; nothing drifts because
-    /// everything is timed by the date.
+    /// and the next second of the clock (with the wrist down: the next change of the minutes shown). A silent
+    /// 10-minute timer needs about 600 wake-ups with the screen on and about ten with the wrist down, instead of
+    /// 2,400; nothing drifts because everything is timed by the date.
     private func scheduleNext() {
         timer?.invalidate()
         timer = nil
         guard running, !isPaused, !isFinished else { return }
         let now = min(timeline.duration, clockElapsed)
         var due = timeline.duration
-        if !lowPower { due = min(due, (now + 0.02).rounded(.down) + 1) }
+        if lowPower {
+            // Always-On shows rounded minutes (`TimeCode.minutes`): wake when the number shown changes – a silent
+            // timer has no other event to wake for, and its minutes would stand still until the end.
+            for left in [timeline.duration - now, timeline.segmentRemaining(at: now)] where left > 45 {
+                let shown = (left / 60).rounded()
+                due = min(due, now + left - max(45, (shown - 0.5) * 60) + 0.05)
+            }
+        } else {
+            due = min(due, (now + 0.02).rounded(.down) + 1)
+        }
         if nextEvent < timeline.events.count { due = min(due, timeline.events[nextEvent].time) }
         if let current = timeline.breath(at: now) {
             let state = current.pattern.state(at: current.elapsed)

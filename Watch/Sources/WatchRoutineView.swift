@@ -359,11 +359,20 @@ struct WatchRoutineView: View {
         }
     }
 
-    /// A step you just do (water, teeth …): its symbol is the hero, the note below, the time small.
+    /// A step you just do (water, teeth …): its symbol is the hero, the note below, the time small. A long note on
+    /// 40 / 41 mm gets a smaller symbol, then scrolls – it never runs under the title or the button.
     private func checkStep(_ step: RoutineStep) -> some View {
+        ViewThatFits(in: .vertical) {
+            checkContent(step, symbolSize: 42)
+            checkContent(step, symbolSize: 26)
+            ScrollView { checkContent(step, symbolSize: 26) }
+        }
+    }
+
+    private func checkContent(_ step: RoutineStep, symbolSize: CGFloat) -> some View {
         VStack(spacing: 3) {
             Image(systemName: step.symbol)
-                .font(.system(size: 42, weight: .semibold))
+                .font(.system(size: symbolSize, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
                 .accessibilityHidden(true)
             if let hint = model.emptyHint {

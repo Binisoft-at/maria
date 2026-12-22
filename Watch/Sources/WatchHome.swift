@@ -93,25 +93,28 @@ struct WatchNowCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Today's goal is met: the ring, and a short breather if you like.
+    /// Today's goal is met: the ring, and a short breather if you like. Laid out like the other cards (ring beside
+    /// the words) – a big ring on its own line pushed the button off the 40 mm screen.
     private var allDone: some View {
-        VStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: tr("DONE FOR TODAY", "FÜR HEUTE ERLEDIGT"))
                 .font(.caption2.weight(.semibold))
                 .opacity(0.75)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            GoalRing(fraction: 1, lineWidth: 6, tint: .green) {
-                Image(systemName: "checkmark")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(.green)
+            HStack(spacing: 8) {
+                GoalRing(fraction: 1, lineWidth: 4, tint: .green) {
+                    Image(systemName: "checkmark")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(.green)
+                }
+                .frame(width: 36, height: 36)
+                .accessibilityHidden(true)
+                Text(verbatim: tr("All done", "Alles erledigt"))
+                    .font(.title3.bold())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
-            .frame(width: 58, height: 58)
-            .accessibilityHidden(true)
-            Text(verbatim: tr("All done", "Alles erledigt"))
-                .font(.title3.bold())
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
             Text(verbatim: tr("\(Int(snapshot.todaySeconds / 60)) of \(goal) min today", "\(Int(snapshot.todaySeconds / 60)) von \(goal) Min. heute"))
                 .font(.footnote)
                 .opacity(0.85)
@@ -128,7 +131,7 @@ struct WatchNowCard: View {
             }
             .buttonStyle(.glass)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var eyebrow: String {
