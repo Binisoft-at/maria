@@ -16,6 +16,8 @@ enum ScreenshotDemo {
                 "[Stehen]\n# Dank\nDanke für diesen neuen Tag,\nfür die Ruhe der Nacht und den Atem am Morgen.\n\n# Bitte\nGib mir einen klaren Kopf und ein gütiges Herz\nfür alle, denen ich heute begegne.\n\n[Knien]\n# Stille\nIch bin da. Ich höre.\n\n[Stehen]\n# Segen\nSegne diesen Tag und alles, was er bringt."))
             if routine.steps[i].prayer.parts.count > 2 { routine.steps[i].prayer.parts[2].spoken = false }
         }
+        // New routines start with these two switched off (nothing to play yet) – the demo has content, so on.
+        if let i = routine.steps.firstIndex(where: { $0.id == "prayer" }) { routine.steps[i].isEnabled = true }
         if let i = routine.steps.firstIndex(where: { $0.id == "incantations" }), routine.steps[i].affirmations.isEmpty {
             routine.steps[i].affirmations.text = tr(
                 "I am strong, I am clear, I am ready.\nToday I choose courage over comfort.\nEvery breath gives me energy.\nI make this day count.",
@@ -23,6 +25,7 @@ enum ScreenshotDemo {
             routine.steps[i].affirmations.repeats = 3
             routine.steps[i].music = RoutineMusic(source: .soundscape, value: Soundscape.drone.rawValue, volume: 0.45)
         }
+        if let i = routine.steps.firstIndex(where: { $0.id == "incantations" }) { routine.steps[i].isEnabled = true }
         RoutineStore.shared.save(routine)
     }
 

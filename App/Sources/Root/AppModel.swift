@@ -3,12 +3,15 @@ import SwiftData
 import Observation
 import MariaCore
 
+/// Tabs on iPhone (Today · Rituals · Library · Journal · Search) and the Mac sidebar, which also lists Anchors –
+/// on iPhone they live inside the Library.
 enum MainTab: String, Hashable, CaseIterable {
-    case today, library, anchors, journal, search
+    case today, rituals, library, anchors, journal, search
 
     var title: String {
         switch self {
         case .today: return String(localized: "Today")
+        case .rituals: return tr("Rituals", "Rituale")
         case .library: return String(localized: "Library")
         case .anchors: return String(localized: "Anchors")
         case .journal: return String(localized: "Journal")
@@ -19,12 +22,29 @@ enum MainTab: String, Hashable, CaseIterable {
     var symbol: String {
         switch self {
         case .today: return "sun.horizon"
+        case .rituals: return "sunrise"
         case .library: return "square.stack"
         case .anchors: return "lifepreserver"
         case .journal: return "book.closed"
         case .search: return "magnifyingglass"
         }
     }
+}
+
+/// Screens pushed on the Rituals tab (maria://prayers, maria://incantations).
+enum RitualRoute: Hashable {
+    case prayers, incantations
+    /// One prayer or incantation of your lists, by routine id.
+    case prayer(String)
+    case incantation(String)
+}
+
+/// Screens pushed on the Library tab.
+enum LibraryRoute: Hashable {
+    /// "How are you right now?" – the anchors for hard moments.
+    case anchors
+    /// Every practice of one kind ("See all" on a shelf).
+    case kind(PracticeKind)
 }
 
 enum SheetRoute: Identifiable {
@@ -44,6 +64,7 @@ enum SheetRoute: Identifiable {
     /// Opens straight on the result (screenshots, "check in again" with the same answers).
     case checkInPreset(CheckInAnswers)
     case routineEditor
+    /// Kept for links from older builds and other screens; the lists themselves live on the Rituals tab now.
     case prayers
     case incantations
 
@@ -82,11 +103,19 @@ final class AppModel {
     /// The running morning routine (full screen on iPhone, a sheet on the Mac).
     var routine: RoutineRunModel?
     var isRoutinePresented = false
+    /// The running routine shrank to its pill (it keeps running); `restoreRoutine()` brings it back.
+    var isRoutineMinimized = false
+    /// The built-in library is in place (seeding runs in the background at launch): empty states can tell
+    /// "still loading" from "really empty".
+    var isLibraryReady = false
+    /// The Settings page to open when the Settings sheet appears (a "Set up the voice" button elsewhere).
+    var pendingSettingsPage: SettingsPage?
     var toast: String?
     /// A practice of your own waiting for "Delete" to be confirmed (RootView asks).
     var practicePendingDeletion: Practice?
     var libraryCollectionFilter: String?
     var todayPath = NavigationPath()
+    var ritualsPath = NavigationPath()
     var libraryPath = NavigationPath()
     var anchorsPath = NavigationPath()
     var journalPath = NavigationPath()
@@ -192,6 +221,66 @@ final class AppModel {
         routine = nil
     }
 
+    /// The routine's screen slides away; the run goes on and a pill above the tab bar brings it back.
+    func minimizeRoutine() {
+        guard routine != nil else { return }
+        isRoutineMinimized = true
+        isRoutinePresented = false
+    }
+
+    /// Brings a minimized routine back to full screen.
+    func restoreRoutine() {
+        guard routine != nil else { return }
+        isRoutineMinimized = false
+        presentRoutine()
+    }
+
+    // MARK: Navigation
+
+    /// Covers and sheets step aside so a tab can show what was asked for (a running session keeps going in its pill).
+    private func revealTabs() {
+        sheet = nil
+        if isPlayerPresented { isPlayerPresented = false }
+        if isRoutinePresented {
+            isRoutineMinimized = true
+            isRoutinePresented = false
+        }
+    }
+
+    /// The Rituals tab, optionally straight on the prayer or incantation list.
+    func openRituals(_ route: RitualRoute? = nil) {
+        revealTabs()
+        tab = .rituals
+        macSelection = .rituals
+        var path = NavigationPath()
+        if let route { path.append(route) }
+        ritualsPath = path
+    }
+
+    /// "How are you right now?" – inside the Library on iPhone, its own sidebar entry on the Mac.
+    func openAnchors() {
+        revealTabs()
+        #if os(macOS)
+        macSelection = .anchors
+        #else
+        tab = .library
+        var path = NavigationPath()
+        path.append(LibraryRoute.anchors)
+        libraryPath = path
+        #endif
+    }
+
+    func openJournal() {
+        tab = .journal
+        macSelection = .journal
+    }
+
+    /// Settings, optionally on one page (e.g. Voice from a "Set up the voice" button).
+    func openSettings(_ page: SettingsPage? = nil) {
+        pendingSettingsPage = page
+        present(.settings)
+    }
+
     func startPractice(externalID: String, context: ModelContext) {
         if let practice = LibraryService.practice(externalID: externalID, in: context) {
             play(practice, context: context)
@@ -202,7 +291,8 @@ final class AppModel {
     }
 
     // MARK: Deep links: maria://play/<id>, maria://breathe, maria://timer, maria://import, maria://focus,
-    // maria://routine, maria://routine/edit, maria://routine/<prayer id>, maria://prayers
+    // maria://routine, maria://routine/edit, maria://routine/<prayer id>, maria://prayers, maria://incantations,
+    // maria://rituals, maria://anchors, maria://settings
 
     func handle(url: URL, context: ModelContext) {
         if ContentPack.canOpen(url) {
@@ -227,7 +317,9 @@ final class AppModel {
                 focus.start()
                 show(tr("Focus block started – Maria calls you for the break.", "Fokusblock gestartet – Maria ruft dich zur Pause."))
             }
-        case "journal": tab = .journal; macSelection = .journal
+        case "journal":
+            revealTabs()
+            openJournal()
         case "routine":
             if rest.first == "edit" {
                 present(.routineEditor)
@@ -236,8 +328,11 @@ final class AppModel {
             } else {
                 startRoutine(context: context)
             }
-        case "prayers": present(.prayers)
-        case "incantations": present(.incantations)
+        case "prayers": openRituals(.prayers)
+        case "incantations": openRituals(.incantations)
+        case "rituals": openRituals()
+        case "anchors": openAnchors()
+        case "settings": openSettings()
         default: break
         }
     }
@@ -245,6 +340,15 @@ final class AppModel {
     /// Opens a sheet from a deep link, Siri or a notification. A sheet can't appear over the full-screen
     /// player, so a running session shrinks to its pill first (it keeps playing).
     func present(_ route: SheetRoute) {
+        if isRoutinePresented {
+            // The same for a running routine: it shrinks to its pill and goes on.
+            isRoutineMinimized = true
+            isRoutinePresented = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+                self?.sheet = route
+            }
+            return
+        }
         guard isPlayerPresented else {
             sheet = route
             return

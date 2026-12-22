@@ -38,6 +38,7 @@ struct FocusCycleCard: View {
                         Haptics.play(.medium)
                     } label: {
                         Label("Start block \(focus.nextBlock)", systemImage: "play.fill").font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(palette.middle)
@@ -45,7 +46,7 @@ struct FocusCycleCard: View {
                 case .working(let ends, _):
                     let remaining = max(0, ends.timeIntervalSince(now))
                     Text(TimeCode.clock(remaining))
-                        .font(.timer(34, weight: .medium))
+                        .timerFont(34, weight: .medium)
                         .contentTransition(.numericText(countsDown: true))
                     Text(focus.dueBreakIsLong ? "Then the long Ultra-Rest · 16 min" : "Then a short Ultra-Rest · 8 min")
                         .font(.footnote).foregroundStyle(.secondary)

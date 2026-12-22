@@ -79,8 +79,6 @@ struct PracticeEditorView: View {
         }
     }
 
-    private var warnings: [PracticeWarning] { PracticeValidator.warnings(for: spec) }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -244,13 +242,7 @@ struct PracticeEditorView: View {
                     }
                 }
 
-                if !warnings.isEmpty {
-                    Section("Check") {
-                        ForEach(warnings, id: \.message) { w in
-                            Label(w.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
-                        }
-                    }
-                }
+                EditorWarnings(spec: spec)
             }
             .formStyle(.grouped)
             .navigationTitle(practice == nil ? "New \(spec.kind.title)" : "Edit")
@@ -543,6 +535,22 @@ struct CollectionEditorView: View {
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+/// The validator's notes on the draft – checked once per change, not once per use.
+private struct EditorWarnings: View {
+    let spec: PracticeSpec
+
+    var body: some View {
+        let warnings = PracticeValidator.warnings(for: spec)
+        if !warnings.isEmpty {
+            Section("Check") {
+                ForEach(warnings, id: \.message) { w in
+                    Label(w.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
                 }
             }
         }

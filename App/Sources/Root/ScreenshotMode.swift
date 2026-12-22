@@ -37,12 +37,18 @@ enum ScreenshotMode {
             app.tab = .library
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             if let p = practice("relax-478") { app.libraryPath.append(p) }
-        case "anchors": app.tab = .anchors
+        case "anchors": app.openAnchors()
+        case "rituals":
+            fillDemoRoutine()
+            fillDemoPrayers()
+            ScreenshotDemo.fillIncantations()
+            app.openRituals()
         case "journal": app.tab = .journal
         case "search": app.tab = .search
         case "import": app.sheet = .aiPrompt(.fromDocument)
         case "breathe": app.sheet = .breathe
         case "settings": app.sheet = .settings
+        case "settings-voice": app.openSettings(.voice)
         case "checkin": app.sheet = .checkIn
         case "checkin-result":
             app.sheet = .checkInPreset(CheckInAnswers(energy: 5, pleasantness: 2, mind: [.racing, .worried], body: [.tense, .shallowBreath], need: .calm, minutes: 5))
@@ -90,10 +96,10 @@ enum ScreenshotMode {
             app.sheet = .routineEditor
         case "prayers":
             fillDemoPrayers()
-            app.sheet = .prayers
+            app.openRituals(.prayers)
         case "incantations":
             ScreenshotDemo.fillIncantations()
-            app.sheet = .incantations
+            app.openRituals(.incantations)
         case "prayer-run":
             fillDemoPrayers()
             if let first = RoutineStore.shared.prayers.first {

@@ -2,24 +2,22 @@ import SwiftUI
 import SwiftData
 import MariaCore
 
-/// The morning routine on Today: streak, done-today seal, the steps at a glance, Start and Edit.
+/// The morning routine on the Rituals tab: streak, done-today seal, the steps at a glance, what still needs
+/// content, Start and Edit. Done-today and the streak come from the journal digest (no query of its own).
 struct RoutineCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query private var logs: [SessionLog]
-
-    init() {
-        let id = Routine.logID(Routine.morningID)
-        _logs = Query(filter: #Predicate<SessionLog> { $0.practiceExternalID == id && $0.completed },
-                      sort: \SessionLog.startedAt, order: .reverse)
-    }
 
     var body: some View {
         let routine = RoutineStore.shared.morning
-        let steps = routine.activeSteps
-        let streak = Insights.currentStreak(days: Set(logs.map(\.startedAt)))
-        let doneToday = logs.first.map { Calendar.current.isDateInToday($0.startedAt) } ?? false
-        let running = app.routine?.isActive == true
+        // As it will run: a prayer step linked to your prayer list carries that prayer's text only here.
+        let resolved = RoutineStore.shared.resolved(routine)
+        let steps = resolved.activeSteps
+        let digest = JournalStats.shared.digest
+        let streak = digest.routineStreak(routine.logID)
+        let doneToday = digest.isDoneToday(routine.logID)
+        let running = app.routine?.routine.id == routine.id && app.routine?.isActive == true
+        let missing = resolved.stepsNeedingContent
 
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
@@ -28,11 +26,18 @@ struct RoutineCard: View {
                         .eyebrowStyle()
                         .opacity(0.8)
                     Text(verbatim: headline(doneToday: doneToday, running: running))
-                        .font(.display(28))
+                        .displayFont(28)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: subtitle(steps: steps, routine: routine))
+                    Text(verbatim: subtitle(steps: steps, routine: resolved))
                         .font(.subheadline)
                         .opacity(0.8)
+                    if routine.reminder.isEnabled, let time = reminderTime(routine.reminder) {
+                        Label { Text(verbatim: tr("Wake-up at \(time)", "Wecken um \(time)")) } icon: {
+                            Image(systemName: "alarm")
+                        }
+                        .font(.caption.weight(.medium))
+                        .opacity(0.75)
+                    }
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 8) {
@@ -45,21 +50,7 @@ struct RoutineCard: View {
                             .accessibilityLabel(Text(verbatim: tr("Done today", "Heute erledigt")))
                     }
                     if streak > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: "flame.fill")
-                                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFE29A), Color(hex: 0xFF7A3D)], startPoint: .top, endPoint: .bottom))
-                            Text(verbatim: "\(streak)")
-                                .font(.timer(17, weight: .semibold))
-                                .monospacedDigit()
-                                // A new day in the streak counts up instead of jumping.
-                                .contentTransition(.numericText(value: Double(streak)))
-                                .animation(.snappy, value: streak)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Capsule().fill(.black.opacity(0.22)))
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: streak == 1 ? tr("Streak: 1 day", "Serie: 1 Tag") : tr("Streak: \(streak) days", "Serie: \(streak) Tage")))
+                        StreakBadge(streak: streak)
                     }
                 }
             }
@@ -69,7 +60,8 @@ struct RoutineCard: View {
                         Image(systemName: step.symbol)
                             .font(.system(size: 13, weight: .semibold))
                             .frame(width: 30, height: 30)
-                            .background(Circle().fill(.white.opacity(0.16)))
+                            .background(Circle().fill(.white.opacity(step.isEmpty ? 0.06 : 0.16)))
+                            .opacity(step.isEmpty ? 0.5 : 1)
                             .accessibilityHidden(true)
                     }
                     if steps.count > 9 {
@@ -79,12 +71,35 @@ struct RoutineCard: View {
                     }
                 }
             }
+            if !missing.isEmpty {
+                // A switched-on step with nothing to play (a prayer without text, incantations without audio):
+                // one tap to the editor instead of a silent tick during the run.
+                Button { app.sheet = .routineEditor } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.circle.fill")
+                        Text(verbatim: missing.count == 1
+                             ? tr("“\(missing[0].displayTitle)” has nothing to play yet", "„\(missing[0].displayTitle)“ hat noch keinen Inhalt")
+                             : tr("\(missing.count) steps have nothing to play yet", "\(missing.count) Schritte haben noch keinen Inhalt"))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 4)
+                        Text(verbatim: tr("Set up", "Einrichten")).fontWeight(.semibold)
+                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                    }
+                    .font(.footnote)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(.black.opacity(0.25)))
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+            }
             HStack(spacing: 10) {
                 Button {
                     app.startRoutine(context: context)
                 } label: {
                     Label { Text(verbatim: startTitle(doneToday: doneToday, running: running)) } icon: {
-                        Image(systemName: running ? "arrow.uturn.forward" : "play.fill")
+                        Image(systemName: running ? "arrow.up.forward" : "play.fill")
                     }
                     .font(.headline)
                     .lineLimit(1)
@@ -93,6 +108,7 @@ struct RoutineCard: View {
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Color(hex: 0xC8553D))
+                .disabled(steps.isEmpty)
                 Button {
                     app.sheet = .routineEditor
                 } label: {
@@ -108,9 +124,14 @@ struct RoutineCard: View {
         .foregroundStyle(.white)
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .background { SunriseSurface() }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .shadow(color: Color(hex: 0xC8553D).opacity(0.25), radius: 18, y: 10)
+        .background {
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .fill(Color(hex: 0xC8553D))
+                .shadow(color: Color(hex: 0xC8553D).opacity(0.25), radius: 18, y: 10)
+        }
         .environment(\.colorScheme, .dark)
     }
 
@@ -127,18 +148,112 @@ struct RoutineCard: View {
                 : tr("All steps are switched off – turn some on in the editor.", "Alle Schritte sind ausgeschaltet – schalte im Editor welche ein.")
         }
         let count = steps.count == 1 ? tr("1 step", "1 Schritt") : tr("\(steps.count) steps", "\(steps.count) Schritte")
-        // A prayer step linked to your prayer list counts with that prayer's length.
-        return count + " · ≈ " + TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds)
+        // `routine` is already resolved: a prayer step linked to your prayer list counts with that prayer's length.
+        return count + " · ≈ " + TimeCode.minutes(routine.estimatedSeconds)
     }
 
     private func startTitle(doneToday: Bool, running: Bool) -> String {
         if running { return tr("Continue", "Weiter") }
         return doneToday ? tr("Again", "Nochmal") : tr("Start", "Starten")
     }
+
+    private func reminderTime(_ reminder: RoutineReminder) -> String? {
+        Calendar.current.date(bySettingHour: reminder.hour, minute: reminder.minute, second: 0, of: Date())?
+            .formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// The morning routine as one line (Today, when the big card shows something else): sunrise glyph, status,
+/// streak, Start.
+struct RoutineRow: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    let routine: Routine
+
+    var body: some View {
+        let digest = JournalStats.shared.digest
+        let doneToday = digest.isDoneToday(routine.logID)
+        let streak = digest.routineStreak(routine.logID)
+        let running = app.routine?.routine.id == routine.id && app.routine?.isActive == true
+        HStack(spacing: 14) {
+            Button { app.openRituals() } label: {
+                HStack(spacing: 14) {
+                    ZStack {
+                        SunriseSurface()
+                        Image(systemName: doneToday ? "checkmark" : "sunrise.fill")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 48, height: 48)
+                    .clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: routine.displayTitle)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        Text(verbatim: running ? tr("In progress", "Läuft gerade")
+                             : doneToday ? tr("Done today", "Heute erledigt")
+                             : tr("\(routine.activeSteps.count) steps · ≈ \(TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds))",
+                                  "\(routine.activeSteps.count) Schritte · ≈ \(TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds))"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if streak > 0 {
+                        Label { Text(verbatim: "\(streak)").monospacedDigit() } icon: { Image(systemName: "flame.fill").foregroundStyle(.orange) }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .accessibilityLabel(Text(verbatim: streak == 1 ? tr("Streak: 1 day", "Serie: 1 Tag") : tr("Streak: \(streak) days", "Serie: \(streak) Tage")))
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(verbatim: tr("Opens your rituals", "Öffnet deine Rituale")))
+            Button {
+                app.startRoutine(context: context)
+            } label: {
+                Image(systemName: running ? "arrow.up.forward" : (doneToday ? "arrow.counterclockwise" : "play.fill"))
+                    .font(.subheadline.weight(.semibold))
+                    .frame(width: 40, height: 40)
+            }
+            .buttonStyle(.glassProminent)
+            .buttonBorderShape(.circle)
+            .tint(Color(hex: 0xC8553D))
+            .accessibilityLabel(Text(verbatim: running ? tr("Continue the routine", "Routine fortsetzen")
+                                     : doneToday ? tr("Start the routine again", "Routine nochmal starten")
+                                     : tr("Start the routine", "Routine starten")))
+        }
+        .padding(12)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// Days in a row as a small flame capsule (on dark surfaces).
+struct StreakBadge: View {
+    let streak: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "flame.fill")
+                .foregroundStyle(LinearGradient(colors: [Color(hex: 0xFFE29A), Color(hex: 0xFF7A3D)], startPoint: .top, endPoint: .bottom))
+            Text(verbatim: "\(streak)")
+                .timerFont(17, weight: .semibold)
+                // A new day in the streak counts up instead of jumping.
+                .contentTransition(.numericText(value: Double(streak)))
+                .animation(.snappy, value: streak)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Capsule().fill(.black.opacity(0.22)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: streak == 1 ? tr("Streak: 1 day", "Serie: 1 Tag") : tr("Streak: \(streak) days", "Serie: \(streak) Tage")))
+    }
 }
 
 /// A still sunrise: deep blue night giving way to ember and gold, with a soft sun low on the right.
-private struct SunriseSurface: View {
+struct SunriseSurface: View {
     private static let points: [SIMD2<Float>] = [
         SIMD2<Float>(0, 0), SIMD2<Float>(0.5, 0), SIMD2<Float>(1, 0),
         SIMD2<Float>(0, 0.5), SIMD2<Float>(0.55, 0.45), SIMD2<Float>(1, 0.5),

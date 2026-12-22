@@ -35,20 +35,14 @@ extension RoutineAudio {
 struct IncantationListView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query private var todayLogs: [SessionLog]
     @State private var isImporting = false
     @State private var importError: String?
     @State private var openIncantation: String?
     @State private var pendingDelete: Routine?
 
-    init() {
-        let start = Calendar.current.startOfDay(for: .now)
-        _todayLogs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= start && $0.completed })
-    }
-
     var body: some View {
         let incantations = RoutineStore.shared.incantations
-        let done = Set(todayLogs.map(\.practiceExternalID))
+        let done = JournalStats.shared.digest.doneToday
         Form {
             if incantations.isEmpty {
                 Section {
@@ -57,7 +51,7 @@ struct IncantationListView: View {
                             .font(.largeTitle)
                             .foregroundStyle(Color.accentColor)
                         Text(verbatim: tr("Your incantations", "Deine Incantations"))
-                            .font(.display(26))
+                            .displayFont(26)
                         Text(verbatim: tr("Add your recordings – each one plays on its own, here and on your watch.",
                                           "Füg deine Aufnahmen hinzu – jede spielt für sich, hier und auf deiner Watch."))
                             .foregroundStyle(.secondary)
@@ -125,7 +119,7 @@ struct IncantationListView: View {
             } label: { Text(verbatim: tr("Delete", "Löschen")) }
             Button(role: .cancel) { pendingDelete = nil } label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
         } message: {
-            Text(verbatim: tr("Your journal entries stay.", "Deine Journal-Einträge bleiben."))
+            Text(verbatim: tr("Your journal entries stay.", "Deine Tagebuch-Einträge bleiben."))
         }
     }
 
@@ -173,24 +167,34 @@ struct IncantationListView: View {
             importError = error.localizedDescription
         case .success(let urls):
             Task { @MainActor in
-                var files: [RoutineAudioFile] = []
-                for url in urls {
-                    do {
-                        let name = try RoutineAudio.importFile(from: url)
-                        let seconds = await RoutineAudio.duration(of: RoutineAudio.url(name))
-                        let title = RoutineAudio.title(fromFileName: url.deletingPathExtension().lastPathComponent)
-                        files.append(RoutineAudioFile(id: name, title: title, seconds: seconds))
-                    } catch {
-                        importError = error.localizedDescription
-                    }
-                }
-                guard !files.isEmpty else { return }
-                importError = nil
-                RoutineStore.shared.importIncantations(files)
-                app.show(files.count == 1 ? tr("1 incantation added", "1 Incantation hinzugefügt")
-                                          : tr("\(files.count) incantations added", "\(files.count) Incantations hinzugefügt"))
+                importError = await IncantationImport.add(urls, app: app)
             }
         }
+    }
+}
+
+/// Recordings from Files become incantations (the list here and the Add menu on the Rituals tab).
+@MainActor
+enum IncantationImport {
+    /// Copies the recordings into the app and adds one incantation each. Returns the last error, if any.
+    static func add(_ urls: [URL], app: AppModel) async -> String? {
+        var files: [RoutineAudioFile] = []
+        var failure: String?
+        for url in urls {
+            do {
+                let name = try RoutineAudio.importFile(from: url)
+                let seconds = await RoutineAudio.duration(of: RoutineAudio.url(name))
+                let title = RoutineAudio.title(fromFileName: url.deletingPathExtension().lastPathComponent)
+                files.append(RoutineAudioFile(id: name, title: title, seconds: seconds))
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        guard !files.isEmpty else { return failure }
+        RoutineStore.shared.importIncantations(files)
+        app.show(files.count == 1 ? tr("1 incantation added", "1 Incantation hinzugefügt")
+                                  : tr("\(files.count) incantations added", "\(files.count) Incantations hinzugefügt"))
+        return nil
     }
 }
 
@@ -259,20 +263,16 @@ struct IncantationEditorView: View {
 struct IncantationsCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query private var todayLogs: [SessionLog]
-
-    init(day: Date = .now) {
-        let start = Calendar.current.startOfDay(for: day)
-        _todayLogs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= start && $0.completed })
-    }
+    /// The day on screen (Today's clock); done-today comes from the journal digest, which starts over at midnight.
+    var day: Date = .now
 
     var body: some View {
         let incantations = RoutineStore.shared.incantations.filter { RoutineStore.shared.isPlayable($0) }
         if !incantations.isEmpty {
-            let done = Set(todayLogs.map(\.practiceExternalID))
+            let done = JournalStats.shared.digest.doneToday
             RitualRail(title: tr("Incantations", "Incantations"), items: incantations,
                        done: incantations.filter { done.contains($0.logID) }.count,
-                       onAll: { app.sheet = .incantations }) { incantation in
+                       onAll: { app.openRituals(.incantations) }) { incantation in
                 RitualCapsule(title: incantation.displayTitle, seconds: incantation.estimatedSeconds,
                               done: done.contains(incantation.logID), isNext: false, tint: Color(hex: 0xC8553D),
                               isVisible: !app.isRoutinePresented) {

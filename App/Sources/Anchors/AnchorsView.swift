@@ -9,6 +9,8 @@ struct AnchorsView: View {
     @Query(sort: \Situation.sortIndex) private var situations: [Situation]
     /// An anchor of your own waiting for the delete confirmation (built-in ones are only hidden).
     @State private var situationToDelete: Situation?
+    /// Pushed inside the Library (iPhone): the Library's stack already knows where practices and anchors go.
+    var embedded = false
 
     var body: some View {
         ScrollView {
@@ -16,8 +18,9 @@ struct AnchorsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Anchors").eyebrowStyle().foregroundStyle(.secondary)
                     Text("How are you\nright now?")
-                        .font(.display(36))
+                        .displayFont(36)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text("Pick what’s going on. Maria plays what helps – calm or motivating, in the voice you like.")
                         .font(.system(.body, design: .serif))
                         .foregroundStyle(.secondary)
@@ -66,8 +69,7 @@ struct AnchorsView: View {
         .background(alignment: .top) { AmbientAura(palette: .ember, height: 380) }
         .navigationTitle("Anchors")
         .inlineNavigationTitle()
-        .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
-        .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
+        .modifier(AnchorDestinations(isOn: !embedded))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { app.sheet = .newSituation } label: { Image(systemName: "plus") }
@@ -114,36 +116,63 @@ struct AnchorsView: View {
     }
 }
 
+/// Where anchors and practices go – declared once per navigation stack.
+private struct AnchorDestinations: ViewModifier {
+    let isOn: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
+                .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
+        } else {
+            content
+        }
+    }
+}
+
 struct SituationCard: View {
     let situation: Situation
 
     var body: some View {
         let count = situation.practiceList.count
-        ZStack(alignment: .bottomLeading) {
-            PracticeArt(seed: situation.artSeed, palette: situation.palette, motif: .waves)
-            LinearGradient(colors: [.black.opacity(0), .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: situation.symbol)
-                    .font(.body.weight(.medium))
-                    .frame(width: 38, height: 38)
-                    .glassEffect(.clear, in: .circle)
-                Spacer(minLength: 8)
-                Text(situation.title)
-                    .font(.display(20))
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-                    .minimumScaleFactor(0.85)
-                Text(count == 1 ? "1 practice" : "\(count) practices")
-                    .font(.caption.weight(.medium))
-                    .opacity(0.85)
-            }
-            .foregroundStyle(.white)
-            .padding(16)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(situation.title)
+                .displayFont(20)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .minimumScaleFactor(0.85)
+            Text(count == 1 ? "1 practice" : "\(count) practices")
+                .font(.caption.weight(.medium))
+                .opacity(0.85)
         }
-        .frame(height: 200)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .padding(.top, 46)
+        .frame(minHeight: 200, alignment: .bottomLeading)
+        .overlay(alignment: .topLeading) {
+            Image(systemName: situation.symbol)
+                .font(.body.weight(.medium))
+                .frame(width: 38, height: 38)
+                .glassEffect(.clear, in: .circle)
+                .padding(16)
+        }
+        .foregroundStyle(.white)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .background {
+            ZStack {
+                PracticeArt(seed: situation.artSeed, palette: situation.palette, motif: .waves)
+                LinearGradient(colors: [.black.opacity(0), .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: situation.palette.top.opacity(0.22), radius: 12, y: 7)
+        .background {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(situation.palette.bottom)
+                .shadow(color: situation.palette.top.opacity(0.22), radius: 12, y: 7)
+        }
         .accessibilityElement(children: .combine)
     }
 }
@@ -166,7 +195,7 @@ struct SituationDetailView: View {
                             .font(.title3)
                             .frame(width: 44, height: 44)
                             .glassEffect(.clear, in: .circle)
-                        Text(situation.title).font(.display(32)).fixedSize(horizontal: false, vertical: true)
+                        Text(situation.title).displayFont(32).fixedSize(horizontal: false, vertical: true)
                         if !situation.detail.isEmpty {
                             Text(situation.detail).font(.system(.headline, design: .serif)).opacity(0.88)
                         }
@@ -188,7 +217,7 @@ struct SituationDetailView: View {
                     .pickerStyle(.segmented)
                 }
 
-                ShelfHeader(title: String(localized: "What helps"), subtitle: String(localized: "Shortest first"))
+                SectionHeader(title: String(localized: "What helps"), subtitle: String(localized: "Shortest first"))
                 ForEach(situation.practiceList) { practice in
                     HStack {
                         NavigationLink(value: practice) {
@@ -202,6 +231,7 @@ struct SituationDetailView: View {
                         } label: {
                             Image(systemName: "play.fill").frame(width: 40, height: 40)
                         }
+                        .accessibilityLabel(Text(verbatim: tr("Start \(practice.title)", "\(practice.title) starten")))
                         .buttonStyle(.glassProminent)
                         .buttonBorderShape(.circle)
                         .tint(practice.palette.middle)

@@ -123,6 +123,10 @@ for appearance in light dark; do
   shoot "24-prayers-$appearance" 4 prayers
   shoot "25-prayer-run-$appearance" 5 prayer-run
   shoot "26-incantations-$appearance" 4 incantations
+  shoot "27-rituals-$appearance" 4 rituals
+  shoot "28-settings-voice-$appearance" 4 settings-voice
+  shoot "29-today-morning-$appearance" 4 today -MariaNow 07:30
+  shoot "30-today-evening-$appearance" 4 today -MariaNow 20:15
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

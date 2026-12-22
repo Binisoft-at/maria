@@ -151,7 +151,8 @@ struct CheckInView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Step \(step.rawValue + 1) of 5")
             Text(question)
-                .font(.display(30))
+                .displayFont(30)
+                .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)
             Text(detail)
                 .font(.system(.body, design: .serif))
@@ -165,7 +166,7 @@ struct CheckInView: View {
             header("How are you, really?", "Touch the spot that fits: up for more energy, right for more pleasant.")
             VStack(alignment: .leading, spacing: 2) {
                 Text(touchedPad ? quadrant.title : String(localized: "Somewhere here"))
-                    .font(.display(24))
+                    .displayFont(24)
                     .contentTransition(.opacity)
                 Text(touchedPad ? quadrant.examples : String(localized: "There is no wrong answer."))
                     .font(.subheadline)
@@ -229,6 +230,12 @@ struct CheckInView: View {
                     ChoiceTile(title: String(localized: "\(value) min"), detail: timeDetail(value), symbol: timeSymbol(value), isOn: minutes == value, tint: quadrant.palette.middle) {
                         minutes = value
                         Haptics.play(.selection)
+                        // The last question: a tap is the answer – straight on to the practice.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            guard step == .time, minutes == value else { return }
+                            computeResult()
+                            go(to: .result)
+                        }
                     }
                 }
             }
@@ -264,7 +271,7 @@ struct CheckInView: View {
                         .font(.eyebrow).tracking(1.4).textCase(.uppercase)
                         .foregroundStyle(.secondary)
                     Text(result.summary)
-                        .font(.display(28))
+                        .displayFont(28)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(result.insight)
                         .font(.system(.body, design: .serif))
@@ -276,10 +283,10 @@ struct CheckInView: View {
                         ArtCard(practice: practice, size: .regular) {
                             HStack(spacing: 12) {
                                 Button { begin(practice) } label: {
-                                    Label("Begin · \(pick.minutes) min", systemImage: "play.fill")
+                                    Label { Text(verbatim: tr("Start · \(pick.minutes) min", "Starten · \(pick.minutes) Min.")) } icon: { Image(systemName: "play.fill") }
                                         .font(.headline)
                                         .lineLimit(1)
-                                        .fixedSize()
+                                        .minimumScaleFactor(0.8)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 3)
                                 }
@@ -305,7 +312,17 @@ struct CheckInView: View {
                         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     }
                 } else {
-                    EmptyHint(symbol: "sparkles", title: "Nothing fitting in your library", message: "Restore the built-in practices in Settings, then check in again.", actionTitle: nil, action: nil)
+                    EmptyHint(symbol: "sparkles", title: "Nothing fitting in your library",
+                              message: LocalizedStringKey(tr("Bring the built-in practices back – Maria picks again right away.",
+                                                             "Hol die mitgelieferten Übungen zurück – Maria wählt sofort neu.")),
+                              actionTitle: "Restore built-ins") {
+                        for p in LibraryService.allPractices(in: context) where p.source == .builtIn {
+                            p.isArchived = false
+                        }
+                        LibraryService.seedIfNeeded(context, force: true)
+                        // Once the library query has the practices again.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { computeResult() }
+                    }
                 }
                 let others = result.alternatives.filter { findPractice($0.practiceID) != nil }
                 if !others.isEmpty {
@@ -688,7 +705,7 @@ struct CheckInCard: View {
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
                 .tint(recent.result.quadrant.palette.middle)
-                .accessibilityLabel("Begin \(pickTitle)")
+                .accessibilityLabel(Text(verbatim: tr("Start \(pickTitle)", "\(pickTitle) starten")))
             }
         }
         .padding(16)

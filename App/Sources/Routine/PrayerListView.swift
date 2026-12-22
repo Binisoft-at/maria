@@ -11,19 +11,13 @@ import MariaCore
 struct PrayerListView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query private var todayLogs: [SessionLog]
     @State private var showImport = false
     @State private var openPrayer: String?
     @State private var pendingDelete: Routine?
 
-    init() {
-        let start = Calendar.current.startOfDay(for: .now)
-        _todayLogs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= start && $0.completed })
-    }
-
     var body: some View {
         let prayers = RoutineStore.shared.prayers
-        let done = Set(todayLogs.map(\.practiceExternalID))
+        let done = JournalStats.shared.digest.doneToday
         Form {
             if prayers.isEmpty {
                 Section {
@@ -32,7 +26,7 @@ struct PrayerListView: View {
                             .font(.largeTitle)
                             .foregroundStyle(Color.accentColor)
                         Text(verbatim: tr("Your prayers", "Deine Gebete"))
-                            .font(.display(26))
+                            .displayFont(26)
                         Text(verbatim: tr("Paste your prayers as text – Maria splits them into parts with positions, reads them aloud and lets you mark what you know by heart.",
                                           "Füg deine Gebete als Text ein – Maria teilt sie in Teile mit Positionen, liest sie vor und du markierst, was du auswendig kannst."))
                             .foregroundStyle(.secondary)
@@ -106,7 +100,7 @@ struct PrayerListView: View {
             } label: { Text(verbatim: tr("Delete", "Löschen")) }
             Button(role: .cancel) { pendingDelete = nil } label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
         } message: {
-            Text(verbatim: tr("Your journal entries stay.", "Deine Journal-Einträge bleiben."))
+            Text(verbatim: tr("Your journal entries stay.", "Deine Tagebuch-Einträge bleiben."))
         }
     }
 
@@ -408,22 +402,17 @@ struct PrayerTextInput: View {
 struct PrayersCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
-    @Query private var todayLogs: [SessionLog]
-
-    /// `day`: Today passes its own clock, so "done today" starts over at midnight while the app stays open.
-    init(day: Date = .now) {
-        let start = Calendar.current.startOfDay(for: day)
-        _todayLogs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= start && $0.completed })
-    }
+    /// The day on screen (Today's clock); done-today comes from the journal digest, which starts over at midnight.
+    var day: Date = .now
 
     var body: some View {
         let prayers = RoutineStore.shared.prayers.filter { !($0.prayerStep?.prayer.parts.isEmpty ?? true) }
         if !prayers.isEmpty {
-            let done = Set(todayLogs.map(\.practiceExternalID))
+            let done = JournalStats.shared.digest.doneToday
             let next = prayers.first { !done.contains($0.logID) }?.id
             RitualRail(title: tr("Prayers", "Gebete"), items: prayers,
                        done: prayers.filter { done.contains($0.logID) }.count,
-                       onAll: { app.sheet = .prayers }) { prayer in
+                       onAll: { app.openRituals(.prayers) }) { prayer in
                 RitualCapsule(title: RitualCapsule.shortTitle(prayer.displayTitle), seconds: prayer.estimatedSeconds,
                               done: done.contains(prayer.logID), isNext: prayer.id == next, tint: Color.accentColor,
                               isVisible: !app.isRoutinePresented) {

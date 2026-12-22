@@ -2,51 +2,45 @@ import SwiftUI
 import SwiftData
 import MariaCore
 
+/// Today is a "Now" page: one card with the thing that fits this moment (Start right on it), your rituals, four
+/// quick starts, your rhythm – then what is planned and what you played lately. Favourites live in the Library.
 struct TodayView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Query(filter: #Predicate<Practice> { !$0.isArchived }, sort: \Practice.title) private var practices: [Practice]
+    @AppStorage(CheckInStore.key) private var lastCheckIn = Data()
     @State private var suggestionShift = 0
     /// The time the screen was last built for – moves on when the moment of the day or the day itself
     /// changes, so greeting, suggestions and today's minutes don't stay on yesterday after a night in the background.
-    @State private var now = Date()
+    @State private var now = TodayClock.now()
     @Namespace private var zoom
 
     var body: some View {
         let moment = DayMoment(date: now)
-        let suggestions = rankedSuggestions(for: moment)
+        let digest = JournalStats.shared.digest
+        let checkIn = CheckInStore.load(from: lastCheckIn)
+        let plan = TodayPlanner.plan(app: app, practices: practices, digest: digest, checkIn: checkIn, now: now, shift: suggestionShift)
         ScrollView {
-            // Four movements, each tight inside and with air between them: your rituals, this moment,
-            // your rhythm, your library.
-            VStack(alignment: .leading, spacing: 40) {
+            VStack(alignment: .leading, spacing: 30) {
                 header(moment)
-                VStack(alignment: .leading, spacing: 22) {
-                    RoutineCard()
-                    PrayersCard(day: now)
-                    IncantationsCard(day: now)
-                }
-                VStack(alignment: .leading, spacing: 18) {
-                    CheckInCard()
-                    if !suggestions.isEmpty {
-                        heroCard(suggestions[suggestionShift % suggestions.count], canShuffle: suggestions.count > 1)
+                if let hero = plan.now {
+                    nowCard(hero, plan: plan)
+                } else if practices.isEmpty && app.isLibraryReady {
+                    EmptyHint(symbol: "sparkles", title: "Your library is empty", message: "Restore the built-in practices or import your own from an AI.", actionTitle: "Restore built-ins") {
+                        LibraryService.seedIfNeeded(context, force: true)
                     }
-                    quickStarts
                 }
+                TodayRituals(day: now, heroIsRoutine: plan.now?.isRoutine == true)
+                quickTiles(checkIn: checkIn)
                 VStack(alignment: .leading, spacing: 14) {
-                    RhythmStrip(today: Calendar.current.startOfDay(for: now))
-                    FocusCycleCard()
-                }
-                VStack(alignment: .leading, spacing: 32) {
-                    upNext
-                    shelf(String(localized: "Favorites"), subtitle: String(localized: "The ones you come back to"), items: practices.filter(\.isFavorite))
-                    shelf(String(localized: "Recently played"), subtitle: nil, items: recent)
-                    if practices.isEmpty {
-                        EmptyHint(symbol: "sparkles", title: "Your library is empty", message: "Restore the built-in practices or import your own from an AI.", actionTitle: "Restore built-ins") {
-                            LibraryService.seedIfNeeded(context, force: true)
-                        }
+                    RhythmStrip()
+                    if showsFocusCycle {
+                        FocusCycleCard()
                     }
                 }
+                upNext
+                shelf(String(localized: "Recently played"), subtitle: nil, items: recent)
             }
             .padding(.horizontal, 20)
             .padding(.top, 6)
@@ -64,7 +58,7 @@ struct TodayView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) { CreateMenu() }
             ToolbarItem(placement: .primaryAction) {
-                Button { app.sheet = .settings } label: { Image(systemName: "gearshape") }
+                Button { app.openSettings() } label: { Image(systemName: "gearshape") }
                     .accessibilityLabel("Settings")
             }
         }
@@ -81,23 +75,32 @@ struct TodayView: View {
     }
 
     private func refreshClock() {
-        let fresh = Date()
+        let fresh = TodayClock.now()
         if DayMoment(date: fresh) != DayMoment(date: now) || !Calendar.current.isDate(fresh, inSameDayAs: now) {
             now = fresh
+            JournalStats.shared.refreshIfNewDay()
         }
+    }
+
+    /// The focus cycle has its card while it runs, or when focus and breaks are what you came for.
+    private var showsFocusCycle: Bool {
+        if app.focus.state != .idle { return true }
+        let goals = UserGoal.saved
+        return goals.contains(.focus) || goals.contains(.breaks)
     }
 
     // MARK: Header
 
     private func header(_ moment: DayMoment) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 .eyebrowStyle()
                 .foregroundStyle(.secondary)
-            Text("\(moment.greeting).")
-                .font(.display(36))
-            Text(moment.invitation)
-                .font(.display(24, weight: .regular))
+            Text(verbatim: "\(moment.greeting).")
+                .displayFont(34)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: moment.invitation)
+                .displayFont(20, weight: .regular)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -105,115 +108,107 @@ struct TodayView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: Suggestion
+    // MARK: Now
 
-    /// Best practices for this moment: a due break first, then the moment's kinds and your goals,
-    /// favourites and priority up, things you already did today down.
-    private func rankedSuggestions(for moment: DayMoment) -> [Practice] {
-        if case .breakDue = app.focus.state, let id = app.focus.dueBreakPracticeID,
-           let due = practices.first(where: { $0.externalID == id }) {
-            return [due] + practices.filter { $0.kind == .breakProtocol && $0 !== due }
+    @ViewBuilder
+    private func nowCard(_ hero: StartAction, plan: TodayPlanner.Plan) -> some View {
+        let card: NowCard = {
+            if hero.isRoutine, case .routine = hero.target {
+                return NowCard(action: hero, secondaryTitle: tr("Edit", "Bearbeiten"), secondarySymbol: "slider.horizontal.3",
+                               secondary: { app.sheet = .routineEditor })
+            }
+            if plan.fromCheckIn {
+                return NowCard(action: hero, secondaryTitle: tr("Check in again", "Neu einchecken"), secondarySymbol: "heart.text.square",
+                               secondary: { app.sheet = .checkIn }, open: openAction(for: hero))
+            }
+            if plan.canShuffle {
+                return NowCard(action: hero, secondaryTitle: tr("Something else", "Etwas anderes"), secondarySymbol: "arrow.triangle.2.circlepath",
+                               secondary: {
+                                   withAnimation(.snappy) { suggestionShift += 1 }
+                                   Haptics.play(.selection)
+                               }, open: openAction(for: hero))
+            }
+            return NowCard(action: hero, open: openAction(for: hero))
+        }()
+        Group {
+            if let practice = hero.practice {
+                card
+                    .zoomSource(id: practice.persistentModelID, in: zoom)
+                    .contextMenu { PracticeContextMenu(practice: practice) }
+            } else {
+                card
+            }
         }
-        let goalKinds = Set(UserGoal.saved.flatMap(\.kinds))
-        let today = Calendar.current.startOfDay(for: now)
-        func score(_ p: Practice) -> Double {
-            var s = 0.0
-            if let index = moment.suggestedKinds.firstIndex(of: p.kind) { s += Double(4 - min(index, 3)) * 1.5 }
-            if goalKinds.contains(p.kind) { s += 2 }
-            if p.isFavorite { s += 1.5 }
-            s += Double(p.priority) * 0.5
-            if let last = p.lastPlayedAt, last >= today { s -= 3 }
-            return s
-        }
-        // Each practice scored once (not twice per comparison while sorting).
-        var ranked: [(practice: Practice, score: Double)] = []
-        for practice in practices {
-            let value = score(practice)
-            if value > 0 { ranked.append((practice: practice, score: value)) }
-        }
-        ranked.sort { (a: (practice: Practice, score: Double), b: (practice: Practice, score: Double)) -> Bool in
-            if a.score != b.score { return a.score > b.score }
-            return a.practice.title < b.practice.title
-        }
-        return ranked.prefix(6).map { $0.practice }
+        .id(hero.id)
+        .transition(.opacity.combined(with: .scale(scale: 0.98)))
     }
 
-    private func heroCard(_ practice: Practice, canShuffle: Bool) -> some View {
-        ArtCard(practice: practice, size: .hero) {
-            HStack(spacing: 12) {
-                Button {
-                    app.play(practice, context: context)
-                } label: {
-                    Label("Begin", systemImage: "play.fill")
-                        .font(.headline)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(practice.palette.middle)
-                Text(practice.durationText)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .opacity(0.9)
-                Spacer(minLength: 8)
-                if canShuffle {
-                    Button {
-                        withAnimation(.snappy) { suggestionShift += 1 }
-                        Haptics.play(.selection)
-                    } label: {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.clear.interactive(), in: .circle)
-                    .accessibilityLabel("Something else")
-                }
-            }
-            .padding(.top, 18)
-        }
-        .zoomSource(id: practice.persistentModelID, in: zoom)
-        .onTapGesture { app.todayPath.append(practice) }
-        .contextMenu { PracticeContextMenu(practice: practice) }
-        .id(practice.persistentModelID)
-        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+    /// A practice card opens the practice; everything else starts.
+    private func openAction(for hero: StartAction) -> (() -> Void)? {
+        guard let practice = hero.practice else { return nil }
+        return { app.todayPath.append(practice) }
     }
 
     // MARK: Quick starts
 
-    private var quickStarts: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    QuickPill(title: "Breathe · 1 min", symbol: "wind", tint: Palette.ocean.middle) {
-                        app.play(spec: QuickSpecs.oneMinuteBreath, context: context)
-                    }
-                    QuickPill(title: "Short break", symbol: "cup.and.saucer", tint: Palette.stillwater.middle) {
-                        app.startPractice(externalID: "ultra-rest-short", context: context)
-                    }
-                    QuickPill(title: "Long break", symbol: "cup.and.saucer.fill", tint: Palette.stillwater.top) {
-                        app.startPractice(externalID: "ultra-rest-long", context: context)
-                    }
-                    QuickPill(title: "Silent · 10 min", symbol: "timer", tint: Palette.sand.top) {
-                        app.play(spec: QuickSpecs.silentTimer(minutes: 10), context: context)
-                    }
-                    QuickPill(title: "I feel…", symbol: "lifepreserver", tint: Palette.ember.middle) {
-                        app.tab = .anchors
-                        app.macSelection = .anchors
-                    }
-                    QuickPill(title: "More…", symbol: "slider.horizontal.3", tint: Palette.lavender.top) {
-                        app.sheet = .breathe
+    private func quickTiles(checkIn: CheckInRecord?) -> some View {
+        let recent = checkIn.flatMap { $0.date.timeIntervalSinceNow > -3 * 3600 ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: tr("Quick start", "Schnellstart"))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                QuickTile(title: recent == nil ? tr("Check in", "Einchecken") : tr("Check in again", "Neu einchecken"),
+                          detail: recent.map { $0.result.quadrant.title + " · " + $0.date.formatted(date: .omitted, time: .shortened) }
+                            ?? tr("Maria picks what helps", "Maria wählt, was hilft"),
+                          symbol: "heart.text.square", tint: Palette.ember.middle) {
+                    app.sheet = .checkIn
+                }
+                .contextMenu {
+                    Button { app.openAnchors() } label: {
+                        Label { Text(verbatim: tr("For hard moments", "Für schwere Momente")) } icon: { Image(systemName: "lifepreserver") }
                     }
                 }
-                .padding(.vertical, 4)
+                QuickTile(title: tr("Breathe", "Atmen"), detail: tr("1 min · in 5.5, out 5.5", "1 Min. · ein 5,5, aus 5,5"),
+                          symbol: "wind", tint: Palette.ocean.middle) {
+                    app.play(spec: QuickSpecs.oneMinuteBreath, context: context)
+                }
+                .contextMenu {
+                    Button { app.sheet = .breathe } label: {
+                        Label { Text(verbatim: tr("Choose a pattern…", "Muster wählen …")) } icon: { Image(systemName: "slider.horizontal.3") }
+                    }
+                }
+                QuickTile(title: tr("Short break", "Kurze Pause"), detail: tr("Ultra-Rest · 8 min", "Ultra-Rest · 8 Min."),
+                          symbol: "cup.and.saucer", tint: Palette.stillwater.middle) {
+                    app.startPractice(externalID: "ultra-rest-short", context: context)
+                }
+                .contextMenu {
+                    Button { app.startPractice(externalID: "ultra-rest-long", context: context) } label: {
+                        Label { Text(verbatim: tr("Long break · 16 min", "Lange Pause · 16 Min.")) } icon: { Image(systemName: "cup.and.saucer.fill") }
+                    }
+                    if app.focus.state == .idle {
+                        Button {
+                            app.focus.start()
+                            Haptics.play(.medium)
+                        } label: {
+                            Label { Text(verbatim: tr("Start a focus block", "Fokusblock starten")) } icon: { Image(systemName: "scope") }
+                        }
+                    }
+                }
+                QuickTile(title: tr("Silent timer", "Stiller Timer"), detail: tr("10 min · a bell to begin", "10 Min. · eine Glocke zum Beginn"),
+                          symbol: "timer", tint: Palette.sand.top) {
+                    app.play(spec: QuickSpecs.silentTimer(minutes: 10), context: context)
+                }
+                .contextMenu {
+                    ForEach([5, 20, 30], id: \.self) { minutes in
+                        Button { app.play(spec: QuickSpecs.silentTimer(minutes: minutes), context: context) } label: {
+                            Label { Text(verbatim: tr("\(minutes) min", "\(minutes) Min.")) } icon: { Image(systemName: "timer") }
+                        }
+                    }
+                    Button { app.sheet = .timer } label: {
+                        Label { Text(verbatim: tr("Other length…", "Andere Länge …")) } icon: { Image(systemName: "slider.horizontal.3") }
+                    }
+                }
             }
         }
-        .scrollClipDisabled()
     }
 
     // MARK: Up next & shelves
@@ -235,7 +230,7 @@ struct TodayView: View {
         let items = planned + pinned
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                ShelfHeader(title: String(localized: "Up next"), subtitle: String(localized: "Planned and pinned"))
+                SectionHeader(title: String(localized: "Up next"), subtitle: String(localized: "Planned and pinned"))
                 VStack(spacing: 0) {
                     ForEach(items) { practice in
                         NavigationLink(value: practice) {
@@ -260,7 +255,7 @@ struct TodayView: View {
     private func shelf(_ title: String, subtitle: String?, items: [Practice]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                ShelfHeader(title: title, subtitle: subtitle)
+                SectionHeader(title: title, subtitle: subtitle)
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 14) {
                         ForEach(items) { practice in
@@ -282,48 +277,50 @@ struct TodayView: View {
     }
 }
 
-/// Today's minutes, the streak and the week. Its own view with its own query: a new journal entry
-/// updates only this strip, and the logs are walked once per update (not once per number).
-private struct RhythmStrip: View {
+/// Your rituals on Today: the morning routine as one line (unless it is already the big card), then the prayer
+/// and incantation rails. "All" opens the lists on the Rituals tab.
+private struct TodayRituals: View {
     @Environment(AppModel.self) private var app
-    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
-    @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
-    /// Midnight of the day on screen.
-    let today: Date
-
-    private struct Stats {
-        var todaySeconds: Double = 0
-        var weekSeconds: Double = 0
-        var streak = 0
-    }
-
-    private func makeStats() -> Stats {
-        let calendar = Calendar.current
-        let weekStart = calendar.date(byAdding: .day, value: -6, to: today) ?? today
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
-        var result = Stats()
-        var days = Set<Date>()
-        for log in logs {
-            let start = log.startedAt
-            days.insert(calendar.startOfDay(for: start))
-            guard start < tomorrow else { continue }
-            if start >= weekStart { result.weekSeconds += log.durationSeconds }
-            if start >= today { result.todaySeconds += log.durationSeconds }
-        }
-        result.streak = Insights.currentStreak(days: days, today: today, calendar: calendar)
-        return result
-    }
+    @Environment(\.modelContext) private var context
+    let day: Date
+    let heroIsRoutine: Bool
 
     var body: some View {
-        let stats = makeStats()
+        let morning = RoutineStore.shared.morning
+        let showsRoutine = !heroIsRoutine && !morning.activeSteps.isEmpty
+        let hasPrayers = RoutineStore.shared.prayers.contains { !($0.prayerStep?.prayer.parts.isEmpty ?? true) }
+        let hasIncantations = RoutineStore.shared.incantations.contains { RoutineStore.shared.isPlayable($0) }
+        if showsRoutine || hasPrayers || hasIncantations {
+            VStack(alignment: .leading, spacing: 18) {
+                SectionHeader(title: tr("Your rituals", "Deine Rituale"), actionTitle: tr("All", "Alle")) {
+                    app.openRituals()
+                }
+                if showsRoutine {
+                    RoutineRow(routine: morning)
+                }
+                PrayersCard(day: day)
+                IncantationsCard(day: day)
+            }
+        }
+    }
+}
+
+/// Today's minutes against your goal, the streak and the week – from the shared journal digest (made in the
+/// background), so a new entry costs no pass over the whole journal here.
+private struct RhythmStrip: View {
+    @Environment(AppModel.self) private var app
+    @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
+
+    var body: some View {
+        let digest = JournalStats.shared.digest
         let goal = Double(max(1, goalMinutes) * 60)
-        let fraction = min(1, stats.todaySeconds / goal)
-        let todayMinutes = Int(stats.todaySeconds / 60)
-        let weekMinutes = Int(stats.weekSeconds / 60)
-        let streak = stats.streak
+        let todaySeconds = digest.seconds(on: digest.today)
+        let fraction = min(1, todaySeconds / goal)
+        let todayMinutes = Int(todaySeconds / 60)
+        let weekMinutes = Int(digest.seconds(lastDays: 7) / 60)
+        let streak = digest.streak
         Button {
-            app.tab = .journal
-            app.macSelection = .journal
+            app.openJournal()
         } label: {
             HStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -340,7 +337,9 @@ private struct RhythmStrip: View {
                     }
                     .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("\(todayMinutes)").font(.timer(24, weight: .semibold))
+                        Text(verbatim: "\(todayMinutes)")
+                            .timerFont(24, weight: .semibold)
+                            .contentTransition(.numericText(value: Double(todayMinutes)))
                         Text("of \(goalMinutes) min").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
@@ -353,19 +352,21 @@ private struct RhythmStrip: View {
             .padding(.vertical, 16)
             .padding(.horizontal, 8)
             .foregroundStyle(.primary)
+            .redacted(reason: digest.isLoaded ? [] : .placeholder)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .accessibilityLabel("\(todayMinutes) of \(goalMinutes) minutes today, \(streak) day streak, \(weekMinutes) minutes this week")
+        .accessibilityHint(Text(verbatim: tr("Opens your journal", "Öffnet dein Tagebuch")))
     }
 
     private func rhythmStat(_ value: String, _ label: String, symbol: String, tint: Color) -> some View {
         VStack(spacing: 2) {
             HStack(spacing: 4) {
                 Image(systemName: symbol).font(.caption).foregroundStyle(tint)
-                Text(value).font(.timer(22, weight: .semibold))
+                Text(verbatim: value).timerFont(22, weight: .semibold)
             }
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            Text(verbatim: label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
     }
@@ -425,6 +426,8 @@ struct CreateMenu: View {
             Section("Import") {
                 Button { app.sheet = .aiPrompt(nil) } label: { Label("Ask an AI…", systemImage: "sparkles") }
                 Button { app.sheet = .importCSV(nil) } label: { Label("Import CSV…", systemImage: "square.and.arrow.down") }
+            }
+            Section {
                 Button { app.sheet = .logEntry(nil) } label: { Label("Log a session", systemImage: "square.and.pencil") }
             }
         } label: {

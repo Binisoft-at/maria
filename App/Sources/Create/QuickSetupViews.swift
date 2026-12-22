@@ -140,7 +140,7 @@ struct BreatheSetupView: View {
                 BreathPreview(pattern: pattern)
                     .frame(height: 190)
                 Text(presetName)
-                    .font(.display(28))
+                    .displayFont(28)
                     .contentTransition(.opacity)
                 Text(pattern.summary)
                     .font(.footnote.weight(.medium).monospacedDigit())

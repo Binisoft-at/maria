@@ -3,20 +3,99 @@ import SwiftData
 import AVFoundation
 import MariaCore
 
+/// The pages of Settings: a short root list with what each page holds, one tap to the page.
+enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
+    case voice, sound, sessions, focus, reminders, health, look, sync, data, about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .voice: return String(localized: "Voice")
+        case .sound: return String(localized: "Sound")
+        case .sessions: return String(localized: "Sessions")
+        case .focus: return String(localized: "Focus cycle")
+        case .reminders: return String(localized: "Reminders")
+        case .health: return "Apple Health"
+        case .look: return tr("Goal, look & language", "Ziel, Aussehen & Sprache")
+        case .sync: return String(localized: "iCloud sync")
+        case .data: return tr("Data & connections", "Daten & Verbindungen")
+        case .about: return String(localized: "About")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .voice: return "waveform"
+        case .sound: return "speaker.wave.2"
+        case .sessions: return "play.circle"
+        case .focus: return "scope"
+        case .reminders: return "bell"
+        case .health: return "heart"
+        case .look: return "paintpalette"
+        case .sync: return "icloud"
+        case .data: return "externaldrive"
+        case .about: return "info.circle"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .voice: return .purple
+        case .sound: return .pink
+        case .sessions: return .teal
+        case .focus: return .indigo
+        case .reminders: return .red
+        case .health: return .pink
+        case .look: return .orange
+        case .sync: return .blue
+        case .data: return .gray
+        case .about: return .secondary
+        }
+    }
+}
+
+/// Screens inside Settings that aren't pages of their own.
+enum SettingsExtra: Hashable {
+    case guide
+}
+
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var app
     var embedded = false
+    /// A `NavigationPath` (not `[SettingsPage]`): the guide pushes its articles on the same stack.
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             SettingsForm()
                 .navigationTitle("Settings")
                 .inlineNavigationTitle()
+                .navigationDestination(for: SettingsPage.self) { page in
+                    SettingsForm(page: page)
+                        .navigationTitle(Text(verbatim: page.title))
+                        .inlineNavigationTitle()
+                }
+                .navigationDestination(for: SettingsExtra.self) { extra in
+                    switch extra {
+                    case .guide: GuideList()
+                    }
+                }
                 .toolbar {
                     if !embedded {
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                     }
                 }
+        }
+        .onAppear {
+            // Opened for one page ("Set up the voice"): straight there, back leads to the overview.
+            if let page = app.pendingSettingsPage {
+                app.pendingSettingsPage = nil
+                var start = NavigationPath()
+                start.append(page)
+                path = start
+            }
         }
     }
 }
@@ -59,80 +138,50 @@ struct SettingsForm: View {
     @State private var confirmClearCache = false
     /// Notifications are off for Maria in the system settings – reminders can't appear.
     @State private var notificationsDenied = false
+    @State private var appleVoices: [AppleVoiceOption] = []
+    @State private var showImport = false
+
+    /// nil: the overview of all pages.
+    var page: SettingsPage?
 
     var body: some View {
         Form {
-            voiceSection
-            soundSection
-            sessionSection
-            Section {
-                NavigationLink {
-                    RoutineEditorView()
-                } label: {
-                    Label { Text(verbatim: tr("Morning routine", "Morgenroutine")) } icon: { Image(systemName: "sunrise") }
-                }
-                NavigationLink {
-                    PrayerListView()
-                } label: {
-                    Label { Text(verbatim: tr("Prayers", "Gebete")) } icon: { Image(systemName: "hands.sparkles") }
-                }
-                NavigationLink {
-                    IncantationListView()
-                } label: {
-                    Label { Text(verbatim: tr("Incantations", "Incantations")) } icon: { Image(systemName: "megaphone") }
-                }
-            } footer: {
-                Text(verbatim: tr("Steps, music, voice and reminder – start it from Today, Siri or after your alarm. Prayers and incantations: each one starts on its own.",
-                                  "Schritte, Musik, Stimme und Erinnerung – starten über Heute, Siri oder nach dem Wecker. Gebete und Incantations: jede startet für sich."))
-            }
-            focusSection
-            remindersSection
-            #if os(iOS)
-            Section {
-                Toggle("Save sessions as mindful minutes", isOn: $healthEnabled)
-                    .onChange(of: healthEnabled) { _, on in
-                        if on { Task { _ = await HealthService.shared.requestAuthorization() } }
-                    }
-            } header: { Text("Apple Health") } footer: {
-                Text("Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria.")
-            }
-            #endif
-            languageSection
-            Section("Goal & look") {
-                Stepper(value: $dailyGoal, in: 1...180) { Text("Daily goal: \(dailyGoal) min") }
-                Picker("Appearance", selection: $appearance) {
-                    Text("System").tag("system")
-                    Text("Light").tag("light")
-                    Text("Dark").tag("dark")
-                }
-                .pickerStyle(.segmented)
-            }
-            syncSection
-            ThaliaSettingsSection()
-            dataSection
-            Section("About") {
-                Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .guide } } label: {
-                    Label("Guide & tutorial", systemImage: "book")
-                }
-                Button { onboardingDone = false } label: { Label("Show welcome again", systemImage: "sparkles") }
-                LabeledContent("Version", value: AppConfig.version)
-                #if DEBUG
-                Button("Initialize iCloud schema (development)") {
-                    do {
-                        try CloudKitSchemaInitializer.run()
-                        app.show("Schema sent to CloudKit Development – now deploy it in the CloudKit Console")
-                    } catch {
-                        app.show("Schema init failed: \(error.localizedDescription)")
-                    }
-                }
-                #endif
+            switch page {
+            case nil: overview
+            case .voice?: voiceSection
+            case .sound?: soundSection
+            case .sessions?: sessionSection
+            case .focus?: focusSection
+            case .reminders?: remindersSection
+            case .health?: healthSection
+            case .look?:
+                lookSection
+                languageSection
+            case .sync?: syncSection
+            case .data?:
+                dataSection
+                ThaliaSettingsSection()
+            case .about?: aboutSection
             }
         }
         .formStyle(.grouped)
-        .onAppear { cacheText = app.voice.cacheSizeText }
+        .task(id: page) {
+            // The cache is counted file by file – off the main thread, only where it is shown.
+            if page == .voice { await refreshCacheText() }
+        }
+        .task(id: provider) {
+            guard page == .voice, provider == "apple", appleVoices.isEmpty else { return }
+            appleVoices = await Task.detached(priority: .userInitiated) {
+                SpeechVoices.ranked.prefix(30).map { AppleVoiceOption(id: $0.identifier, name: $0.name, language: $0.language) }
+            }.value
+        }
+        .sheet(isPresented: $showImport) {
+            ImportView(initialText: nil, preset: nil)
+                .environment(app)
+        }
         .onChange(of: provider) { _, _ in app.voice.syncToWatch() }
         .onChange(of: defaultChoice) { _, _ in app.voice.syncToWatch() }
-        .task { if app.voice.hasAPIKey && app.voice.voices.isEmpty { await app.voice.refreshAccount() } }
+        .task { if page == .voice && app.voice.hasAPIKey && app.voice.voices.isEmpty { await app.voice.refreshAccount() } }
         .confirmationDialog("Restore all built-in practices?", isPresented: $showRestoreConfirm) {
             Button("Restore") { restoreBuiltIns() }
         } message: {
@@ -140,6 +189,142 @@ struct SettingsForm: View {
         }
         // Again after a visit to the system settings (the app becomes active then).
         .task(id: scenePhase) { notificationsDenied = await NotificationService.shared.isDenied() }
+    }
+
+    // MARK: Overview
+
+    @ViewBuilder
+    private var overview: some View {
+        if let problem = SyncMonitor.shared.currentProblem {
+            Section {
+                NavigationLink(value: SettingsPage.sync) {
+                    Label { Text(verbatim: problem).lineLimit(2) } icon: { Image(systemName: "exclamationmark.icloud") }
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+        Section {
+            pageRow(.voice, detail: voiceSummary)
+            pageRow(.sound, detail: nil)
+            pageRow(.sessions, detail: nil)
+        }
+        Section {
+            Button {
+                // The routine, prayers and incantations live on their own tab.
+                app.sheet = nil
+                app.openRituals()
+            } label: {
+                HStack {
+                    pageLabel(tr("Rituals", "Rituale"), symbol: "sunrise", tint: Color(hex: 0xC8553D))
+                    Spacer()
+                    Text(verbatim: tr("Morning, prayers, incantations", "Morgen, Gebete, Incantations"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Image(systemName: "arrow.up.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .buttonStyle(.plain)
+            pageRow(.focus, detail: tr("\(workMinutes) min blocks", "\(workMinutes)-Min.-Blöcke"))
+            pageRow(.reminders, detail: reminders.isEmpty ? tr("None", "Keine")
+                    : (notificationsDenied ? tr("Notifications off", "Mitteilungen aus") : "\(reminders.filter(\.isEnabled).count)"))
+            #if os(iOS)
+            pageRow(.health, detail: healthEnabled ? tr("On", "Ein") : tr("Off", "Aus"))
+            #endif
+        }
+        Section {
+            pageRow(.look, detail: tr("\(dailyGoal) min a day", "\(dailyGoal) Min. am Tag"))
+            pageRow(.sync, detail: MariaStore.isSyncing ? "iCloud" : String(localized: "This device only"))
+            pageRow(.data, detail: nil)
+            pageRow(.about, detail: AppConfig.version)
+        }
+    }
+
+    private var voiceSummary: String {
+        if provider == "apple" { return "Apple" }
+        return app.voice.hasAPIKey ? app.voice.displayName(for: .primary) : tr("Add your key", "Schlüssel hinzufügen")
+    }
+
+    private func pageRow(_ page: SettingsPage, detail: String?) -> some View {
+        NavigationLink(value: page) {
+            HStack {
+                pageLabel(page.title, symbol: page.symbol, tint: page.tint)
+                Spacer()
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func pageLabel(_ title: String, symbol: String, tint: Color) -> some View {
+        Label {
+            Text(verbatim: title)
+        } icon: {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint))
+        }
+    }
+
+    // MARK: Pages without a section of their own before
+
+    #if os(iOS)
+    private var healthSection: some View {
+        Section {
+            Toggle("Save sessions as mindful minutes", isOn: $healthEnabled)
+                .onChange(of: healthEnabled) { _, on in
+                    if on { Task { _ = await HealthService.shared.requestAuthorization() } }
+                }
+        } header: { Text("Apple Health") } footer: {
+            Text("Maria writes mindful minutes to Apple Health. Health data is never stored in iCloud by Maria.")
+        }
+    }
+    #else
+    private var healthSection: some View { EmptyView() }
+    #endif
+
+    private var lookSection: some View {
+        Section("Goal & look") {
+            Stepper(value: $dailyGoal, in: 1...180) { Text("Daily goal: \(dailyGoal) min") }
+            Picker("Appearance", selection: $appearance) {
+                Text("System").tag("system")
+                Text("Light").tag("light")
+                Text("Dark").tag("dark")
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    private var aboutSection: some View {
+        Section("About") {
+            NavigationLink(value: SettingsExtra.guide) {
+                Label("Guide & tutorial", systemImage: "book")
+            }
+            Button { onboardingDone = false } label: { Label("Show welcome again", systemImage: "sparkles") }
+            LabeledContent("Version", value: AppConfig.version)
+            #if DEBUG
+            Button("Initialize iCloud schema (development)") {
+                do {
+                    try CloudKitSchemaInitializer.run()
+                    app.show("Schema sent to CloudKit Development – now deploy it in the CloudKit Console")
+                } catch {
+                    app.show("Schema init failed: \(error.localizedDescription)")
+                }
+            }
+            #endif
+        }
+    }
+
+    private func refreshCacheText() async {
+        cacheText = await Task.detached(priority: .utility) { VoiceCacheInfo.sizeText() }.value
     }
 
     // MARK: Language
@@ -251,8 +436,12 @@ struct SettingsForm: View {
             } else {
                 Picker("Apple voice", selection: Binding(get: { app.voice.appleVoiceID }, set: { app.voice.appleVoiceID = $0 })) {
                     Text("Best available").tag("")
-                    ForEach(VoiceService.bestAppleVoices.prefix(30), id: \.identifier) { v in
-                        Text("\(v.name) (\(v.language))").tag(v.identifier)
+                    ForEach(appleVoices) { v in
+                        Text(verbatim: "\(v.name) (\(v.language))").tag(v.id)
+                    }
+                    // The chosen one stays visible while the list loads.
+                    if !app.voice.appleVoiceID.isEmpty && !appleVoices.contains(where: { $0.id == app.voice.appleVoiceID }) {
+                        Text(verbatim: app.voice.appleVoiceID.components(separatedBy: ".").last ?? app.voice.appleVoiceID).tag(app.voice.appleVoiceID)
                     }
                 }
                 Button { Task { await testVoice() } } label: { Label("Test the voice", systemImage: "play.circle") }
@@ -263,7 +452,7 @@ struct SettingsForm: View {
                 .confirmationDialog(Text(verbatim: tr("Clear the voice cache?", "Sprachspeicher leeren?")), isPresented: $confirmClearCache, titleVisibility: .visible) {
                     Button(tr("Clear cache", "Speicher leeren"), role: .destructive) {
                         app.voice.clearCache()
-                        cacheText = app.voice.cacheSizeText
+                        Task { await refreshCacheText() }
                     }
                 } message: {
                     Text(verbatim: tr("Every ElevenLabs line is generated again the next time it plays – that costs credits again and needs a connection.",
@@ -299,7 +488,7 @@ struct SettingsForm: View {
         let voiceID = app.voice.voiceID(for: VoiceChoice(rawValue: defaultChoice) ?? .primary)
         _ = await app.voice.prepare([item], voiceID: voiceID) { _ in }
         app.voice.speak(item, voiceID: voiceID, volume: Float(voiceVolume)) {}
-        cacheText = app.voice.cacheSizeText
+        await refreshCacheText()
     }
 
     // MARK: Sound & session
@@ -440,7 +629,8 @@ struct SettingsForm: View {
 
     private var dataSection: some View {
         Section {
-            Button { app.sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { app.sheet = .aiPrompt(nil) } } label: {
+            // On top of Settings: closing the import brings you back here.
+            Button { showImport = true } label: {
                 Label("Import from AI / CSV", systemImage: "square.and.arrow.down")
             }
             ShareLink(item: LazyCSV(name: "maria-library") { [context] in LibraryService.exportAll(in: context, includeJournal: false) }, preview: SharePreview("Maria library")) {
@@ -463,6 +653,23 @@ struct SettingsForm: View {
         }
         LibraryService.seedIfNeeded(context, force: true)
         app.show(String(localized: "Built-ins restored"))
+    }
+}
+
+/// An Apple voice for the picker (plain values, made off the main thread).
+struct AppleVoiceOption: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let language: String
+}
+
+/// The size of the voice cache, counted away from the main thread.
+enum VoiceCacheInfo {
+    nonisolated static func sizeText() -> String {
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(at: VoiceService.cacheDirectory, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        let bytes = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file) + " · " + String(localized: "\(files.count) clips")
     }
 }
 

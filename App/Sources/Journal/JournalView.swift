@@ -3,73 +3,47 @@ import SwiftData
 import Charts
 import MariaCore
 
+/// The Tagebuch: your week, your rhythm, then every session by day. The numbers come from the shared journal digest
+/// (made in the background); the list loads only the last weeks, with "Show earlier" for the rest.
 struct JournalView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
-    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
     @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
     @State private var range = 14
     @State private var sourceFilter: LogSource?
+    /// Days of sessions listed (grows with "Show earlier").
+    @State private var window = 60
     /// Midnight of the day on screen – moves on when the app comes back on a new day.
     @State private var today = Calendar.current.startOfDay(for: Date())
-
-    /// Everything the summary and the heatmap need, from one pass over the journal.
-    private struct Overview {
-        var totals: [Date: Double] = [:]
-        var total: Double = 0
-        var avgLift: Double?
-    }
-
-    private func makeOverview() -> Overview {
-        let calendar = Calendar.current
-        var overview = Overview()
-        var liftSum = 0
-        var liftCount = 0
-        for log in logs {
-            overview.totals[calendar.startOfDay(for: log.startedAt), default: 0] += log.durationSeconds
-            overview.total += log.durationSeconds
-            if let delta = log.moodDelta {
-                liftSum += delta
-                liftCount += 1
-            }
-        }
-        overview.avgLift = liftCount == 0 ? nil : Double(liftSum) / Double(liftCount)
-        return overview
-    }
-
-    private func delete(_ log: SessionLog) {
-        context.delete(log)
-        try? context.save()
-        // Widgets and the watch summary must not keep counting it.
-        SharedSummary.update(context: context)
-    }
 
     private func refreshDay() {
         let fresh = Calendar.current.startOfDay(for: Date())
         if fresh != today { today = fresh }
+        JournalStats.shared.refreshIfNewDay()
     }
 
-    private var filteredLogs: [SessionLog] {
-        guard let sourceFilter else { return logs }
-        return logs.filter { $0.source == sourceFilter }
+    private var listStart: Date {
+        Calendar.current.date(byAdding: .day, value: -(window - 1), to: today) ?? today
     }
 
     var body: some View {
-        let overview = makeOverview()
+        let digest = JournalStats.shared.digest
+        let start = listStart
+        let hasEarlier = digest.dayTotals.keys.contains { $0 < start }
         List {
             Section {
-                summary(overview)
+                summary(digest)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
-                chart
+                chart(digest)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
-                heatmap(overview.totals)
+                heatmap(digest.dayTotals)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
             }
-            if logs.isEmpty {
+            if digest.isLoaded && digest.sessionCount == 0 {
                 Section {
                     EmptyHint(symbol: "book.closed", title: "No sessions yet", message: "Finished sessions land here automatically. Log sessions from Insight Timer, Calm or freestyle sits too.", actionTitle: "Log a session") {
                         app.sheet = .logEntry(nil)
@@ -77,35 +51,13 @@ struct JournalView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            ForEach(groupedByDay, id: \.day) { group in
+            JournalEntries(since: start, source: sourceFilter)
+            if hasEarlier {
                 Section {
-                    ForEach(group.logs) { log in
-                        Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
-                            .buttonStyle(.plain)
-                            .swipeActions {
-                                Button(role: .destructive) {
-                                    delete(log)
-                                } label: { Label("Delete", systemImage: "trash") }
-                            }
-                            .swipeActions(edge: .leading) {
-                                if !log.practiceExternalID.isEmpty {
-                                    Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
-                                        .tint(log.kind.tint)
-                                }
-                            }
-                            .contextMenu {
-                                Button { app.sheet = .logEntry(log) } label: { Label("Edit", systemImage: "pencil") }
-                                if !log.practiceExternalID.isEmpty {
-                                    Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
-                                }
-                                Button(role: .destructive) { delete(log) } label: { Label("Delete", systemImage: "trash") }
-                            }
-                    }
-                } header: {
-                    HStack {
-                        Text(group.day.formatted(.dateTime.weekday(.wide).day().month()))
-                        Spacer()
-                        Text(TimeCode.minutes(group.logs.reduce(0) { $0 + $1.durationSeconds }))
+                    Button {
+                        withAnimation(.snappy) { window += 90 }
+                    } label: {
+                        Label { Text(verbatim: tr("Show earlier sessions", "Frühere Einträge zeigen")) } icon: { Image(systemName: "clock.arrow.circlepath") }
                     }
                 }
             }
@@ -122,10 +74,15 @@ struct JournalView: View {
                         Text("All sources").tag(LogSource?.none)
                         ForEach(LogSource.allCases) { Label($0.title, systemImage: $0.symbol).tag(LogSource?.some($0)) }
                     }
-                    ShareLink(item: LazyCSV(name: "maria-journal") { [logs] in MariaCSV.export(ImportBundle(logs: logs.map(\.spec))) }, preview: SharePreview("Maria journal")) {
+                    // Built when you share, from the whole journal (not only the weeks on screen).
+                    ShareLink(item: LazyCSV(name: "maria-journal") { [context] in
+                        let all = (try? context.fetch(FetchDescriptor<SessionLog>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []
+                        return MariaCSV.export(ImportBundle(logs: all.map(\.spec)))
+                    }, preview: SharePreview("Maria journal")) {
                         Label("Export journal CSV", systemImage: "square.and.arrow.up")
                     }
-                } label: { Image(systemName: "line.3.horizontal.decrease.circle") }
+                } label: { Image(systemName: sourceFilter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                .accessibilityLabel(Text(verbatim: tr("Filter and export", "Filtern und exportieren")))
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { app.sheet = .logEntry(nil) } label: { Image(systemName: "plus") }
@@ -134,35 +91,30 @@ struct JournalView: View {
         }
     }
 
-    private var groupedByDay: [(day: Date, logs: [SessionLog])] {
-        let calendar = Calendar.current
-        let groups = Dictionary(grouping: filteredLogs) { calendar.startOfDay(for: $0.startedAt) }
-        return groups.keys.sorted(by: >).map { (day: $0, logs: groups[$0] ?? []) }
-    }
-
     // MARK: Summary
 
-    private func summary(_ overview: Overview) -> some View {
-        let days = Set(overview.totals.keys)
-        let total = overview.total
-        let avgLift = overview.avgLift
-        let totals = overview.totals
+    private func summary(_ digest: JournalDigest) -> some View {
+        let total = digest.totalSeconds
+        let avgLift = digest.avgMoodLift
+        let totals = digest.dayTotals
         let week = Insights.series(totals, days: 7, endingAt: today)
         let weekMinutes = Int(week.reduce(0) { $0 + $1.seconds } / 60)
         let maxDay = max(60, week.map(\.seconds).max() ?? 60)
-        let streak = Insights.currentStreak(days: days, today: today)
+        let streak = Insights.currentStreak(days: digest.days, today: today)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("This week").eyebrowStyle().foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(weekMinutes)").font(.display(46))
+                        Text(verbatim: "\(weekMinutes)")
+                            .displayFont(46)
+                            .contentTransition(.numericText(value: Double(weekMinutes)))
                         Text("minutes").font(.system(.title3, design: .serif)).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
                 Label("\(streak)", systemImage: "flame.fill")
-                    .font(.timer(20, weight: .semibold))
+                    .timerFont(20, weight: .semibold)
                     .foregroundStyle(.orange)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Capsule().fill(Color.orange.opacity(0.14)))
@@ -187,7 +139,7 @@ struct JournalView: View {
             .accessibilityLabel("\(weekMinutes) minutes in the last seven days")
             Divider()
             HStack(spacing: 0) {
-                tile("\(Insights.longestStreak(days: days))", "best streak", "trophy.fill", .yellow)
+                tile("\(digest.longestStreak)", "best streak", "trophy.fill", .yellow)
                 tile(TimeCode.minutes(total), "all time", "hourglass", .teal)
                 tile(avgLift.map { String(format: "%+.1f", $0) } ?? "–", "mood lift", "sun.max.fill", .pink)
             }
@@ -200,7 +152,7 @@ struct JournalView: View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
                 Image(systemName: symbol).font(.caption).foregroundStyle(tint)
-                Text(value).font(.timer(18, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(value).timerFont(18, weight: .semibold).lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
@@ -216,15 +168,14 @@ struct JournalView: View {
         let minutes: Double
     }
 
-    private var chartData: [DayKind] {
-        let calendar = Calendar.current
-        let start = calendar.date(byAdding: .day, value: -(range - 1), to: today) ?? today
+    /// From the digest's recent sessions (the last three months – the longest range).
+    private func chartData(_ digest: JournalDigest) -> [DayKind] {
+        let start = Calendar.current.date(byAdding: .day, value: -(range - 1), to: today) ?? today
         var totals: [String: DayKind] = [:]
-        for log in filteredLogs where log.startedAt >= start {
-            let day = calendar.startOfDay(for: log.startedAt)
-            let key = "\(day.timeIntervalSince1970)-\(log.kindRaw)"
+        for entry in digest.recent where entry.day >= start && (sourceFilter == nil || entry.sourceRaw == sourceFilter?.rawValue) {
+            let key = "\(entry.day.timeIntervalSince1970)-\(entry.kindRaw)"
             let existing = totals[key]?.minutes ?? 0
-            totals[key] = DayKind(day: day, kind: log.kind, minutes: existing + log.durationSeconds / 60)
+            totals[key] = DayKind(day: entry.day, kind: PracticeKind(rawValue: entry.kindRaw) ?? .meditation, minutes: existing + entry.seconds / 60)
         }
         return totals.values.sorted { $0.day < $1.day }
     }
@@ -235,8 +186,8 @@ struct JournalView: View {
         return PracticeKind.allCases.filter { present.contains($0) }
     }
 
-    private var chart: some View {
-        let data = chartData
+    private func chart(_ digest: JournalDigest) -> some View {
+        let data = chartData(digest)
         let kinds = chartKinds(data)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -298,6 +249,70 @@ struct JournalView: View {
         }
         .padding(18)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+/// The sessions since a day, grouped by day, newest first – only these are loaded.
+private struct JournalEntries: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query private var logs: [SessionLog]
+    let source: LogSource?
+
+    init(since start: Date, source: LogSource?) {
+        self.source = source
+        _logs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= start },
+                      sort: \SessionLog.startedAt, order: .reverse)
+    }
+
+    private var groupedByDay: [(day: Date, logs: [SessionLog])] {
+        let calendar = Calendar.current
+        let shown = source.map { filter in logs.filter { $0.source == filter } } ?? logs
+        let groups = Dictionary(grouping: shown) { calendar.startOfDay(for: $0.startedAt) }
+        return groups.keys.sorted(by: >).map { (day: $0, logs: groups[$0] ?? []) }
+    }
+
+    private func delete(_ log: SessionLog) {
+        context.delete(log)
+        try? context.save()
+        // Widgets and the watch summary must not keep counting it.
+        SharedSummary.update(context: context)
+    }
+
+    var body: some View {
+        ForEach(groupedByDay, id: \.day) { group in
+            Section {
+                ForEach(group.logs) { log in
+                    Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
+                        .buttonStyle(.plain)
+                        .swipeActions {
+                            Button(role: .destructive) {
+                                delete(log)
+                            } label: { Label("Delete", systemImage: "trash") }
+                        }
+                        .swipeActions(edge: .leading) {
+                            if !log.practiceExternalID.isEmpty {
+                                Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
+                                    .tint(log.kind.tint)
+                            }
+                        }
+                        .contextMenu {
+                            Button { app.sheet = .logEntry(log) } label: { Label("Edit", systemImage: "pencil") }
+                            if !log.practiceExternalID.isEmpty {
+                                Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
+                            }
+                            Button(role: .destructive) { delete(log) } label: { Label("Delete", systemImage: "trash") }
+                        }
+                }
+            } header: {
+                HStack {
+                    Text(group.day.formatted(.dateTime.weekday(.wide).day().month()))
+                    Spacer()
+                    Text(TimeCode.minutes(group.logs.reduce(0) { $0 + $1.durationSeconds }))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

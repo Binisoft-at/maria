@@ -6,43 +6,54 @@ struct GuideView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section("Tutorial") {
-                    ForEach(GuideContent.basics) { article in
-                        NavigationLink(value: article) { Label(article.title, systemImage: article.symbol) }
-                    }
+            GuideList()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
-                Section {
-                    ForEach(GuideContent.extras) { article in
-                        NavigationLink(value: article) { Label(article.title, systemImage: article.symbol) }
-                    }
-                } header: {
-                    Text("Extras – and why they’re here")
-                } footer: {
-                    Text("Features added on top of your brief, each with the reason.")
+        }
+    }
+}
+
+/// The guide's articles – in its own sheet, or pushed inside Settings.
+struct GuideList: View {
+    var body: some View {
+        List {
+            Section("Tutorial") {
+                ForEach(GuideContent.basics) { article in
+                    NavigationLink(value: article) { Label(article.title, systemImage: article.symbol) }
                 }
             }
-            .navigationTitle("Guide")
-            .navigationDestination(for: GuideArticle.self) { article in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Image(systemName: article.symbol)
-                            .font(.system(size: 40, weight: .light))
-                            .foregroundStyle(Palette.stillwater.middle)
-                        Text(article.title).font(.display(34))
-                        Text(LocalizedStringKey(article.body))
-                            .font(.system(.body, design: .serif))
-                            .lineSpacing(5)
-                    }
-                    .padding(24)
-                    .frame(maxWidth: 700, alignment: .leading)
+            Section {
+                ForEach(GuideContent.extras) { article in
+                    NavigationLink(value: article) { Label(article.title, systemImage: article.symbol) }
                 }
-                .navigationTitle(article.title)
-                .inlineNavigationTitle()
+            } header: {
+                Text(verbatim: tr("More to discover", "Mehr zu entdecken"))
+            } footer: {
+                Text(verbatim: tr("Features beyond the basics – each with the reason it’s here.",
+                                  "Funktionen über die Grundlagen hinaus – jeweils mit dem Grund, warum es sie gibt."))
             }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+        }
+        .navigationTitle("Guide")
+        .navigationDestination(for: GuideArticle.self) { article in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Image(systemName: article.symbol)
+                        .font(.system(size: 40, weight: .light))
+                        .foregroundStyle(Palette.stillwater.middle)
+                        .accessibilityHidden(true)
+                    Text(article.title)
+                        .displayFont(34)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(LocalizedStringKey(article.body))
+                        .font(.system(.body, design: .serif))
+                        .lineSpacing(5)
+                }
+                .padding(24)
+                .frame(maxWidth: 700, alignment: .leading)
             }
+            .navigationTitle(article.title)
+            .inlineNavigationTitle()
         }
     }
 }
@@ -64,6 +75,11 @@ struct OnboardingView: View {
         Page(palette: .dusk, motif: .hills, eyebrow: "Welcome", title: "Maria", text: "Meditation, breathing, breaks and prayer – in one calm place, on your iPhone, Mac and Apple Watch."),
         Page(palette: .dawn, motif: .rays, eyebrow: "Make it yours", title: "What brings you here?", text: "Choose what matters. Today will suggest the right practice for the moment."),
         Page(palette: .stillwater, motif: .waves, eyebrow: "Ultra-Rest", title: "Breaks that restore.", text: "Short after 50 minutes of work, long after 100. Start a focus block and Maria calls you when it’s time."),
+        Page(palette: .sand, motif: .rays,
+             eyebrow: LocalizedStringKey(tr("Your rituals", "Deine Rituale")),
+             title: LocalizedStringKey(tr("Mornings you keep.", "Morgen, die bleiben.")),
+             text: LocalizedStringKey(tr("A morning routine, your prayers and your own words – on the Rituals tab, one tap to start, each with its own streak.",
+                                         "Eine Morgenroutine, deine Gebete und deine eigenen Worte – im Tab Rituale, ein Tipp zum Start, jedes mit eigener Serie."))),
         Page(palette: .ocean, motif: .rings, eyebrow: "Your voice", title: "Spoken the way you like.", text: "Add an ElevenLabs key and Dallin guides you – calm, meditative or motivating. Without a key, Apple’s voice steps in."),
         Page(palette: .lavender, motif: .night, eyebrow: "Anything, from any AI", title: "Describe it. Maria builds it.", text: "Copy the prompt into your AI, paste its answer back – sessions, timing and voice are ready."),
     ]
@@ -80,10 +96,11 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(current.eyebrow).eyebrowStyle().opacity(0.85)
                 Text(current.title)
-                    .font(.display(page == 0 ? 56 : 40))
+                    .displayFont(page == 0 ? 56 : 40)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 Text(current.text)
-                    .font(.display(20, weight: .regular))
+                    .displayFont(20, weight: .regular)
                     .opacity(0.9)
                     .fixedSize(horizontal: false, vertical: true)
                 if page == 1 {

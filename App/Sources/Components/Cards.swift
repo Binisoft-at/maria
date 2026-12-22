@@ -69,30 +69,6 @@ struct PriorityDots: View {
     }
 }
 
-/// Section header with optional trailing action.
-struct SectionHeader: View {
-    let title: String
-    var subtitle: String?
-    var actionTitle: String?
-    var action: (() -> Void)?
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title3.weight(.bold))
-                if let subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            if let actionTitle, let action {
-                Button(actionTitle, action: action)
-                    .font(.subheadline.weight(.semibold))
-            }
-        }
-    }
-}
-
 /// Glass capsule chip for filters.
 struct FilterChip: View {
     let title: String

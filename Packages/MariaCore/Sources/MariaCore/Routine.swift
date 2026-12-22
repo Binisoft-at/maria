@@ -579,6 +579,8 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// The default morning routine: water, cold shower, teeth, plank, Wim Hof breathing, prayer, incantations.
+    /// Prayer and incantations start switched off: they have nothing to play until you add your own text or
+    /// recording (importing a prayer or recording for the morning switches them on).
     public static var morning: Routine {
         Routine(id: morningID, steps: [
             RoutineStep(id: "water", kind: .check, effect: .water, symbol: "drop.fill",
@@ -592,9 +594,16 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
                         seconds: 300, cueEvery: 30),
             RoutineStep(id: "breathing", kind: .breathing, effect: .wimHof, symbol: "wind",
                         note: tr("Sit or lie down – never in water.", "Im Sitzen oder Liegen – nie im Wasser.")),
-            RoutineStep(id: "prayer", kind: .prayer, effect: .prayer, symbol: "hands.sparkles"),
-            RoutineStep(id: "incantations", kind: .audio, effect: .affirmation, symbol: "megaphone.fill"),
+            RoutineStep(id: "prayer", kind: .prayer, effect: .prayer, symbol: "hands.sparkles", isEnabled: false),
+            RoutineStep(id: "incantations", kind: .audio, effect: .affirmation, symbol: "megaphone.fill", isEnabled: false),
         ])
+    }
+
+    /// Switched-on steps with nothing to play yet (a prayer without text, incantations without audio) – they need
+    /// content before they mean anything in a run. Ask the routine after `resolvingPrayers`: a step linked to the
+    /// prayer list only carries its text then.
+    public var stepsNeedingContent: [RoutineStep] {
+        activeSteps.filter { $0.kind != .check && $0.isEmpty }
     }
 
     /// A prayer of your prayer list: a routine with one prayer step (its own streak, its own journal entries).

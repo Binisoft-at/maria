@@ -14,8 +14,21 @@ struct PracticeDetailView: View {
     @State private var prepareMessage: String?
     @State private var offlineReady = false
     @State private var breathing: BreathingOptions = .standard
+    /// The decoded practice, kept until the practice changes (decoding its timeline on every redraw was the most
+    /// expensive part of this screen).
+    @State private var specCache: SpecCache?
+
+    private struct SpecCache {
+        let stamp: Date
+        let spec: PracticeSpec
+    }
 
     private static let headerHeight: CGFloat = 470
+
+    private var baseSpec: PracticeSpec {
+        if let specCache, specCache.stamp == practice.updatedAt { return specCache.spec }
+        return practice.spec
+    }
 
     var body: some View {
         if practice.isDeleted || practice.modelContext == nil {
@@ -31,7 +44,7 @@ struct PracticeDetailView: View {
 
     @ViewBuilder
     private var content: some View {
-        let base = practice.spec
+        let base = baseSpec
         // What will actually play: the practice with this device's breathing choices.
         let spec = base.applying(breathing)
         ScrollViewReader { proxy in
@@ -76,6 +89,11 @@ struct PracticeDetailView: View {
         #endif
         .transparentNavigationBar()
         .safeAreaInset(edge: .bottom) { beginBar(spec) }
+        .task(id: practice.updatedAt) {
+            if specCache?.stamp != practice.updatedAt {
+                specCache = SpecCache(stamp: practice.updatedAt, spec: practice.spec)
+            }
+        }
         .onAppear { breathing = BreathingStore.options(for: base.id) }
         .onChange(of: breathing) { _, options in BreathingStore.save(options, for: base.id) }
         .toolbar {
@@ -100,48 +118,56 @@ struct PracticeDetailView: View {
     // MARK: Header
 
     private func header(_ spec: PracticeSpec) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            PracticeArt(seed: practice.artSeed, palette: spec.palette, motif: spec.artMotif)
-                .visualEffect { content, proxy in
-                    // Stretch when pulled down.
-                    let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
-                    return content
-                        .scaleEffect(1 + pull / 470, anchor: .bottom)
-                        .offset(y: -pull / 2)
-                }
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0.3), location: 0),
-                    .init(color: .black.opacity(0), location: 0.25),
-                    .init(color: .black.opacity(0), location: 0.45),
-                    .init(color: .black.opacity(0.6), location: 1),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: 8) {
-                Label(spec.kind.title, systemImage: spec.symbol)
-                    .font(.eyebrow)
-                    .tracking(1.4)
-                    .textCase(.uppercase)
-                    .opacity(0.9)
-                Text(spec.title)
-                    .font(.display(40))
-                    .fixedSize(horizontal: false, vertical: true)
-                if !spec.subtitle.isEmpty {
-                    Text(spec.subtitle)
-                        .font(.headline)
-                        .opacity(0.85)
-                }
-                TimelineBar(segments: spec.segments, palette: spec.palette, height: 5)
-                    .padding(.top, 10)
-                    .opacity(0.9)
+        // The texts set the height (at least the designed one, more at big text sizes); the art fills it from behind.
+        VStack(alignment: .leading, spacing: 8) {
+            Label(spec.kind.title, systemImage: spec.symbol)
+                .font(.eyebrow)
+                .tracking(1.4)
+                .textCase(.uppercase)
+                .opacity(0.9)
+            Text(spec.title)
+                .displayFont(40)
+                .lineLimit(4)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !spec.subtitle.isEmpty {
+                Text(spec.subtitle)
+                    .font(.headline)
+                    .opacity(0.85)
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22)
-            .padding(.bottom, 26)
+            TimelineBar(segments: spec.segments, palette: spec.palette, height: 5)
+                .padding(.top, 10)
+                .opacity(0.9)
         }
-        .frame(height: Self.headerHeight)
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 22)
+        .padding(.bottom, 26)
+        .padding(.top, 140)
+        .frame(minHeight: Self.headerHeight, alignment: .bottomLeading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .background {
+            ZStack {
+                PracticeArt(seed: practice.artSeed, palette: spec.palette, motif: spec.artMotif)
+                    .visualEffect { content, proxy in
+                        // Stretch when pulled down.
+                        let pull = max(0, proxy.frame(in: .scrollView(axis: .vertical)).minY)
+                        return content
+                            .scaleEffect(1 + pull / 470, anchor: .bottom)
+                            .offset(y: -pull / 2)
+                    }
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.3), location: 0),
+                        .init(color: .black.opacity(0), location: 0.25),
+                        .init(color: .black.opacity(0), location: 0.45),
+                        .init(color: .black.opacity(0.6), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+        }
         .clipped()
     }
 
@@ -178,7 +204,7 @@ struct PracticeDetailView: View {
     private func breathingSection(_ base: PracticeSpec) -> some View {
         let indices = base.breathingSegmentIndices
         return VStack(alignment: .leading, spacing: 14) {
-            ShelfHeader(title: String(localized: "Your breathing"), subtitle: String(localized: "Remembered for this practice on this device"))
+            SectionHeader(title: String(localized: "Your breathing"), subtitle: String(localized: "Remembered for this practice on this device"))
             VStack(alignment: .leading, spacing: 16) {
                 if base.isBreathingFocused {
                     Picker("Version", selection: $breathing.mode.animation(.snappy)) {
@@ -245,7 +271,7 @@ struct PracticeDetailView: View {
     private func journey(_ spec: PracticeSpec) -> some View {
         let starts = spec.segmentStarts
         return VStack(alignment: .leading, spacing: 16) {
-            ShelfHeader(title: String(localized: "The journey"), subtitle: String(localized: "Tap a part to read what is spoken"))
+            SectionHeader(title: String(localized: "The journey"), subtitle: String(localized: "Tap a part to read what is spoken"))
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(spec.segments.enumerated()), id: \.element.id) { index, segment in
                     let isLast = index == spec.segments.count - 1
@@ -340,7 +366,7 @@ struct PracticeDetailView: View {
 
     private func notesSection(_ spec: PracticeSpec) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            ShelfHeader(title: String(localized: "Field notes"), subtitle: String(localized: "To read, not to hear"))
+            SectionHeader(title: String(localized: "Field notes"), subtitle: String(localized: "To read, not to hear"))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(spec.notes) { note in
@@ -371,25 +397,32 @@ struct PracticeDetailView: View {
     private func voiceSection(_ spec: PracticeSpec) -> some View {
         let speechCount = Timeline(spec: spec).speechItems.count
         return VStack(alignment: .leading, spacing: 14) {
-            ShelfHeader(title: String(localized: "Voice"))
+            SectionHeader(title: String(localized: "Voice"))
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
+                // The style is chosen once, next to Start below.
+                HStack(spacing: 8) {
                     Text(voiceName(spec))
                         .font(.headline)
-                    Spacer()
-                    Picker("Style", selection: $style) {
-                        Text("\(spec.style.title) (default)").tag(VoiceStyle?.none)
-                        ForEach(VoiceStyle.allCases) { s in
-                            Label(s.title, systemImage: s.symbol).tag(VoiceStyle?.some(s))
-                        }
-                    }
-                    .pickerStyle(.menu)
+                    Text(verbatim: "· " + (style ?? spec.style).title)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                Text(app.voice.usesElevenLabs
-                     ? "\(speechCount) spoken lines, generated with ElevenLabs."
-                     : "\(speechCount) spoken lines. Add an ElevenLabs key in Settings for Dallin and other voices.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if app.voice.usesElevenLabs {
+                    Text("\(speechCount) spoken lines, generated with ElevenLabs.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(verbatim: tr("\(speechCount) spoken lines in the Apple voice.", "\(speechCount) gesprochene Sätze in der Apple-Stimme."))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Button {
+                        app.openSettings(.voice)
+                    } label: {
+                        Label { Text(verbatim: tr("Set up a natural voice", "Natürliche Stimme einrichten")) } icon: { Image(systemName: "waveform") }
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.glass)
+                }
                 if app.voice.usesElevenLabs {
                     if preparing {
                         ProgressView(value: prepareProgress) { Text("Generating voice…").font(.caption) }
@@ -417,7 +450,11 @@ struct PracticeDetailView: View {
             }
             .padding(20)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .task(id: style) { offlineReady = isOfflineReady(spec) }
+            .task(id: style) {
+                // After the screen has settled: it builds the timeline and looks for every clip on disk.
+                do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
+                offlineReady = isOfflineReady(spec)
+            }
         }
     }
 
@@ -468,7 +505,7 @@ struct PracticeDetailView: View {
 
     private var organizeSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ShelfHeader(title: String(localized: "Organize"))
+            SectionHeader(title: String(localized: "Organize"))
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Priority").font(.subheadline.weight(.medium))
@@ -526,7 +563,7 @@ struct PracticeDetailView: View {
 
     private func statTile(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(spacing: 4) {
-            Text(value).font(.timer(20, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).timerFont(20, weight: .semibold).lineLimit(1).minimumScaleFactor(0.6)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -566,7 +603,7 @@ struct PracticeDetailView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "play.fill")
-                        Text("Begin")
+                        Text(verbatim: tr("Start", "Starten"))
                         // Quick breathing takes a minute or two – show the exact length then.
                         Text("· \(spec.duration < 600 ? TimeCode.short(spec.duration) : TimeCode.minutes(spec.duration))").opacity(0.8)
                     }

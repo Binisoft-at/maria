@@ -7,7 +7,10 @@ struct LibraryView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
     @Query(sort: \PracticeCollection.sortIndex) private var collections: [PracticeCollection]
+    @Query(sort: \Situation.sortIndex) private var situations: [Situation]
 
+    /// What the search field shows; `search` follows it a moment later, so typing doesn't refilter on every key.
+    @State private var searchText = ""
     @State private var search = ""
     @State private var kinds: Set<PracticeKind> = []
     @State private var favoritesOnly = false
@@ -71,11 +74,25 @@ struct LibraryView: View {
                 listView(groups)
             }
         }
-        .searchable(text: $search, prompt: "Practices, tags, collections")
+        .searchable(text: $searchText, prompt: "Practices, tags, collections")
+        .task(id: searchText) {
+            // Cleared: at once. Typing: once the keys pause.
+            if !searchText.isEmpty {
+                do { try await Task.sleep(nanoseconds: 150_000_000) } catch { return }
+            }
+            if search != searchText { search = searchText }
+        }
         .navigationTitle(app.libraryCollectionFilter ?? String(localized: "Library"))
         .navigationDestination(for: Practice.self) { practice in
             PracticeDetailView(practice: practice)
                 .zoomDestination(id: practice.persistentModelID, in: zoom)
+        }
+        .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
+        .navigationDestination(for: LibraryRoute.self) { route in
+            switch route {
+            case .anchors: AnchorsView(embedded: true)
+            case .kind(let kind): PracticeKindView(kind: kind)
+            }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if !isBrowsing { filterBar }
@@ -177,11 +194,34 @@ struct LibraryView: View {
 
     private var browseView: some View {
         let featured = ["ultra-rest-short", "ultra-rest-long"].compactMap { id in practices.first { $0.externalID == id } }
+        let favorites = LibraryOrganizer.sort(practices.filter(\.isFavorite), by: .smart)
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 34) {
+                if !favorites.isEmpty {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SectionHeader(title: String(localized: "Favorites"), subtitle: String(localized: "The ones you come back to"))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 14) {
+                                ForEach(favorites) { practice in
+                                    NavigationLink(value: practice) {
+                                        ArtCard(practice: practice, size: .regular)
+                                            .frame(width: 210)
+                                            .zoomSource(id: practice.persistentModelID, in: zoom)
+                                    }
+                                    .buttonStyle(PressableCardStyle())
+                                    .contextMenu { PracticeContextMenu(practice: practice) }
+                                    .shelfScrollTransition()
+                                }
+                            }
+                            .padding(.vertical, 8)
+                        }
+                        .scrollClipDisabled()
+                    }
+                }
+                anchorShelf
                 if featured.count == 2 {
                     VStack(alignment: .leading, spacing: 14) {
-                        ShelfHeader(title: "Ultra-Rest", subtitle: String(localized: "Your break protocol between work blocks"))
+                        SectionHeader(title: "Ultra-Rest", subtitle: String(localized: "Your break protocol between work blocks"))
                         HStack(spacing: 14) {
                             ForEach(featured) { practice in
                                 NavigationLink(value: practice) {
@@ -201,8 +241,8 @@ struct LibraryView: View {
                     let items = LibraryOrganizer.sort(practices.filter { $0.kind == kind && !featured.contains($0) }, by: .smart)
                     if !items.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            ShelfHeader(title: kind.pluralTitle, subtitle: shelfSubtitle(items), actionTitle: String(localized: "See all")) {
-                                withAnimation(.snappy) { kinds = [kind] }
+                            SectionHeader(title: kind.pluralTitle, subtitle: shelfSubtitle(items), actionTitle: String(localized: "See all")) {
+                                app.libraryPath.append(LibraryRoute.kind(kind))
                             }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 14) {
@@ -230,6 +270,35 @@ struct LibraryView: View {
         }
         .scrollIndicators(.hidden)
         .background(alignment: .top) { AmbientAura(palette: .dusk, height: 360) }
+    }
+
+    /// "For hard moments": the anchors, a swipe away – "See all" opens "How are you right now?".
+    @ViewBuilder
+    private var anchorShelf: some View {
+        let visible = situations.filter { !$0.isHidden }
+        if !visible.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: tr("For hard moments", "Für schwere Momente"),
+                              subtitle: tr("Pick what’s going on – Maria plays what helps", "Wähl, was los ist – Maria spielt, was hilft"),
+                              actionTitle: String(localized: "See all")) {
+                    app.libraryPath.append(LibraryRoute.anchors)
+                }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 14) {
+                        ForEach(visible.prefix(8)) { situation in
+                            NavigationLink(value: situation) {
+                                SituationCard(situation: situation)
+                                    .frame(width: 168)
+                            }
+                            .buttonStyle(PressableCardStyle())
+                            .shelfScrollTransition()
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+                .scrollClipDisabled()
+            }
+        }
     }
 
     // MARK: Layouts
@@ -266,7 +335,7 @@ struct LibraryView: View {
 
     private var collectionShelf: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ShelfHeader(title: String(localized: "Collections"), actionTitle: String(localized: "New")) { app.sheet = .newCollection }
+            SectionHeader(title: String(localized: "Collections"), actionTitle: String(localized: "New")) { app.sheet = .newCollection }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(visibleCollections) { collection in
@@ -317,10 +386,19 @@ struct LibraryView: View {
                             .tint(.orange)
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) { PracticeActions.remove(practice, context: context) } label: {
+                            // Your own practices are gone everywhere: asked first (no destructive role, so the row doesn't
+                            // slide away before you answer). Built-ins are only hidden.
+                            Button(role: practice.source == .builtIn ? .destructive : nil) {
+                                if practice.source == .builtIn {
+                                    PracticeActions.remove(practice, context: context)
+                                } else {
+                                    app.practicePendingDeletion = practice
+                                }
+                            } label: {
                                 // Built-ins are only hidden (restore in Settings).
                                 Label(practice.source == .builtIn ? "Hide" : "Delete", systemImage: practice.source == .builtIn ? "eye.slash" : "trash")
                             }
+                            .tint(.red)
                             Button { app.play(practice, context: context) } label: { Label("Play", systemImage: "play.fill") }
                                 .tint(practice.palette.middle)
                         }
@@ -424,13 +502,52 @@ struct LibraryView: View {
     }
 }
 
-/// iOS search tab: searches practices, anchors and the journal at once.
+/// Every practice of one kind ("See all" on a Library shelf).
+struct PracticeKindView: View {
+    @Query private var practices: [Practice]
+    let kind: PracticeKind
+
+    init(kind: PracticeKind) {
+        self.kind = kind
+        let raw = kind.rawValue
+        _practices = Query(filter: #Predicate<Practice> { !$0.isArchived && $0.kindRaw == raw })
+    }
+
+    var body: some View {
+        let items = LibraryOrganizer.sort(practices, by: .smart)
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
+                ForEach(items) { practice in
+                    NavigationLink(value: practice) {
+                        ArtCard(practice: practice, size: .regular)
+                    }
+                    .buttonStyle(PressableCardStyle())
+                    .contextMenu { PracticeContextMenu(practice: practice) }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 120)
+        }
+        .navigationTitle(kind.pluralTitle)
+        .overlay {
+            if items.isEmpty {
+                ContentUnavailableView {
+                    Label { Text(verbatim: tr("Nothing here yet", "Hier ist noch nichts")) } icon: { Image(systemName: kind.symbol) }
+                }
+            }
+        }
+    }
+}
+
+/// iOS search tab: searches practices, rituals, anchors and the journal at once.
 struct SearchView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.modelContext) private var context
     @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
     @Query private var situations: [Situation]
-    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+    /// The field; `query` follows it once typing pauses.
+    @State private var text = ""
     @State private var query = ""
 
     var body: some View {
@@ -438,10 +555,36 @@ struct SearchView: View {
             if query.isEmpty {
                 Section("Try") {
                     ForEach([String(localized: "sleep"), String(localized: "break"), String(localized: "breath"), String(localized: "anger"), String(localized: "morning"), String(localized: "prayer")], id: \.self) { s in
-                        Button { query = s } label: { Label(s.capitalized, systemImage: "magnifyingglass") }
+                        Button { text = s } label: { Label(s.capitalized, systemImage: "magnifyingglass") }
                     }
                 }
             } else {
+                let rituals = matchingRituals
+                if !rituals.isEmpty {
+                    Section {
+                        ForEach(rituals) { ritual in
+                            Button { app.startRoutine(context: context, id: ritual.id) } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: ritual.symbol)
+                                        .foregroundStyle(Color.accentColor)
+                                        .frame(width: 28)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(verbatim: ritual.title).foregroundStyle(.primary)
+                                        Text(verbatim: ritual.detail).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 4)
+                                    Image(systemName: "play.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(Color.accentColor)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                            .accessibilityHint(Text(verbatim: tr("Starts it", "Startet es")))
+                        }
+                    } header: {
+                        Text(verbatim: tr("Rituals", "Rituale"))
+                    }
+                }
                 let matchingPractices = practices.filter { $0.matches(search: query) }
                 if !matchingPractices.isEmpty {
                     Section("Practices") {
@@ -459,21 +602,74 @@ struct SearchView: View {
                         }
                     }
                 }
-                let matchingLogs = logs.filter { $0.title.localizedCaseInsensitiveContains(query) || $0.note.localizedCaseInsensitiveContains(query) }.prefix(20)
-                if !matchingLogs.isEmpty {
-                    Section("Journal") {
-                        ForEach(Array(matchingLogs)) { log in
-                            Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
-                                .buttonStyle(.plain)
-                        }
-                    }
-                }
+                // The journal is searched by the store (newest 20), not by loading every session.
+                JournalMatches(query: query)
             }
         }
         .navigationTitle("Search")
-        .searchable(text: $query, prompt: "Search everything")
+        .searchable(text: $text, prompt: "Search everything")
+        .task(id: text) {
+            if !text.isEmpty {
+                do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return }
+            }
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            if query != trimmed { query = trimmed }
+        }
         .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
         .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
+    }
+
+    private struct RitualMatch: Identifiable {
+        var id: String
+        var title: String
+        var detail: String
+        var symbol: String
+    }
+
+    /// The morning routine, prayers and incantations whose name matches – each starts with one tap.
+    private var matchingRituals: [RitualMatch] {
+        let store = RoutineStore.shared
+        var found: [RitualMatch] = []
+        let morning = store.morning
+        if !morning.activeSteps.isEmpty, morning.displayTitle.localizedCaseInsensitiveContains(query) {
+            found.append(RitualMatch(id: morning.id, title: morning.displayTitle,
+                                     detail: tr("\(morning.activeSteps.count) steps", "\(morning.activeSteps.count) Schritte"), symbol: "sunrise"))
+        }
+        for prayer in store.prayers where !(prayer.prayerStep?.prayer.parts.isEmpty ?? true) && prayer.displayTitle.localizedCaseInsensitiveContains(query) {
+            found.append(RitualMatch(id: prayer.id, title: prayer.displayTitle,
+                                     detail: tr("Prayer", "Gebet") + " · ≈ " + TimeCode.minutes(prayer.estimatedSeconds), symbol: "hands.sparkles"))
+        }
+        for incantation in store.incantations where store.isPlayable(incantation) && incantation.displayTitle.localizedCaseInsensitiveContains(query) {
+            found.append(RitualMatch(id: incantation.id, title: incantation.displayTitle,
+                                     detail: tr("Incantation", "Incantation") + " · ≈ " + TimeCode.minutes(incantation.estimatedSeconds), symbol: "megaphone"))
+        }
+        return found
+    }
+}
+
+/// Journal entries whose title or note match – fetched by the store, newest first, at most 20.
+private struct JournalMatches: View {
+    @Environment(AppModel.self) private var app
+    @Query private var logs: [SessionLog]
+
+    init(query: String) {
+        let q = query
+        var descriptor = FetchDescriptor<SessionLog>(
+            predicate: #Predicate { $0.title.localizedStandardContains(q) || $0.note.localizedStandardContains(q) },
+            sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+        descriptor.fetchLimit = 20
+        _logs = Query(descriptor)
+    }
+
+    var body: some View {
+        if !logs.isEmpty {
+            Section("Journal") {
+                ForEach(logs) { log in
+                    Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
     }
 }
 

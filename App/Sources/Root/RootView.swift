@@ -14,9 +14,10 @@ struct RootView: View {
     @AppStorage(Prefs.appearance) private var appearance = "system"
     @AppStorage(Prefs.onboardingDone) private var onboardingDone = false
     @Query private var reminders: [Reminder]
-    @Query(filter: #Predicate<Practice> { !$0.isArchived }) private var practices: [Practice]
     /// Start-up (seeding the library) is done: links, Siri and notification taps can find their practice.
     @State private var hasStarted = false
+    /// Records from iCloud come in bursts: one merge after the burst instead of one per batch.
+    @State private var mergeTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var app = app
@@ -52,7 +53,7 @@ struct RootView: View {
                 }
             }
             #endif
-            .overlay(alignment: .bottom) { MiniPlayerPill() }
+            .overlay(alignment: .bottom) { NowPlayingPill() }
             .overlay(alignment: .top) { ToastView() }
             .preferredColorScheme(colorScheme)
             .onOpenURL { url in
@@ -68,10 +69,18 @@ struct RootView: View {
                 if phase == .active {
                     app.focus.refresh()
                     app.voice.syncToWatch()
-                    LibraryService.deduplicate(context)
+                    JournalStats.shared.refreshIfNewDay()
+                    scheduleMerge(after: 0)
                     consumePendingLaunch()
                     prefetchVoices()
                 }
+            }
+            // The routine came back to full screen (its pill, Today, a link): it is no longer minimized.
+            .onChange(of: app.isRoutinePresented) { _, shown in
+                if shown { app.isRoutineMinimized = false }
+            }
+            .onChange(of: app.routine == nil) { _, gone in
+                if gone { app.isRoutineMinimized = false }
             }
             // The practice and title are part of the notification too (changing them must reschedule).
             .onChange(of: reminders.map { "\($0.uuid)\($0.hour)\($0.minute)\($0.weekdaysRaw)\($0.isEnabled)\($0.practiceExternalID)\($0.title)" }) { _, _ in
@@ -79,8 +88,10 @@ struct RootView: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchPractice)) { _ in consumePendingLaunch() }
             .onChange(of: SyncMonitor.shared.importCount) { _, _ in
-                // Records just arrived from another device – merge seeded duplicates right away.
-                LibraryService.deduplicate(context)
+                // Records just arrived from another device – merge seeded duplicates (off the main thread, only if
+                // there are any) and bring the journal numbers up to date.
+                scheduleMerge(after: 1.5)
+                JournalStats.shared.setNeedsRefresh()
                 prefetchVoices()
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
@@ -88,10 +99,22 @@ struct RootView: View {
             .modifier(PracticeDeletionDialog())
     }
 
-    /// The summary was closed some other way than "Done": nothing is left running.
+    /// The summary was closed some other way than "Done": nothing is left running. A minimized routine stays.
     private func routineDismissed() {
-        if let routine = app.routine, routine.phase == .finished {
+        if !app.isRoutineMinimized, let routine = app.routine, routine.phase == .finished {
             app.closeRoutine()
+        }
+    }
+
+    /// Merges records that exist twice (seeded on two devices) in the background – once per burst.
+    private func scheduleMerge(after delay: TimeInterval) {
+        guard hasStarted else { return }
+        mergeTask?.cancel()
+        let container = context.container
+        mergeTask = Task {
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            guard !Task.isCancelled else { return }
+            await LibraryService.deduplicateInBackground(container)
         }
     }
 
@@ -108,11 +131,12 @@ struct RootView: View {
             Tab(MainTab.today.title, systemImage: MainTab.today.symbol, value: MainTab.today) {
                 NavigationStack(path: $app.todayPath) { TodayView() }
             }
-            Tab(MainTab.library.title, systemImage: MainTab.library.symbol, value: MainTab.library) {
-                NavigationStack(path: $app.libraryPath) { LibraryView() }
+            Tab(MainTab.rituals.title, systemImage: MainTab.rituals.symbol, value: MainTab.rituals) {
+                NavigationStack(path: $app.ritualsPath) { RitualsView() }
             }
-            Tab(MainTab.anchors.title, systemImage: MainTab.anchors.symbol, value: MainTab.anchors) {
-                NavigationStack(path: $app.anchorsPath) { AnchorsView() }
+            Tab(MainTab.library.title, systemImage: MainTab.library.symbol, value: MainTab.library) {
+                // Anchors ("How are you right now?") open inside the Library.
+                NavigationStack(path: $app.libraryPath) { LibraryView() }
             }
             Tab(MainTab.journal.title, systemImage: MainTab.journal.symbol, value: MainTab.journal) {
                 NavigationStack(path: $app.journalPath) { JournalView() }
@@ -132,6 +156,7 @@ struct RootView: View {
         } detail: {
             switch app.macSelection ?? .today {
             case .today: NavigationStack(path: $app.todayPath) { TodayView() }
+            case .rituals: NavigationStack(path: $app.ritualsPath) { RitualsView() }
             case .library, .search: NavigationStack(path: $app.libraryPath) { LibraryView() }
             case .anchors: NavigationStack(path: $app.anchorsPath) { AnchorsView() }
             case .journal: NavigationStack(path: $app.journalPath) { JournalView() }
@@ -153,7 +178,11 @@ struct RootView: View {
     }
 
     private func startUp() async {
-        LibraryService.seedIfNeeded(context)
+        // The journal numbers (streaks, minutes, done today) are made in the background and kept up to date.
+        JournalStats.shared.start(container: context.container)
+        // Seeding parses the whole built-in library: on its own context, so the first screen stays responsive.
+        await LibraryService.prepareLibrary(context.container)
+        app.isLibraryReady = true
         hasStarted = true
         rescheduleReminders()
         rescheduleRoutineReminder()
@@ -178,7 +207,16 @@ struct RootView: View {
     }
 
     private func rescheduleReminders() {
-        let titles = Dictionary(practices.map { ($0.externalID, $0.title) }, uniquingKeysWith: { a, _ in a })
+        // Only the practices reminders point to, and only their titles – not the whole library with its timelines.
+        let ids = Set(reminders.map(\.practiceExternalID).filter { !$0.isEmpty })
+        var titles: [String: String] = [:]
+        if !ids.isEmpty {
+            var descriptor = FetchDescriptor<Practice>()
+            descriptor.propertiesToFetch = [\.externalID, \.title]
+            for practice in (try? context.fetch(descriptor)) ?? [] where ids.contains(practice.externalID) && titles[practice.externalID] == nil {
+                titles[practice.externalID] = practice.title
+            }
+        }
         // Plain values, taken now: the models may be deleted before the task runs.
         let plans = NotificationService.plans(for: reminders, titles: titles)
         Task { await NotificationService.shared.reschedule(plans) }
@@ -211,7 +249,7 @@ struct MacSidebar: View {
         @Bindable var app = app
         List(selection: $app.macSelection) {
             Section("Maria") {
-                ForEach([MainTab.today, .library, .anchors, .journal], id: \.self) { tab in
+                ForEach([MainTab.today, .rituals, .library, .anchors, .journal], id: \.self) { tab in
                     Label(tab.title, systemImage: tab.symbol).tag(tab)
                 }
             }
@@ -296,63 +334,154 @@ struct PracticeDeletionDialog: ViewModifier {
             }
         } message: { _ in
             Text(verbatim: tr("It disappears from all your devices – this can’t be undone. Your journal entries stay.",
-                              "Sie verschwindet von all deinen Geräten – das lässt sich nicht rückgängig machen. Deine Journal-Einträge bleiben."))
+                              "Sie verschwindet von all deinen Geräten – das lässt sich nicht rückgängig machen. Deine Tagebuch-Einträge bleiben."))
         }
     }
 }
 
-/// Floating glass pill for a running session while the full player is hidden.
-struct MiniPlayerPill: View {
+/// Floating glass pill for a running session or routine while its full screen is hidden: what is on, how far it
+/// is, pause – and a tap brings it back.
+struct NowPlayingPill: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        // Also once a minimized session has ended: the completion (mood, note) is one tap away instead of lost.
-        if let player = app.player, !app.isPlayerPresented, player.isActive || player.phase == .finished {
-            let finished = player.phase == .finished
-            HStack(spacing: 12) {
-                PracticeArt(seed: player.spec.id, palette: player.spec.palette, motif: player.spec.artMotif)
-                    .frame(width: 38, height: 38)
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.5))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(player.spec.title).font(.system(.subheadline, design: .serif, weight: .semibold)).lineLimit(1)
-                    if finished {
-                        Text(verbatim: tr("Finished – tap to reflect", "Fertig – tippen zum Nachspüren"))
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    } else {
-                        Text("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left")
-                            .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 8)
-                if finished {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(player.spec.palette.tint)
-                        .frame(width: 36, height: 36)
-                        .accessibilityHidden(true)
-                } else {
-                    Button { player.togglePlay() } label: {
-                        Image(systemName: player.phase == .playing ? "pause.fill" : "play.fill")
-                            .font(.headline).frame(width: 36, height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(player.phase == .playing ? "Pause" : "Play")
-                }
+        Group {
+            // Also once a minimized session has ended: the completion (mood, note) is one tap away instead of lost.
+            if let player = app.player, !app.isPlayerPresented, player.isActive || player.phase == .finished {
+                PlayerPill(player: player)
+            } else if let routine = app.routine, app.isRoutineMinimized, !app.isRoutinePresented,
+                      routine.hasStarted || routine.phase == .finished {
+                RoutinePill(model: routine)
             }
-            .padding(.leading, 8)
-            .padding(.trailing, 10)
-            .padding(.vertical, 7)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .padding(.horizontal, 20)
-            #if os(iOS)
-            .padding(.bottom, 72)
-            #else
-            .padding(.bottom, 16)
-            .frame(maxWidth: 460)
-            #endif
-            .onTapGesture { app.isPlayerPresented = true }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+        .padding(.horizontal, 20)
+        #if os(iOS)
+        .padding(.bottom, 72)
+        #else
+        .padding(.bottom, 16)
+        .frame(maxWidth: 460)
+        #endif
+        .animation(.snappy, value: app.isPlayerPresented)
+        .animation(.snappy, value: app.isRoutineMinimized)
+    }
+}
+
+/// The shared look of the two pills: art, two lines, one trailing control; the whole pill opens the full screen.
+private struct PillChrome<Art: View, Trailing: View>: View {
+    let title: String
+    let detail: String
+    let openLabel: String
+    let open: () -> Void
+    @ViewBuilder var art: () -> Art
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    art()
+                        .frame(width: 38, height: 38)
+                        .clipShape(Circle())
+                        .overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.5))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: title)
+                            .font(.system(.subheadline, design: .serif, weight: .semibold))
+                            .lineLimit(1)
+                        Text(verbatim: detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(verbatim: openLabel))
+            trailing()
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 10)
+        .padding(.vertical, 7)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+private struct PlayerPill: View {
+    @Environment(AppModel.self) private var app
+    let player: PlayerModel
+
+    var body: some View {
+        let finished = player.phase == .finished
+        PillChrome(title: player.spec.title,
+                   detail: finished
+                    ? tr("Finished – tap to reflect", "Fertig – tippen zum Nachspüren")
+                    : tr("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left",
+                         "\(player.currentSegment?.title ?? "") · noch \(TimeCode.clock(player.remaining))"),
+                   openLabel: tr("Opens the session", "Öffnet die Sitzung"),
+                   open: { app.isPlayerPresented = true }) {
+            PracticeArt(seed: player.spec.id, palette: player.spec.palette, motif: player.spec.artMotif)
+        } trailing: {
+            if finished {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(player.spec.palette.tint)
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+            } else {
+                Button { player.togglePlay() } label: {
+                    Image(systemName: player.phase == .playing ? "pause.fill" : "play.fill")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(player.phase == .playing ? Text("Pause") : Text("Play"))
+            }
+        }
+    }
+}
+
+private struct RoutinePill: View {
+    @Environment(AppModel.self) private var app
+    let model: RoutineRunModel
+
+    var body: some View {
+        let finished = model.phase == .finished
+        let total = max(1, model.steps.count)
+        PillChrome(title: model.routine.displayTitle,
+                   detail: finished
+                    ? tr("Finished – tap to see your morning", "Fertig – tippen für deinen Überblick")
+                    : (model.currentStep?.displayTitle ?? "") + " · " + tr("step \(min(model.index + 1, total)) of \(total)", "Schritt \(min(model.index + 1, total)) von \(total)"),
+                   openLabel: tr("Opens the routine", "Öffnet die Routine"),
+                   open: { app.restoreRoutine() }) {
+            ZStack {
+                SunriseSurface()
+                Image(systemName: model.currentStep?.symbol ?? "sunrise")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+        } trailing: {
+            if finished {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color(hex: 0xC8553D))
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+            } else {
+                Button { model.togglePause() } label: {
+                    Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.isPaused ? Text(verbatim: tr("Resume", "Fortsetzen")) : Text("Pause"))
+            }
         }
     }
 }

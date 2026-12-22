@@ -51,10 +51,20 @@ struct SymbolPicker: View {
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(symbol == name ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(name)
+                // "cup.and.saucer.fill" → "cup and saucer": what VoiceOver says instead of the raw symbol name.
+                .accessibilityLabel(Text(verbatim: Self.spoken(name)))
                 .accessibilityAddTraits(symbol == name ? .isSelected : [])
             }
         }
+    }
+}
+
+extension SymbolPicker {
+    static func spoken(_ name: String) -> String {
+        let skipped: Set<String> = ["fill", "circle", "2", "25", "75"]
+        return name.split(separator: ".").map(String.init)
+            .filter { !skipped.contains($0) }
+            .joined(separator: " ")
     }
 }
 
@@ -82,7 +92,8 @@ struct DurationPicker: View {
                 }
             }
             .labelsHidden()
-            .frame(maxWidth: 90)
+            // As wide as its label needs (a fixed width cut "55 s" at big text sizes).
+            .fixedSize()
         }
     }
 }

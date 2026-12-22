@@ -33,6 +33,14 @@ final class RoutineTests: XCTestCase {
         XCTAssertEqual(breathing.breathing.rounds, 3)
         XCTAssertEqual(breathing.breathing.breaths, 30)
         XCTAssertTrue(routine.steps.first { $0.id == "prayer" }?.isEmpty ?? false, "no prayer text until you add it")
+        // Nothing to play yet: prayer and incantations wait switched off, so a first run never meets an empty step.
+        XCTAssertEqual(routine.activeSteps.map(\.id), ["water", "cold-shower", "teeth", "plank", "breathing"])
+        XCTAssertFalse(routine.steps.first { $0.id == "prayer" }?.isEnabled ?? true)
+        XCTAssertFalse(routine.steps.first { $0.id == "incantations" }?.isEnabled ?? true)
+        XCTAssertTrue(routine.stepsNeedingContent.isEmpty)
+        var switchedOn = routine
+        for i in switchedOn.steps.indices { switchedOn.steps[i].isEnabled = true }
+        XCTAssertEqual(switchedOn.stepsNeedingContent.map(\.id), ["prayer", "incantations"], "switched on but still empty")
         XCTAssertGreaterThan(routine.estimatedSeconds, 15 * 60)
         XCTAssertEqual(cold.displayTitle, "Cold shower")
         AppLanguage.chosen = .de
@@ -363,6 +371,8 @@ final class RoutineTests: XCTestCase {
         var routine = Routine.morning
         routine.steps[5].prayer.parts = [PrayerPart(id: "a", text: "Learned already", spoken: false), PrayerPart(id: "b", text: "Still reading this")]
         routine.steps[6].affirmations.text = "I am ready.\n\nI am calm."
+        routine.steps[5].isEnabled = true
+        routine.steps[6].isEnabled = true
         let items = RoutinePhrases.items(for: routine)
         XCTAssertFalse(items.contains { $0.text == "Learned already" }, "learned parts are not spoken")
         XCTAssertEqual(items.first { $0.text == "Still reading this" }?.style, .prayerful)

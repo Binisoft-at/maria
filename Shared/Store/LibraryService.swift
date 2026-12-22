@@ -28,12 +28,12 @@ struct ImportSummary: Equatable {
 /// All writes to the library go through here: seeding, CSV import, de-duplication, logging.
 @MainActor
 enum LibraryService {
-    private static let seedVersionKey = "maria.seed.version"
-    private static let seedLanguageKey = "maria.seed.language"
+    private nonisolated static let seedVersionKey = "maria.seed.version"
+    private nonisolated static let seedLanguageKey = "maria.seed.language"
 
     // MARK: Lookup
 
-    static func practice(externalID: String, in context: ModelContext) -> Practice? {
+    nonisolated static func practice(externalID: String, in context: ModelContext) -> Practice? {
         guard !externalID.isEmpty else { return nil }
         let id = externalID
         let descriptor = FetchDescriptor<Practice>(predicate: #Predicate { $0.externalID == id })
@@ -46,12 +46,12 @@ enum LibraryService {
         return (try? context.fetch(descriptor))?.first
     }
 
-    static func allPractices(in context: ModelContext) -> [Practice] {
+    nonisolated static func allPractices(in context: ModelContext) -> [Practice] {
         (try? context.fetch(FetchDescriptor<Practice>())) ?? []
     }
 
     /// Finds a collection by name (including hidden ones). `revive` un-hides a hidden match.
-    static func collection(named name: String, in context: ModelContext, create: Bool, revive: Bool = true) -> PracticeCollection? {
+    nonisolated static func collection(named name: String, in context: ModelContext, create: Bool, revive: Bool = true) -> PracticeCollection? {
         let all = (try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []
         if let found = all.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
             if revive && found.isHidden { found.sortIndex = all.count }
@@ -69,8 +69,21 @@ enum LibraryService {
 
     // MARK: Seed
 
+    /// Seeding (it parses the 127 KB seed and compares every built-in practice) and merging duplicates, on a context
+    /// of their own away from the main thread – the first screen stays responsive after an app update. The main
+    /// context picks the saved changes up by itself. Nonisolated, so the worker (and its context) is made off the
+    /// main actor too – a model actor made on the main thread would do its work there.
+    nonisolated static func prepareLibrary(_ container: ModelContainer) async {
+        await LibraryWorker(modelContainer: container).seedIfNeeded()
+    }
+
+    /// Merges duplicates (records from another device) away from the main thread – only when there are any.
+    nonisolated static func deduplicateInBackground(_ container: ModelContainer) async {
+        await LibraryWorker(modelContainer: container).deduplicate()
+    }
+
     /// Inserts or refreshes the built-in library. Never overwrites practices you edited.
-    static func seedIfNeeded(_ context: ModelContext, force: Bool = false) {
+    nonisolated static func seedIfNeeded(_ context: ModelContext, force: Bool = false) {
         let defaults = UserDefaults.standard
         let language = AppLanguage.current
         let previous = defaults.string(forKey: seedLanguageKey).flatMap(AppLanguage.init(rawValue:)) ?? .en
@@ -91,7 +104,7 @@ enum LibraryService {
 
     /// After a language switch the built-in collections get their names and the built-in situations their texts
     /// in the new language (practices follow through the normal re-seed; your own edits stay).
-    private static func relabelBuiltIns(_ context: ModelContext, from old: AppLanguage, to new: AppLanguage, situations specs: [SituationSpec]) {
+    private nonisolated static func relabelBuiltIns(_ context: ModelContext, from old: AppLanguage, to new: AppLanguage, situations specs: [SituationSpec]) {
         // Every name map parses the whole seed in two languages – build each once, not once per collection
         // (that froze the main thread for seconds on a language switch).
         let germanNames = SeedLibrary.collectionNames(for: .de)
@@ -125,7 +138,7 @@ enum LibraryService {
     /// practices, anchors or collections, never re-files existing practices into collections and
     /// never overwrites anchors. Imports from CSV update everything they mention.
     @discardableResult
-    static func apply(_ bundle: ImportBundle, source: PracticeSource, in context: ModelContext, respectUserEdits: Bool = false) -> ImportSummary {
+    nonisolated static func apply(_ bundle: ImportBundle, source: PracticeSource, in context: ModelContext, respectUserEdits: Bool = false) -> ImportSummary {
         let seeding = source == .builtIn
         var summary = ImportSummary()
         var collectionsBefore = Set(((try? context.fetch(FetchDescriptor<PracticeCollection>())) ?? []).filter { !$0.isHidden }.map { $0.name.lowercased() })
@@ -250,7 +263,25 @@ enum LibraryService {
 
     // MARK: Duplicates (seeding on several devices + CloudKit sync)
 
-    static func deduplicate(_ context: ModelContext) {
+    /// A quick look for records that exist twice (only their ids are read). The common answer is no – then the full
+    /// merge, which loads every practice with its timeline, doesn't run at all.
+    nonisolated static func hasDuplicates(_ context: ModelContext) -> Bool {
+        var practices = FetchDescriptor<Practice>()
+        practices.propertiesToFetch = [\.externalID]
+        let ids = ((try? context.fetch(practices)) ?? []).map(\.externalID).filter { !$0.isEmpty }
+        if Set(ids).count != ids.count { return true }
+        var situations = FetchDescriptor<Situation>()
+        situations.propertiesToFetch = [\.externalID]
+        let situationIDs = ((try? context.fetch(situations)) ?? []).map(\.externalID).filter { !$0.isEmpty }
+        if Set(situationIDs).count != situationIDs.count { return true }
+        var collections = FetchDescriptor<PracticeCollection>()
+        collections.propertiesToFetch = [\.name]
+        let names = ((try? context.fetch(collections)) ?? []).map { $0.name.lowercased() }
+        return Set(names).count != names.count
+    }
+
+    nonisolated static func deduplicate(_ context: ModelContext) {
+        guard hasDuplicates(context) else { return }
         func oldestFirst<T: AnyObject>(_ items: [T], created: (T) -> Date, id: (T) -> UUID) -> [T] {
             items.sorted { (created($0), id($0).uuidString) < (created($1), id($1).uuidString) }
         }
@@ -375,6 +406,18 @@ enum LibraryService {
         try? context.save()
         SharedSummary.update(context: context)
         return log
+    }
+}
+
+/// Library work on its own context, away from the main thread.
+@ModelActor
+actor LibraryWorker {
+    func seedIfNeeded() {
+        LibraryService.seedIfNeeded(modelContext)
+    }
+
+    func deduplicate() {
+        LibraryService.deduplicate(modelContext)
     }
 }
 

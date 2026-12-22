@@ -29,6 +29,57 @@ extension Text {
     }
 }
 
+/// Display and timer type with a designed size that still follows Dynamic Type: the size grows with the text
+/// style it belongs to, up to a cap (large numbers and serif titles would otherwise push everything off screen).
+/// `Font.display(_:)` / `Font.timer(_:)` stay for places that need a plain `Font` (inside `Text` concatenation).
+struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let base: CGFloat
+    private let maxScale: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+    private let monospacedDigits: Bool
+
+    init(size: CGFloat, relativeTo style: Font.TextStyle, weight: Font.Weight, design: Font.Design, monospacedDigits: Bool) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: style)
+        base = size
+        // Small type may double; big titles and timers grow less – they are already big.
+        maxScale = size <= 22 ? 2 : 1.5
+        self.weight = weight
+        self.design = design
+        self.monospacedDigits = monospacedDigits
+    }
+
+    func body(content: Content) -> some View {
+        let font = Font.system(size: min(size, base * maxScale), weight: weight, design: design)
+        return content.font(monospacedDigits ? font.monospacedDigit() : font)
+    }
+
+    /// The text style a designed size reads as.
+    static func style(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case ..<14: return .footnote
+        case ..<18: return .body
+        case ..<21: return .title3
+        case ..<25: return .title2
+        case ..<30: return .title
+        default: return .largeTitle
+        }
+    }
+}
+
+extension View {
+    /// Serif display type (New York) that scales with Dynamic Type.
+    func displayFont(_ size: CGFloat, weight: Font.Weight = .semibold) -> some View {
+        modifier(ScaledFont(size: size, relativeTo: ScaledFont.style(for: size), weight: weight, design: .serif, monospacedDigits: false))
+    }
+
+    /// Rounded, monospaced digits for time and numbers that scale with Dynamic Type.
+    func timerFont(_ size: CGFloat, weight: Font.Weight = .light) -> some View {
+        modifier(ScaledFont(size: size, relativeTo: ScaledFont.style(for: size), weight: weight, design: .rounded, monospacedDigits: true))
+    }
+}
+
 // MARK: - Ambient aura
 
 /// A soft wash of the moment's palette behind the top of a screen, fading into the system background.
@@ -67,14 +118,16 @@ enum ArtCardSize {
         }
     }
 
-    var titleFont: Font {
+    var titleSize: CGFloat {
         switch self {
-        case .hero: return .display(34)
-        case .regular: return .display(22)
-        case .compact: return .display(18)
-        case .wide: return .display(22)
+        case .hero: return 34
+        case .regular: return 22
+        case .compact: return 18
+        case .wide: return 22
         }
     }
+
+    var cornerRadius: CGFloat { self == .hero ? 34 : 26 }
 }
 
 /// A practice as a piece of art: generated landscape, scrim, serif title.
@@ -84,56 +137,75 @@ struct ArtCard<Accessory: View>: View {
     var showsMeta = true
     @ViewBuilder var accessory: () -> Accessory
 
+    private var iconSide: CGFloat { size == .compact ? 30 : 36 }
+    private var inset: CGFloat { size == .hero ? 22 : 16 }
+
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            PracticeArt(seed: practice.artSeed, palette: practice.palette, motif: practice.artMotif)
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0), location: 0.35),
-                    .init(color: .black.opacity(size == .hero ? 0.55 : 0.5), location: 1),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top) {
-                    Image(systemName: practice.symbol)
-                        .font(size == .compact ? .footnote : .subheadline)
-                        .frame(width: size == .compact ? 30 : 36, height: size == .compact ? 30 : 36)
-                        .glassEffect(.clear, in: .circle)
-                    Spacer()
-                    if practice.isFavorite {
-                        Image(systemName: "heart.fill")
-                            .font(.footnote)
-                            .frame(width: 30, height: 30)
-                            .glassEffect(.clear, in: .circle)
-                    }
-                }
-                Spacer(minLength: 12)
-                if showsMeta {
-                    Text(practice.kind.title).eyebrowStyle().opacity(0.85)
-                        .padding(.bottom, 4)
-                }
-                Text(practice.title)
-                    .font(size.titleFont)
-                    .lineLimit(size == .compact ? 2 : 3)
-                    .multilineTextAlignment(.leading)
-                    .minimumScaleFactor(0.85)
-                if showsMeta {
-                    Text(practice.subtitle.isEmpty ? practice.durationText : practice.subtitle)
-                        .font(.footnote)
-                        .opacity(0.85)
-                        .lineLimit(1)
-                        .padding(.top, 4)
-                }
-                accessory()
+        // The texts set the height (at least the designed one, more at big text sizes); the art fills whatever that
+        // is from behind, the symbol sits on top.
+        VStack(alignment: .leading, spacing: 0) {
+            if showsMeta {
+                Text(practice.kind.title).eyebrowStyle().opacity(0.85)
+                    .padding(.bottom, 4)
             }
-            .foregroundStyle(.white)
-            .padding(size == .hero ? 22 : 16)
+            Text(practice.title)
+                .displayFont(size.titleSize)
+                .lineLimit(size == .compact ? 2 : 3)
+                .multilineTextAlignment(.leading)
+                .minimumScaleFactor(0.85)
+            if showsMeta {
+                Text(practice.subtitle.isEmpty ? practice.durationText : practice.subtitle)
+                    .font(.footnote)
+                    .opacity(0.85)
+                    .lineLimit(1)
+                    .padding(.top, 4)
+            }
+            accessory()
         }
-        .frame(height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: size == .hero ? 34 : 26, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: size == .hero ? 34 : 26, style: .continuous))
-        .shadow(color: practice.palette.top.opacity(0.22), radius: size == .hero ? 24 : 14, y: size == .hero ? 14 : 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(inset)
+        .padding(.top, iconSide + 12)
+        .frame(minHeight: size.height, alignment: .bottomLeading)
+        .overlay(alignment: .top) {
+            HStack(alignment: .top) {
+                Image(systemName: practice.symbol)
+                    .font(size == .compact ? .footnote : .subheadline)
+                    .frame(width: iconSide, height: iconSide)
+                    .glassEffect(.clear, in: .circle)
+                Spacer()
+                if practice.isFavorite {
+                    Image(systemName: "heart.fill")
+                        .font(.footnote)
+                        .frame(width: 30, height: 30)
+                        .glassEffect(.clear, in: .circle)
+                }
+            }
+            .padding(inset)
+            .allowsHitTesting(false)
+        }
+        .foregroundStyle(.white)
+        // Big text sizes grow the card instead of clipping the title; past AX2 the art can't hold more.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .background {
+            ZStack {
+                PracticeArt(seed: practice.artSeed, palette: practice.palette, motif: practice.artMotif)
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0), location: 0.35),
+                        .init(color: .black.opacity(size == .hero ? 0.55 : 0.5), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous))
+        // The shadow of a plain shape behind the card: cheap to draw, unlike a shadow of the whole rendered art.
+        .background {
+            RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
+                .fill(practice.palette.bottom)
+                .shadow(color: practice.palette.top.opacity(0.22), radius: size == .hero ? 24 : 14, y: size == .hero ? 14 : 8)
+        }
         .accessibilityElement(children: .combine)
     }
 }
@@ -146,35 +218,44 @@ extension ArtCard where Accessory == EmptyView {
 
 // MARK: - Section header
 
-struct ShelfHeader: View {
+/// The one section header of every screen: serif title, optional line below, optional "See all"-style action.
+/// VoiceOver hears it as a heading, and the action says which section it belongs to ("See all, Breathing").
+struct SectionHeader: View {
     let title: String
     var subtitle: String?
     var actionTitle: String?
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .lastTextBaseline) {
+        HStack(alignment: .lastTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.displayTitle2)
+                Text(verbatim: title)
+                    .font(.displayTitle2)
+                    .accessibilityAddTraits(.isHeader)
                 if let subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
             if let actionTitle, let action {
                 Button(action: action) {
                     HStack(spacing: 3) {
-                        Text(actionTitle)
+                        Text(verbatim: actionTitle)
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     }
                     .font(.subheadline.weight(.medium))
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
+                .accessibilityLabel(Text(verbatim: "\(actionTitle), \(title)"))
             }
         }
     }
 }
+
+/// The earlier name of `SectionHeader`.
+typealias ShelfHeader = SectionHeader
 
 // MARK: - Pills
 
@@ -265,10 +346,14 @@ struct RitualRail<Item: Identifiable, Content: View>: View {
                 }
                 Spacer()
                 Button(action: onAll) {
-                    Text(verbatim: tr("All", "Alle"))
-                        .font(.subheadline.weight(.medium))
+                    HStack(spacing: 3) {
+                        Text(verbatim: tr("All", "Alle"))
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.medium))
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel(Text(verbatim: tr("All \(title)", "Alle \(title)")))
             }
             ScrollView(.horizontal) {
                 GlassEffectContainer(spacing: 8) {
@@ -407,6 +492,7 @@ struct ScrollRevealedTitle: ViewModifier {
                 ToolbarItem(placement: .principal) {
                     Text(title)
                         .font(.display(17))
+                        .lineLimit(1)
                         .opacity(revealed ? 1 : 0)
                         .accessibilityHidden(!revealed)
                 }
