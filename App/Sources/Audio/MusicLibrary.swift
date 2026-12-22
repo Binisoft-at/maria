@@ -130,7 +130,7 @@ struct MusicLibraryPicker: View {
                         Text(verbatim: kind == .playlist
                              ? tr("No playlists in your library yet.", "Noch keine Playlists in deiner Mediathek.")
                              : tr("No songs found.", "Keine Titel gefunden."))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Tone.textSecondary)
                     }
                     ForEach(items) { item in
                         Button {
@@ -140,11 +140,12 @@ struct MusicLibraryPicker: View {
                             HStack(spacing: 12) {
                                 Image(systemName: item.kind == .playlist ? "music.note.list" : "music.note")
                                     .frame(width: 28)
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Tone.accentText)
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: item.title).foregroundStyle(Color.primary).lineLimit(1)
+                                    Text(verbatim: item.title).foregroundStyle(Tone.textPrimary).lineLimit(2)
                                     if !item.subtitle.isEmpty {
-                                        Text(verbatim: item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        Text(verbatim: item.subtitle).font(.caption).foregroundStyle(Tone.textSecondary).lineLimit(1)
                                     }
                                 }
                             }
@@ -176,6 +177,8 @@ struct MusicLibraryPicker: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .searchable(text: $search, prompt: Text(verbatim: kind == .playlist ? tr("Search playlists", "Playlists suchen") : tr("Search songs", "Titel suchen")))
             .task { reload() }
             // Songs only once their tab is open, and the search once typing rests – reading a large library on

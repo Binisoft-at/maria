@@ -131,6 +131,8 @@ struct SettingsForm: View {
     @AppStorage(Prefs.focusShortID) private var shortID = "ultra-rest-short"
     @AppStorage(Prefs.focusLongID) private var longID = "ultra-rest-long"
     @AppStorage(Prefs.onboardingDone) private var onboardingDone = true
+    /// How present Maria is (this device only – no iCloud, no schema).
+    @AppStorage(BuddyPresence.storageKey) private var buddyPresence = BuddyPresence.compact
 
     @State private var keyDraft = ""
     @State private var manualVoiceID = ""
@@ -158,6 +160,7 @@ struct SettingsForm: View {
             case .health?: healthSection
             case .look?:
                 lookSection
+                buddySection
                 languageSection
             case .sync?: syncSection
             case .data?:
@@ -167,6 +170,8 @@ struct SettingsForm: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .task(id: page) {
             // The cache is counted file by file – off the main thread, only where it is shown.
             if page == .voice { await refreshCacheText() }
@@ -196,8 +201,8 @@ struct SettingsForm: View {
         if let problem = SyncMonitor.shared.currentProblem {
             Section {
                 NavigationLink(value: SettingsPage.sync) {
-                    Label { Text(verbatim: problem).lineLimit(2) } icon: { Image(systemName: "exclamationmark.icloud") }
-                        .foregroundStyle(.orange)
+                    Label { Text(verbatim: problem).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "exclamationmark.icloud") }
+                        .foregroundStyle(Tone.warningText)
                 }
             }
         }
@@ -305,6 +310,31 @@ struct SettingsForm: View {
         }
     }
 
+    /// Maria's presence (buddy design v1.0): full, compact or quiet – each with what it means. No figure here.
+    private var buddySection: some View {
+        Section {
+            Picker(selection: $buddyPresence) {
+                ForEach(BuddyPresence.allCases) { presence in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: presence.title)
+                        Text(verbatim: presence.detail)
+                            .font(.caption)
+                            .foregroundStyle(Tone.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .tag(presence)
+                }
+            } label: {
+                Text(verbatim: tr("Maria’s presence", "Marias Präsenz"))
+            }
+            .pickerStyle(.inline)
+        } header: {
+            Text(verbatim: "Maria")
+        } footer: {
+            Text(verbatim: tr("You can turn the buddy’s hints down at any time.", "Du kannst die Buddy-Hinweise jederzeit leiser stellen."))
+        }
+    }
+
     private var aboutSection: some View {
         Section("About") {
             NavigationLink(value: SettingsExtra.guide) {
@@ -376,7 +406,7 @@ struct SettingsForm: View {
                                 Image(systemName: "exclamationmark.triangle.fill")
                             }
                             .font(.footnote)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Tone.warningText)
                         }
                     }
                     if app.voice.isLoadingVoices { ProgressView() }
@@ -433,7 +463,7 @@ struct SettingsForm: View {
                     }
                 }
                 if let error = app.voice.lastError {
-                    Text(error).font(.caption).foregroundStyle(.orange)
+                    Text(error).font(.caption).foregroundStyle(Tone.errorText)
                 }
             } else {
                 Picker("Apple voice", selection: Binding(get: { app.voice.appleVoiceID }, set: { app.voice.appleVoiceID = $0 })) {
@@ -587,7 +617,7 @@ struct SettingsForm: View {
                 if notificationsDenied && !reminders.isEmpty {
                     Text(verbatim: tr("Notifications are turned off for Maria in the system settings – your reminders can’t appear.",
                                       "Mitteilungen sind für Maria in den Systemeinstellungen aus – deine Erinnerungen können nicht erscheinen."))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Tone.warningText)
                 }
                 Text("Reminders sync to all your devices; each device schedules its own notifications.")
             }
@@ -614,7 +644,7 @@ struct SettingsForm: View {
             LabeledContent("Last upload", value: sync.line(sync.lastExport))
             LabeledContent("Last download", value: sync.line(sync.lastImport))
             if let problem = sync.currentProblem {
-                Text(problem).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+                Text(problem).font(.caption).foregroundStyle(Tone.warningText).textSelection(.enabled)
             }
             if !MariaStore.isSyncing {
                 Text(MariaStore.syncDescription).font(.caption).foregroundStyle(.secondary)
@@ -622,7 +652,8 @@ struct SettingsForm: View {
         } header: {
             Text("iCloud sync")
         } footer: {
-            Text("Changes reach your other devices within about a minute while Maria is open there. ✓ = worked, ✗ = the latest attempt failed (reason in orange; most problems fix themselves on the next attempt).")
+            Text(verbatim: tr("Changes reach your other devices within about a minute while Maria is open there. ✓ = worked, ✗ = the latest attempt failed (the reason is shown above; most problems fix themselves on the next attempt).",
+                              "Änderungen erreichen deine anderen Geräte innerhalb von etwa einer Minute, solange Maria dort geöffnet ist. ✓ = hat geklappt, ✗ = der letzte Versuch ist fehlgeschlagen (der Grund steht darüber; die meisten Probleme lösen sich beim nächsten Versuch von selbst)."))
         }
         .task { await sync.refreshAccount() }
     }

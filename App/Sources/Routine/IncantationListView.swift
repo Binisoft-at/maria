@@ -46,17 +46,17 @@ struct IncantationListView: View {
         Form {
             if incantations.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "megaphone")
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.accentColor)
-                        Text(verbatim: tr("Your incantations", "Deine Incantations"))
-                            .displayFont(26)
-                        Text(verbatim: tr("Add your recordings – each one plays on its own, here and on your watch.",
-                                          "Füg deine Aufnahmen hinzu – jede spielt für sich, hier und auf deiner Watch."))
-                            .foregroundStyle(.secondary)
+                    BuddyEmptyState(title: tr("Your incantations", "Deine Incantations"),
+                                    message: tr("Add your recordings – each one plays on its own, here and on your watch.",
+                                                "Füg deine Aufnahmen hinzu – jede spielt für sich, hier und auf deiner Watch."),
+                                    pose: .explaining) {
+                        Button { isImporting = true } label: {
+                            Text(verbatim: tr("Add recordings", "Aufnahmen hinzufügen"))
+                        }
+                        .buttonStyle(.primaryAction)
                     }
-                    .padding(.vertical, 6)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             } else {
                 Section {
@@ -83,8 +83,8 @@ struct IncantationListView: View {
                         pendingDelete = offsets.first.map { incantations[$0] }
                     }
                 } footer: {
-                    Text(verbatim: tr("Each one has its own streak. The recordings stay on this device and go to your watch.",
-                                      "Jede hat ihre eigene Serie. Die Aufnahmen bleiben auf diesem Gerät und gehen an deine Watch."))
+                    Text(verbatim: tr("Each one keeps its own history. The recordings stay on this device and go to your watch.",
+                                      "Jede hat ihren eigenen Verlauf. Die Aufnahmen bleiben auf diesem Gerät und gehen an deine Watch."))
                 }
             }
             Section {
@@ -92,9 +92,9 @@ struct IncantationListView: View {
                     Label { Text(verbatim: tr("Add recordings", "Aufnahmen hinzufügen")) } icon: { Image(systemName: "plus") }
                 }
                 if let importError {
-                    Text(verbatim: importError)
+                    Label { Text(verbatim: importError) } icon: { Image(systemName: "exclamationmark.triangle") }
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Tone.errorText)
                 }
             } footer: {
                 Text(verbatim: tr("A recording with the name of an existing incantation replaces its recording.",
@@ -102,6 +102,8 @@ struct IncantationListView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .navigationTitle(Text(verbatim: tr("Incantations", "Incantations")))
         .inlineNavigationTitle()
         .navigationDestination(item: $openIncantation) { id in
@@ -131,10 +133,10 @@ struct IncantationListView: View {
                     HStack(spacing: 6) {
                         Text(verbatim: incantation.displayTitle)
                             .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(Tone.textPrimary)
                         if doneToday {
                             Image(systemName: "checkmark.seal.fill")
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Tone.accentText)
                                 .accessibilityLabel(Text(verbatim: tr("Done today", "Heute erledigt")))
                         }
                     }
@@ -142,7 +144,7 @@ struct IncantationListView: View {
                     Text(verbatim: playable ? TimeCode.minutes(incantation.estimatedSeconds)
                                             : tr("Recording not on this device – open to add it", "Aufnahme nicht auf diesem Gerät – öffnen, um sie hinzuzufügen"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Tone.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -151,12 +153,9 @@ struct IncantationListView: View {
             Button {
                 app.startRoutine(context: context, id: incantation.id)
             } label: {
-                Image(systemName: "play.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: 34, height: 34)
+                RitualPlayCircle(playable: playable)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(.plain)
             .disabled(!playable)
             .accessibilityLabel(Text(verbatim: tr("Start \(incantation.displayTitle)", "\(incantation.displayTitle) starten")))
         }

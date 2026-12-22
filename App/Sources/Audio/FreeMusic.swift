@@ -158,9 +158,12 @@ struct FreeMusicPicker: View {
                                 } label: {
                                     Text(verbatim: preset.title)
                                         .font(.subheadline.weight(.medium))
-                                        .padding(.horizontal, 12)
+                                        .foregroundStyle(Tone.onSubtle)
+                                        .padding(.horizontal, 14)
                                         .padding(.vertical, 7)
-                                        .background(.thinMaterial, in: Capsule())
+                                        .frame(minHeight: 44)
+                                        .background(Capsule().fill(Tone.subtleSurface))
+                                        .contentShape(Capsule())
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -172,20 +175,20 @@ struct FreeMusicPicker: View {
                 if let error {
                     Section {
                         Label { Text(verbatim: error) } icon: { Image(systemName: "wifi.exclamationmark") }
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Tone.warningText)
                     }
                 }
                 Section {
                     if isSearching {
                         HStack {
                             ProgressView()
-                            Text(verbatim: tr("Searching …", "Suche …")).foregroundStyle(.secondary)
+                            Text(verbatim: tr("Searching …", "Suche …")).foregroundStyle(Tone.textSecondary)
                         }
                     } else if tracks.isEmpty {
                         Text(verbatim: tr("Pick a mood above or search for anything – e.g. “sunrise”, “piano”, “drums”.",
                                           "Wähle oben eine Stimmung oder such nach allem – z. B. „Sonnenaufgang“, „Klavier“, „Trommeln“."))
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Tone.textSecondary)
                     }
                     ForEach(tracks) { track in
                         row(track)
@@ -195,6 +198,8 @@ struct FreeMusicPicker: View {
                                       "Creative-Commons-Musik über Openverse. Der Titel wird auf diesem Gerät gespeichert und spielt offline; die Quellenangabe bleibt dabei."))
                 }
             }
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .searchable(text: $query, prompt: Text(verbatim: tr("Search music", "Musik suchen")))
             .onSubmit(of: .search) { run(query) }
             .navigationTitle(Text(verbatim: tr("Free music", "Freie Musik")))
@@ -230,16 +235,21 @@ struct FreeMusicPicker: View {
                 Image(systemName: previewing == track.id ? "pause.circle.fill" : "play.circle.fill")
                     .font(.title2)
                     .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Tone.accentText)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: previewing == track.id ? tr("Stop preview", "Vorschau stoppen") : tr("Preview", "Vorhören")))
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: track.title).lineLimit(1)
+                Text(verbatim: track.title)
+                    .foregroundStyle(Tone.textPrimary)
+                    .lineLimit(2)
                 Text(verbatim: [track.creator, track.seconds.map { TimeCode.clock($0) } ?? "", track.license]
                     .filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(Tone.textSecondary)
+                    .lineLimit(2)
             }
             Spacer(minLength: 8)
             if downloading == track.id {
@@ -250,7 +260,7 @@ struct FreeMusicPicker: View {
                 } label: {
                     Text(verbatim: tr("Use", "Nehmen"))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.primaryAction)
                 .disabled(downloading != nil)
             }
         }

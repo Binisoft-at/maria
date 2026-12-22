@@ -105,6 +105,8 @@ struct RoutineEditorView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .navigationTitle(Text(verbatim: draft.routine.displayTitle))
         .inlineNavigationTitle()
         .navigationDestination(item: $openStep) { id in
@@ -286,7 +288,7 @@ struct RoutineEditorView: View {
             Button { toggle(step.id) } label: {
                 Image(systemName: step.isEnabled ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(step.isEnabled ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(step.isEnabled ? Tone.accentText : Tone.textSecondary)
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.borderless)
@@ -307,7 +309,7 @@ struct RoutineEditorView: View {
                             .font(.body.weight(.medium))
                         Text(verbatim: Self.summary(step, linked: linked))
                             .font(.caption)
-                            .foregroundStyle(isEmpty ? Color.orange : Color.secondary)
+                            .foregroundStyle(isEmpty ? Tone.warningText : Tone.textSecondary)
                             .lineLimit(2)
                     }
                 }
@@ -466,8 +468,8 @@ struct RoutineEditorView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
                                 .frame(maxWidth: .infinity, minHeight: dayChipHeight)
-                                .background(Circle().fill(isOn ? Color.accentColor : Color.secondary.opacity(0.12)))
-                                .foregroundStyle(isOn ? Color.white : Color.primary)
+                                .background(Circle().fill(isOn ? Tone.actionFill : Tone.subtleSurface))
+                                .foregroundStyle(isOn ? Tone.actionForeground : Tone.onSubtle)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text(verbatim: Self.weekdayName(day)))
@@ -588,6 +590,8 @@ private struct RoutineStepForm: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text(verbatim: step.displayTitle))
         .inlineNavigationTitle()
@@ -671,7 +675,10 @@ private struct RoutineStepForm: View {
                                 .font(.title3)
                                 .frame(width: symbolCell, height: symbolCell)
                                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(step.symbol == name ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.08)))
+                                    .fill(step.symbol == name ? Tone.actionFill.opacity(0.22) : Tone.subtleSurface))
+                                // The chosen one also gets an outline – not only a colour.
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Tone.accentText, lineWidth: step.symbol == name ? 2 : 0))
                         }
                         .buttonStyle(.borderless)
                         // "figure core training", not "figure.core.training".
@@ -684,7 +691,7 @@ private struct RoutineStepForm: View {
                 HStack {
                     Text(verbatim: tr("Symbol", "Symbol"))
                     Spacer()
-                    Image(systemName: step.symbol).foregroundStyle(Color.accentColor)
+                    Image(systemName: step.symbol).foregroundStyle(Tone.accentText)
                 }
             }
         } header: {
@@ -748,8 +755,8 @@ private struct RoutineStepForm: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                                 .frame(maxWidth: .infinity, minHeight: chipHeight)
-                                .background(Capsule().fill(isOn ? Color.accentColor : Color.secondary.opacity(0.12)))
-                                .foregroundStyle(isOn ? Color.white : Color.primary)
+                                .background(Capsule().fill(isOn ? Tone.actionFill : Tone.subtleSurface))
+                                .foregroundStyle(isOn ? Tone.actionForeground : Tone.onSubtle)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -1000,8 +1007,8 @@ private struct RoutineStepForm: View {
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Capsule().fill(part.spoken ? Color.secondary.opacity(0.12) : Color.accentColor.opacity(0.2)))
-                .foregroundStyle(part.spoken ? Color.secondary : Color.accentColor)
+                .background(Capsule().fill(part.spoken ? Tone.subtleSurface : Tone.actionFill.opacity(0.2)))
+                .foregroundStyle(part.spoken ? Tone.textSecondary : Tone.accentText)
             }
             .buttonStyle(.borderless)
             .accessibilityAddTraits(part.spoken ? [] : .isSelected)
@@ -1050,7 +1057,7 @@ private struct RoutineStepForm: View {
             ForEach(step.affirmations.files) { file in
                 HStack {
                     Image(systemName: RoutineAudio.exists(file.id) ? "waveform" : "exclamationmark.triangle")
-                        .foregroundStyle(RoutineAudio.exists(file.id) ? Color.accentColor : Color.orange)
+                        .foregroundStyle(RoutineAudio.exists(file.id) ? Tone.accentText : Tone.warningText)
                         .frame(width: 26)
                     Text(verbatim: file.title).lineLimit(1)
                     Spacer()
@@ -1164,7 +1171,7 @@ private struct RoutineStepForm: View {
                         Image(systemName: "exclamationmark.triangle")
                     }
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Tone.warningText)
                 }
             }
             if step.music.isOn && step.music.hasOwnVolume {
@@ -1314,6 +1321,8 @@ private struct PrayerPartEditor: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text(verbatim: part.title.isEmpty ? tr("Part", "Teil") : part.title))
         .inlineNavigationTitle()
@@ -1375,6 +1384,8 @@ private struct PrayerPasteView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(Text(verbatim: tr("Paste text", "Text einfügen")))
         .inlineNavigationTitle()

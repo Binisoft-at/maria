@@ -26,8 +26,9 @@ struct RoutineCard: View {
                         .eyebrowStyle()
                         .opacity(0.8)
                     Text(verbatim: headline(doneToday: doneToday, running: running))
-                        .displayFont(28)
+                        .font(.title2.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
                     Text(verbatim: subtitle(steps: steps, routine: resolved))
                         .font(.subheadline)
                         .opacity(0.8)
@@ -75,50 +76,36 @@ struct RoutineCard: View {
                 // A switched-on step with nothing to play (a prayer without text, incantations without audio):
                 // one tap to the editor instead of a silent tick during the run.
                 Button { app.sheet = .routineEditor } label: {
-                    HStack(spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Image(systemName: "exclamationmark.circle.fill")
-                        Text(verbatim: missing.count == 1
-                             ? tr("“\(missing[0].displayTitle)” has nothing to play yet", "„\(missing[0].displayTitle)“ hat noch keinen Inhalt")
-                             : tr("\(missing.count) steps have nothing to play yet", "\(missing.count) Schritte haben noch keinen Inhalt"))
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: 4)
-                        Text(verbatim: tr("Set up", "Einrichten")).fontWeight(.semibold)
-                        Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: Self.missingText(missing))
+                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: 4) {
+                                Text(verbatim: tr("Add details", "Angaben ergänzen")).fontWeight(.semibold)
+                                Image(systemName: "chevron.right").font(.caption.weight(.bold))
+                            }
+                        }
+                        Spacer(minLength: 0)
                     }
                     .font(.footnote)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(Capsule().fill(.black.opacity(0.25)))
-                    .contentShape(.capsule)
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(.black.opacity(0.25)))
+                    .contentShape(RoundedRectangle(cornerRadius: Corner.small, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
-            HStack(spacing: 10) {
-                Button {
-                    app.startRoutine(context: context)
-                } label: {
-                    Label { Text(verbatim: startTitle(doneToday: doneToday, running: running)) } icon: {
-                        Image(systemName: running ? "arrow.up.forward" : "play.fill")
-                    }
-                    .font(.headline)
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+            // Side by side; stacked when big text doesn't fit.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Gap.s) {
+                    actions(steps: steps, doneToday: doneToday, running: running)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(Color(hex: 0xC8553D))
-                .disabled(steps.isEmpty)
-                Button {
-                    app.sheet = .routineEditor
-                } label: {
-                    Label { Text(verbatim: tr("Edit", "Bearbeiten")) } icon: { Image(systemName: "slider.horizontal.3") }
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .padding(.vertical, 4)
+                VStack(alignment: .leading, spacing: Gap.xs) {
+                    actions(steps: steps, doneToday: doneToday, running: running)
                 }
-                .buttonStyle(.glass)
-                Spacer(minLength: 0)
             }
         }
         .foregroundStyle(.white)
@@ -126,19 +113,56 @@ struct RoutineCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .background { SunriseSurface() }
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .background {
-            RoundedRectangle(cornerRadius: 30, style: .continuous)
+            RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
                 .fill(Color(hex: 0xC8553D))
                 .shadow(color: Color(hex: 0xC8553D).opacity(0.25), radius: 18, y: 10)
         }
+        // The art stays dark in both appearances, so the action tokens resolve to their dark values on it.
         .environment(\.colorScheme, .dark)
+    }
+
+    /// Start (or Continue / Again) and Edit.
+    @ViewBuilder
+    private func actions(steps: [RoutineStep], doneToday: Bool, running: Bool) -> some View {
+        Button {
+            app.startRoutine(context: context)
+        } label: {
+            Label { Text(verbatim: startTitle(doneToday: doneToday, running: running)) } icon: {
+                Image(systemName: running ? "arrow.up.forward" : "play.fill")
+            }
+        }
+        .buttonStyle(.primaryAction)
+        .disabled(steps.isEmpty)
+        Button {
+            app.sheet = .routineEditor
+        } label: {
+            Label { Text(verbatim: tr("Edit", "Bearbeiten")) } icon: { Image(systemName: "slider.horizontal.3") }
+        }
+        .buttonStyle(.secondaryAction)
+    }
+
+    /// What still needs content: a recording for incantations, a text for a prayer.
+    private static func missingText(_ missing: [RoutineStep]) -> String {
+        guard missing.count == 1, let step = missing.first else {
+            return tr("\(missing.count) steps have nothing to play yet", "\(missing.count) Schritte haben noch keinen Inhalt")
+        }
+        switch step.kind {
+        case .audio:
+            return tr("“\(step.displayTitle)”: there is no complete audio for this content yet.",
+                      "„\(step.displayTitle)“: Für diesen Inhalt liegt noch kein vollständiges Audio vor.")
+        case .prayer:
+            return tr("“\(step.displayTitle)” has no text yet", "„\(step.displayTitle)“ hat noch keinen Text")
+        default:
+            return tr("“\(step.displayTitle)” has nothing to play yet", "„\(step.displayTitle)“ hat noch keinen Inhalt")
+        }
     }
 
     private func headline(doneToday: Bool, running: Bool) -> String {
         if running { return tr("In progress", "Läuft gerade") }
-        if doneToday { return tr("Morning won.", "Morgen gewonnen.") }
-        return tr("Win the morning", "Gewinn den Morgen")
+        if doneToday { return tr("Morning done.", "Morgen erledigt.") }
+        return tr("Ready when you are.", "Bereit, wenn du es bist.")
     }
 
     private func subtitle(steps: [RoutineStep], routine: Routine) -> String {
@@ -200,17 +224,17 @@ struct RoutineRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: routine.displayTitle)
                             .font(.headline)
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Tone.textPrimary)
                         Text(verbatim: status)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .foregroundStyle(Tone.textSecondary)
+                            .lineLimit(2)
                     }
                     Spacer(minLength: 4)
                     if streak > 0 {
                         Label { Text(verbatim: "\(streak)").monospacedDigit() } icon: { Image(systemName: "flame.fill").foregroundStyle(.orange) }
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Tone.textPrimary)
                             .accessibilityLabel(Text(verbatim: streak == 1 ? tr("Streak: 1 day", "Serie: 1 Tag") : tr("Streak: \(streak) days", "Serie: \(streak) Tage")))
                     }
                 }
@@ -224,17 +248,17 @@ struct RoutineRow: View {
             } label: {
                 Image(systemName: running ? "arrow.up.forward" : (doneToday ? "arrow.counterclockwise" : "play.fill"))
                     .font(.subheadline.weight(.semibold))
-                    .frame(width: 40, height: 40)
+                    .foregroundStyle(Tone.actionForeground)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Tone.actionFill))
+                    .contentShape(Circle())
             }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.circle)
-            .tint(Color(hex: 0xC8553D))
+            .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: running ? tr("Continue the routine", "Routine fortsetzen")
                                      : doneToday ? tr("Start the routine again", "Routine nochmal starten")
                                      : tr("Start the routine", "Routine starten")))
         }
-        .padding(12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .surfaceCard(padding: Gap.m)
     }
 }
 

@@ -21,17 +21,18 @@ struct PrayerListView: View {
         Form {
             if prayers.isEmpty {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "hands.sparkles")
-                            .font(.largeTitle)
-                            .foregroundStyle(Color.accentColor)
-                        Text(verbatim: tr("Your prayers", "Deine Gebete"))
-                            .displayFont(26)
-                        Text(verbatim: tr("Paste your prayers as text – Maria splits them into parts with positions, reads them aloud and lets you mark what you know by heart.",
-                                          "Füg deine Gebete als Text ein – Maria teilt sie in Teile mit Positionen, liest sie vor und du markierst, was du auswendig kannst."))
-                            .foregroundStyle(.secondary)
+                    // You opened your prayers on purpose: Maria explains the list, nothing is proposed.
+                    BuddyEmptyState(title: tr("Your prayers", "Deine Gebete"),
+                                    message: tr("Paste your prayers as text – Maria splits them into parts with positions, reads them aloud and lets you mark what you know by heart.",
+                                                "Füg deine Gebete als Text ein – Maria teilt sie in Teile mit Positionen, liest sie vor und du markierst, was du auswendig kannst."),
+                                    pose: .explaining) {
+                        Button { showImport = true } label: {
+                            Text(verbatim: tr("Import prayers", "Gebete importieren"))
+                        }
+                        .buttonStyle(.primaryAction)
                     }
-                    .padding(.vertical, 6)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             } else {
                 Section {
@@ -63,8 +64,8 @@ struct PrayerListView: View {
                         pendingDelete = offsets.first.map { prayers[$0] }
                     }
                 } footer: {
-                    Text(verbatim: tr("Each prayer has its own streak. Synced with your Mac and sent to your watch.",
-                                      "Jedes Gebet hat seine eigene Serie. Mit dem Mac synchronisiert und an die Watch geschickt."))
+                    Text(verbatim: tr("Each prayer keeps its own history. Synced with your Mac and sent to your watch.",
+                                      "Jedes Gebet hat seinen eigenen Verlauf. Mit dem Mac synchronisiert und an die Watch geschickt."))
                 }
             }
             Section {
@@ -83,6 +84,8 @@ struct PrayerListView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .navigationTitle(Text(verbatim: tr("Prayers", "Gebete")))
         .inlineNavigationTitle()
         .navigationDestination(item: $openPrayer) { id in
@@ -105,16 +108,17 @@ struct PrayerListView: View {
     }
 
     private func row(_ prayer: Routine, doneToday: Bool) -> some View {
-        HStack(spacing: 12) {
+        let playable = !(prayer.prayerStep?.prayer.parts.isEmpty ?? true)
+        return HStack(spacing: 12) {
             Button { openPrayer = prayer.id } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(verbatim: prayer.displayTitle)
                             .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(Tone.textPrimary)
                         if doneToday {
                             Image(systemName: "checkmark.seal.fill")
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Tone.accentText)
                                 .accessibilityLabel(Text(verbatim: tr("Done today", "Heute erledigt")))
                         }
                     }
@@ -122,12 +126,12 @@ struct PrayerListView: View {
                         if !step.note.isEmpty {
                             Text(verbatim: step.note)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                                .foregroundStyle(Tone.textSecondary)
+                                .lineLimit(2)
                         }
                         Text(verbatim: Self.summary(step))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Tone.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,13 +141,10 @@ struct PrayerListView: View {
             Button {
                 app.startRoutine(context: context, id: prayer.id)
             } label: {
-                Image(systemName: "play.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(width: 34, height: 34)
+                RitualPlayCircle(playable: playable)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .disabled(prayer.prayerStep?.prayer.parts.isEmpty ?? true)
+            .buttonStyle(.plain)
+            .disabled(!playable)
             .accessibilityLabel(Text(verbatim: tr("Start \(prayer.displayTitle)", "\(prayer.displayTitle) starten")))
         }
     }
@@ -158,6 +159,22 @@ struct PrayerListView: View {
         if learned > 0 { pieces.append(tr("\(learned) by heart", "\(learned) auswendig")) }
         pieces.append(step.prayer.mode.title)
         return pieces.joined(separator: " · ")
+    }
+}
+
+/// The play button of a prayer or incantation row: the action colour, or a quiet circle while there is nothing to
+/// play (the button is disabled then, so VoiceOver says so too). 34 pt to see, 44 pt to tap.
+struct RitualPlayCircle: View {
+    let playable: Bool
+
+    var body: some View {
+        Image(systemName: "play.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(playable ? Tone.actionForeground : Tone.textSecondary)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(playable ? Tone.actionFill : Tone.subtleSurface))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -274,6 +291,8 @@ struct PrayerImportSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text(verbatim: tr("Import prayers", "Gebete importieren")))
             .inlineNavigationTitle()
@@ -356,9 +375,9 @@ struct PrayerTextInput: View {
                 .buttonStyle(.borderless)
             }
             if let error {
-                Text(verbatim: error)
+                Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle") }
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Tone.errorText)
             }
         } header: {
             Text(verbatim: severalPrayers ? tr("Your prayers", "Deine Gebete") : tr("Your prayer", "Dein Gebet"))
