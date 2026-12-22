@@ -4,7 +4,9 @@ import MariaCore
 // Maria, the meditation buddy (buddy design v1.0, stage 1): a static figure, editorial texts and deterministic
 // reactions to confirmed local events. No chat, no generated text. See docs/BUDDY_DESIGN.md.
 
-/// The figure's poses. Every pose is a square image on the same canvas and registration, so poses can swap in place.
+/// The figure's moments. Stage 1 shows the approved original artwork for every pose (one image, "MariaBuddyTile" –
+/// the same art as the app icon); the pose says what the moment means, and `.happy` is shown with a nod by the caller.
+/// Dedicated pose artwork can later replace `imageName` per pose without touching any screen.
 enum BuddyPose: String, CaseIterable {
     /// Neutral, calm, closed eyes – the default everywhere.
     case idle
@@ -13,13 +15,16 @@ enum BuddyPose: String, CaseIterable {
     /// One hand slightly open towards the text next to it.
     case explaining
 
-    /// Asset name of the pose ("MariaBuddy-idle", …).
-    var imageName: String { "MariaBuddy-\(rawValue)" }
+    /// Asset name of the pose's artwork.
+    var imageName: String { Self.tileImageName }
 
-    /// The warm arc above the head, a layer of its own (same canvas as the poses).
-    static let haloImageName = "MariaBuddy-halo"
-    /// The simplified head-and-body mark for small sizes.
-    static let avatarImageName = "MariaAvatar"
+    /// The approved original artwork: Maria on her purple tile, with the warm arc – square, opaque.
+    static let tileImageName = "MariaBuddyTile"
+    /// Small places use the same artwork (it stays recognisable down to 24 pt).
+    static let avatarImageName = "MariaBuddyTile"
+
+    /// Corner radius of the tile for a given side length (the app icon's continuous rounding).
+    static func cornerRadius(for side: CGFloat) -> CGFloat { side * 0.225 }
 }
 
 /// How present Maria is in the app: chosen in Settings, stored on this device.
@@ -55,8 +60,9 @@ enum BuddyPresence: String, CaseIterable, Identifiable {
     var showsFigure: Bool { self != .quiet }
 }
 
-/// The figure. Purely decorative: hidden from VoiceOver – whatever it expresses is also said in text nearby.
-/// At accessibility text sizes it shrinks first (to 64 pt at most), so the words get the room.
+/// The figure: Maria on her purple tile – the one place a gradient belongs on a calm page. Purely decorative: hidden
+/// from VoiceOver – whatever it expresses is also said in text nearby. At accessibility text sizes it shrinks first
+/// (to 64 pt at most), so the words get the room.
 struct BuddyFigure: View {
     let pose: BuddyPose
     let size: CGFloat
@@ -67,6 +73,7 @@ struct BuddyFigure: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// - Parameters:
+    ///   - halo: the warm arc is part of the artwork; `false` is kept for callers and has no effect in stage 1.
     ///   - breathing: a very slow swell (one breath every 6 s) – only on a calm hero the user is looking at.
     ///     Static under Reduce Motion and while the app is not in front.
     init(pose: BuddyPose = .idle, size: CGFloat = 96, halo: Bool = true, breathing: Bool = false) {
@@ -95,18 +102,13 @@ struct BuddyFigure: View {
     }
 
     private func figure(swell: Double) -> some View {
-        ZStack {
-            if halo {
-                Image(BuddyPose.haloImageName)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .opacity(0.8 + 0.2 * swell)
-            }
-            Image(pose.imageName)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .scaleEffect(1 + 0.012 * swell, anchor: .bottom)
-        }
+        Image(pose.imageName)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: BuddyPose.cornerRadius(for: side), style: .continuous))
+            .shadow(color: Tone.buddyShadow.opacity(0.3), radius: side * 0.07, y: side * 0.035)
+            .scaleEffect(1 + 0.012 * swell, anchor: .bottom)
     }
 
     /// 0 … 1 … 0 over one idle period, eased (a cosine).
@@ -116,8 +118,8 @@ struct BuddyFigure: View {
     }
 }
 
-/// The small mark (body and face) for lists, toolbars and tight places. Decorative unless the caller wraps it in a
-/// Button with its own label (e.g. "Ask Maria").
+/// The small mark for lists, toolbars and tight places: the same tile, smaller. Decorative unless the caller wraps
+/// it in a Button with its own label.
 struct BuddyAvatar: View {
     let size: CGFloat
 
@@ -128,8 +130,10 @@ struct BuddyAvatar: View {
     var body: some View {
         Image(BuddyPose.avatarImageName)
             .resizable()
-            .aspectRatio(contentMode: .fit)
+            .interpolation(.high)
+            .aspectRatio(1, contentMode: .fit)
             .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: BuddyPose.cornerRadius(for: size), style: .continuous))
             .accessibilityHidden(true)
     }
 }

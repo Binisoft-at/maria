@@ -59,7 +59,7 @@ enum Gap    { xxs 4, xs 8, s 12, m 16, l 20, xl 24, xxl 32, xxxl 40; page 20, ca
 enum Corner { card 24, small 16, button 16 }
 enum Pace   { fast 0.16, standard 0.24, gesture 0.6, celebrationMax 0.9, idlePeriod 6.0; ui, fastUI: Animation }
 
-enum BuddyPose: String { idle, happy, explaining }          // "MariaBuddy-<pose>", halo "MariaBuddy-halo", avatar "MariaAvatar"
+enum BuddyPose: String { idle, happy, explaining }          // stage 1: every pose shows "MariaBuddyTile"
 enum BuddyPresence: String { full, compact, quiet; storageKey, current, title, detail }
 BuddyFigure(pose: .idle, size: 96, halo: true, breathing: false)
 BuddyAvatar(size: 32)
@@ -79,8 +79,15 @@ workflow shoots them as `39-…`, `39b-…`, `39c-…`.
 
 ## Assets
 
-The pose images (`MariaBuddy-idle`, `MariaBuddy-happy`, `MariaBuddy-explaining`), the halo layer
-(`MariaBuddy-halo`) and the avatar (`MariaAvatar`) are square, on the same canvas and registration, and are
-rendered by `scripts/buddy/render_maria.py` into the asset catalogs. Identity locks: one round lilac body, closed
-arc eyes and a tiny U smile, two mitten hands open to the sides, purple sitting legs, three large light lotus
-petals in front, an optional warm thin arc above the head (not a religious symbol).
+Stage 1 uses the approved original artwork – the same image as the app icon – for the figure and the avatar:
+`MariaBuddyTile` (Maria on her purple tile with the warm arc, square, opaque), shown with the icon's continuous
+rounding (`BuddyPose.cornerRadius(for:)`). Sizes: app 600 px, watch 300 px, iOS widgets 240 px, watch widgets
+160 px (`Widgets/iOS/Resources/Assets.xcassets`, `WatchWidgets/Resources/Assets.xcassets`). The source art is about
+300 px wide, so the figure looks best up to about 100 pt on 3x screens and 150 pt on 2x screens; keep heroes in that
+range. Identity locks for any future artwork: one round lilac body, closed arc eyes and a tiny U smile, two mitten
+hands open to the sides, purple sitting legs, three large light lotus petals in front, an optional warm thin arc
+above the head (not a religious symbol).
+
+App icon: iPhone/iPad and Apple Watch use the delivered 1024 px artwork unchanged (no separately designed dark or
+tinted variant exists, so the system derives those); the Mac sizes place the same art in the macOS tile layout
+(824 px rounded tile at 100 px, soft shadow).
