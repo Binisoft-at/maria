@@ -242,6 +242,20 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         }
     }
 
+    /// The watch asks again for recordings it is missing ("Request again" on an incantation that isn't ready there).
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard message["want"] as? String == "routineAudio", let names = message["names"] as? [String] else { return }
+        queue.async {
+            let inFlight = Set(session.outstandingFileTransfers.compactMap { $0.file.metadata?["name"] as? String })
+            var forgot = false
+            for name in names where RoutineAudio.isValidName(name) && RoutineAudio.exists(name) && !inFlight.contains(name) {
+                if self.sentFiles.audio.remove(name) != nil { forgot = true }
+                session.transferFile(RoutineAudio.url(name), metadata: ["name": name, "kind": "routineAudio"])
+            }
+            if forgot { self.saveSentSoon() }
+        }
+    }
+
     func sessionWatchStateDidChange(_ session: WCSession) {
         queue.async { self.flush() }
     }

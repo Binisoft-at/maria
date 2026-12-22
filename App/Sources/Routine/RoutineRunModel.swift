@@ -476,6 +476,7 @@ final class RoutineRunModel: Identifiable {
         stepNow = 0
         stepElapsed = 0
         stepStartOffset = Date().timeIntervalSince(startedAt)
+        publishLiveActivity()
         if step.music.isOn { music.play(step.music) }
         guard !step.isEmpty else { return }
         switch step.kind {
@@ -846,6 +847,9 @@ final class RoutineRunModel: Identifiable {
         ScreenAwake.keepAwake(false)
         removeObservers()
         remote.deactivate()
+        #if os(iOS)
+        LiveActivityController.shared.finishRoutine(completed: reachedEnd)
+        #endif
         let finishedRun = RoutineRun(routineID: routine.id, startedAt: startedAt, seconds: totalElapsed, steps: results, device: DeviceInfo.name)
         // Records before this run, so the summary can say "New record!".
         previousBest = RoutineHistory.bests(for: routine.id)
@@ -887,6 +891,9 @@ final class RoutineRunModel: Identifiable {
         music.stop(fade: false)
         removeObservers()
         remote.deactivate()
+        #if os(iOS)
+        LiveActivityController.shared.endRoutine()
+        #endif
         ScreenAwake.keepAwake(false)
         AudioSessionManager.deactivate()
         // A note typed just before closing is saved now.
@@ -1231,6 +1238,19 @@ final class RoutineRunModel: Identifiable {
     private func updateNowPlaying() {
         guard isActive, let step = currentStep else { return }
         remote.update(title: step.displayTitle, subtitle: routine.displayTitle, playing: !isPaused)
+        publishLiveActivity()
+    }
+
+    /// The Live Activity follows the step (iPhone): a new step, its start, pause and resume. Its clock runs by itself.
+    private func publishLiveActivity() {
+        #if os(iOS)
+        guard isActive, let step = currentStep else { return }
+        let running = stepState == .running
+        LiveActivityController.shared.updateRoutine(routine, step: step, stepIndex: index, stepCount: steps.count,
+                                                    elapsed: running ? stepClock.elapsed(Date()) : nil,
+                                                    target: running && step.hasTarget ? Double(target) : nil,
+                                                    paused: isPaused)
+        #endif
     }
 
     // MARK: Screenshots

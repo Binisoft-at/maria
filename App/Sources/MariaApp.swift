@@ -21,6 +21,12 @@ struct MariaApp: App {
         // Intents, notifications and alarms reach this app model; Siri and Spotlight learn the library (not in demo or
         // screenshot runs).
         SystemIntegration.start(app: model, container: container)
+        #if os(iOS)
+        // Widgets, Smart Stack and the watch's complications read a small snapshot in the App Group.
+        WidgetSnapshotWriter.shared.start(container: container)
+        // A Live Activity left from a run that ended with the app (crash, force quit) goes away.
+        LiveActivityController.shared.endOrphans()
+        #endif
         BellPlayer.warmUp()
         #if os(iOS)
         Self.styleNavigationTitles()

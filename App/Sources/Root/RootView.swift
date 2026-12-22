@@ -322,6 +322,9 @@ struct SheetHost: View {
             case .routineEditor: RoutineEditorSheet()
             case .prayers: PrayerListSheet()
             case .incantations: IncantationListSheet()
+            #if DEBUG && os(iOS)
+            case .debugWidgets(let page): WidgetGalleryScreen(pageName: page)
+            #endif
             }
         }
         #if os(macOS)

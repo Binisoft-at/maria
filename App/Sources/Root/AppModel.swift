@@ -67,6 +67,10 @@ enum SheetRoute: Identifiable {
     /// Kept for links from older builds and other screens; the lists themselves live on the Rituals tab now.
     case prayers
     case incantations
+    #if DEBUG && os(iOS)
+    /// Screenshot runs only: the widgets drawn with their real views.
+    case debugWidgets(String)
+    #endif
 
     var id: String {
         switch self {
@@ -87,6 +91,9 @@ enum SheetRoute: Identifiable {
         case .routineEditor: return "routine-editor"
         case .prayers: return "prayers"
         case .incantations: return "incantations"
+        #if DEBUG && os(iOS)
+        case .debugWidgets(let page): return "debug-widgets-\(page)"
+        #endif
         }
     }
 }
@@ -321,11 +328,11 @@ final class AppModel {
     }
 
     func startPractice(externalID: String, context: ModelContext) {
-        // Siri or a shortcut said "start right away": no stop on the ready screen.
-        let beginNow = IntentBridge.takeAutoBegin(for: externalID)
+        // Every start begins on its own now (a short arrival countdown), so Siri's "start right away" needs nothing
+        // extra – the wish is only taken so it can't leak into a later start.
+        _ = IntentBridge.takeAutoBegin(for: externalID)
         if let practice = LibraryService.practice(externalID: externalID, in: context) {
             play(practice, context: context)
-            if beginNow { player?.begin() }
             if externalID == focus.dueBreakPracticeID { focus.completeBreak() }
         } else {
             show(String(localized: "Couldn’t find “\(externalID)”."))
@@ -375,6 +382,21 @@ final class AppModel {
         case "rituals": openRituals()
         case "anchors": openAnchors()
         case "settings": openSettings()
+        case "today", "home":
+            revealTabs()
+            tab = .today
+            macSelection = .today
+        case "now":
+            // A Live Activity: back to what is running, never a restart.
+            if player != nil {
+                isPlayerPresented = true
+            } else if routine != nil {
+                restoreRoutine()
+            } else {
+                revealTabs()
+                tab = .today
+                macSelection = .today
+            }
         default: break
         }
     }

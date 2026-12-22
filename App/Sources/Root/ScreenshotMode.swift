@@ -113,6 +113,25 @@ enum ScreenshotMode {
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 app.routine?.debugJump(to: "prayer", elapsed: 30)
             }
+        case "routine-leftout":
+            // A step switched on but still empty: the run leaves it out and offers "Add".
+            fillDemoRoutine()
+            var routine = RoutineStore.shared.morning
+            if let i = routine.steps.firstIndex(where: { $0.id == "prayer" }) {
+                routine.steps[i].isEnabled = true
+                routine.steps[i].prayer.parts = []
+            }
+            RoutineStore.shared.save(routine)
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+        #if os(iOS)
+        case "widgets", "widgets-live":
+            fillDemoRoutine()
+            fillDemoPrayers()
+            ScreenshotDemo.fillIncantations()
+            app.sheet = .debugWidgets(screen)
+            try? await Task.sleep(nanoseconds: 800_000_000)
+        #endif
         default:
             break
         }

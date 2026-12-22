@@ -127,6 +127,9 @@ for appearance in light dark; do
   shoot "28-settings-voice-$appearance" 4 settings-voice
   shoot "29-today-morning-$appearance" 4 today -MariaNow 07:30
   shoot "30-today-evening-$appearance" 4 today -MariaNow 20:15
+  shoot "31-routine-leftout-$appearance" 5 routine-leftout
+  shoot "32-widgets-$appearance" 4 widgets
+  shoot "33-widgets-live-$appearance" 4 widgets-live
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

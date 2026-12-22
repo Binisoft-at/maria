@@ -113,6 +113,11 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         store(applicationContext)
     }
 
+    /// The iPhone's widget snapshot (today's minutes, streaks, the routine) for the complications.
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        WatchWidgetSnapshot.receivePhoneSnapshot(userInfo)
+    }
+
     /// The file is deleted when this returns – move it right away.
     func session(_ session: WCSession, didReceive file: WCSessionFile) {
         if file.metadata?["kind"] as? String == "routineAudio" {

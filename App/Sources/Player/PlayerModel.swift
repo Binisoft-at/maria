@@ -430,6 +430,15 @@ final class PlayerModel: Identifiable {
     private func updateNowPlaying() {
         guard isActive else { return }
         nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: position, playing: phase == .playing)
+        publishLiveActivity(playing: phase == .playing)
+    }
+
+    /// The Live Activity follows the session (iPhone): start, a new part, pause, resume, a jump. Its clock runs by itself.
+    private func publishLiveActivity(playing: Bool) {
+        #if os(iOS)
+        LiveActivityController.shared.updateSession(spec, segmentIndex: segmentIndex, segmentTitle: currentSegment?.title ?? "",
+                                                    elapsed: position, duration: duration, paused: !playing)
+        #endif
     }
 
     private var hasBreathingNow: Bool { currentSegment?.kind == .breathe }
@@ -535,6 +544,7 @@ final class PlayerModel: Identifiable {
         ambientEngine?.pause()
         bells.pauseAll()
         nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: position, playing: false)
+        publishLiveActivity(playing: false)
     }
 
     func resume() {
@@ -652,6 +662,9 @@ final class PlayerModel: Identifiable {
         }
         ScreenAwake.keepAwake(false)
         nowPlaying.deactivate()
+        #if os(iOS)
+        LiveActivityController.shared.finishSession(completed: completed)
+        #endif
         if completed { Haptics.play(.success) }
         removeObservers()
         if shouldLog, wasRunning, played >= 30, let startedAt {
@@ -669,6 +682,9 @@ final class PlayerModel: Identifiable {
         if phase == .playing || phase == .paused {
             finish(completed: false, log: shouldLog)
         }
+        #if os(iOS)
+        LiveActivityController.shared.endSession()
+        #endif
         removeObservers()
         runTask?.cancel()
         // Played (or started without waiting): what is still missing is made in the background.

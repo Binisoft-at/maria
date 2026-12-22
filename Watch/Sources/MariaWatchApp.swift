@@ -15,6 +15,8 @@ struct MariaWatchApp: App {
         container = MariaStore.shared
         WatchAudio.warmUp()
         WatchBridge.shared.activate()
+        // The complications read a small snapshot in the App Group, rebuilt after sessions and at midnight.
+        WatchWidgetSnapshot.shared.start(container: container)
         // The iPhone's reminders on the watch: a tap starts the routine or the practice here.
         WatchNotifications.shared.configure()
         // The seed (about 130 KB of JSON) is parsed off the main thread, so the home screen never waits for it.
