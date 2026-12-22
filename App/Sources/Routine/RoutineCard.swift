@@ -175,7 +175,18 @@ struct RoutineRow: View {
         let doneToday = digest.isDoneToday(routine.logID)
         let streak = digest.routineStreak(routine.logID)
         let running = app.routine?.routine.id == routine.id && app.routine?.isActive == true
-        HStack(spacing: 14) {
+        let count = routine.activeSteps.count
+        let length = TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds)
+        let status: String
+        if running {
+            status = tr("In progress", "Läuft gerade")
+        } else if doneToday {
+            status = tr("Done today", "Heute erledigt")
+        } else {
+            status = count == 1 ? tr("1 step · ≈ \(length)", "1 Schritt · ≈ \(length)")
+                                : tr("\(count) steps · ≈ \(length)", "\(count) Schritte · ≈ \(length)")
+        }
+        return HStack(spacing: 14) {
             Button { app.openRituals() } label: {
                 HStack(spacing: 14) {
                     ZStack {
@@ -190,10 +201,7 @@ struct RoutineRow: View {
                         Text(verbatim: routine.displayTitle)
                             .font(.headline)
                             .foregroundStyle(.primary)
-                        Text(verbatim: running ? tr("In progress", "Läuft gerade")
-                             : doneToday ? tr("Done today", "Heute erledigt")
-                             : tr("\(routine.activeSteps.count) steps · ≈ \(TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds))",
-                                  "\(routine.activeSteps.count) Schritte · ≈ \(TimeCode.minutes(RoutineStore.shared.resolved(routine).estimatedSeconds))"))
+                        Text(verbatim: status)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

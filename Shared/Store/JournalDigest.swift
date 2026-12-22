@@ -83,7 +83,7 @@ struct JournalDigest: Sendable, Equatable {
                 recent.append((start: start, entry: Entry(day: day, kindRaw: log.kindRaw, sourceRaw: log.sourceRaw, seconds: seconds)))
             }
         }
-        digest.recent = recent.sorted { $0.start > $1.start }.map(\.entry)
+        digest.recent = recent.sorted { $0.start > $1.start }.map { $0.entry }
         digest.isLoaded = true
         return digest
     }

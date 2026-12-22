@@ -428,11 +428,13 @@ private struct PlayerPill: View {
 
     var body: some View {
         let finished = player.phase == .finished
+        let segment: String = player.currentSegment?.title ?? ""
+        let left = TimeCode.clock(player.remaining)
+        let detail: String = finished
+            ? tr("Finished – tap to reflect", "Fertig – tippen zum Nachspüren")
+            : tr("\(segment) · \(left) left", "\(segment) · noch \(left)")
         PillChrome(title: player.spec.title,
-                   detail: finished
-                    ? tr("Finished – tap to reflect", "Fertig – tippen zum Nachspüren")
-                    : tr("\(player.currentSegment?.title ?? "") · \(TimeCode.clock(player.remaining)) left",
-                         "\(player.currentSegment?.title ?? "") · noch \(TimeCode.clock(player.remaining))"),
+                   detail: detail,
                    openLabel: tr("Opens the session", "Öffnet die Sitzung"),
                    open: { app.isPlayerPresented = true }) {
             PracticeArt(seed: player.spec.id, palette: player.spec.palette, motif: player.spec.artMotif)
@@ -464,10 +466,14 @@ private struct RoutinePill: View {
     var body: some View {
         let finished = model.phase == .finished
         let total = max(1, model.steps.count)
+        let number = min(model.index + 1, total)
+        let stepName: String = model.currentStep?.displayTitle ?? ""
+        let progress: String = tr("step \(number) of \(total)", "Schritt \(number) von \(total)")
+        let detail: String = finished
+            ? tr("Finished – tap to see your morning", "Fertig – tippen für deinen Überblick")
+            : stepName + " · " + progress
         PillChrome(title: model.routine.displayTitle,
-                   detail: finished
-                    ? tr("Finished – tap to see your morning", "Fertig – tippen für deinen Überblick")
-                    : (model.currentStep?.displayTitle ?? "") + " · " + tr("step \(min(model.index + 1, total)) of \(total)", "Schritt \(min(model.index + 1, total)) von \(total)"),
+                   detail: detail,
                    openLabel: tr("Opens the routine", "Öffnet die Routine"),
                    open: { app.restoreRoutine() }) {
             ZStack {

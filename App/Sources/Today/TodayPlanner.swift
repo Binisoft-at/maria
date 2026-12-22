@@ -51,10 +51,11 @@ enum TodayPlanner {
         let morning = store.morning
         if moment == .earlyMorning || moment == .morning, !morning.activeSteps.isEmpty, !digest.isDoneToday(morning.logID) {
             let steps = morning.activeSteps.count
+            let count: String = steps == 1 ? tr("1 step", "1 Schritt") : tr("\(steps) steps", "\(steps) Schritte")
+            let length: String = TimeCode.minutes(store.resolved(morning).estimatedSeconds)
             return Plan(now: StartAction(
                 id: "routine-morning", eyebrow: tr("Your morning", "Dein Morgen"), title: tr("Win the morning", "Gewinn den Morgen"),
-                detail: (steps == 1 ? tr("1 step", "1 Schritt") : tr("\(steps) steps", "\(steps) Schritte"))
-                    + " · ≈ " + TimeCode.minutes(store.resolved(morning).estimatedSeconds),
+                detail: count + " · ≈ " + length,
                 tint: Color(hex: 0xC8553D), art: .sunrise, target: .routine(morning.id),
                 streak: digest.routineStreak(morning.logID)))
         }
@@ -78,14 +79,14 @@ enum TodayPlanner {
         }
 
         // 6. The best fit for this moment.
-        let ranked = ranked(practices, moment: moment, today: Calendar.current.startOfDay(for: date))
-        guard !ranked.isEmpty else { return Plan() }
-        let pick = ranked[shift % ranked.count]
+        let candidates = Self.ranked(practices, moment: moment, today: Calendar.current.startOfDay(for: date))
+        guard !candidates.isEmpty else { return Plan() }
+        let pick = candidates[abs(shift) % candidates.count]
         return Plan(now: StartAction(
             id: "suggest-\(pick.externalID)", eyebrow: eyebrow(for: moment), title: pick.title,
             detail: pick.subtitle.isEmpty ? pick.durationText : pick.durationText + " · " + pick.subtitle,
             tint: pick.palette.middle, art: .practice(pick), target: .practice(pick)),
-            canShuffle: ranked.count > 1)
+            canShuffle: candidates.count > 1)
     }
 
     /// Best practices for this moment: the moment's kinds and your goals, favourites and priority up, things you

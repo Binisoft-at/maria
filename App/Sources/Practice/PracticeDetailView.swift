@@ -21,14 +21,22 @@ struct PracticeDetailView: View {
     @State private var specCache: SpecCache?
 
     private struct SpecCache {
-        let stamp: Date
+        let key: SpecKey
         let spec: PracticeSpec
     }
+
+    /// Which practice in which version the cache holds (seeded practices can share one `updatedAt`).
+    private struct SpecKey: Equatable {
+        let id: PersistentIdentifier
+        let stamp: Date
+    }
+
+    private var specKey: SpecKey { SpecKey(id: practice.persistentModelID, stamp: practice.updatedAt) }
 
     private static let headerHeight: CGFloat = 470
 
     private var baseSpec: PracticeSpec {
-        if let specCache, specCache.stamp == practice.updatedAt { return specCache.spec }
+        if let specCache, specCache.key == specKey { return specCache.spec }
         return practice.spec
     }
 
@@ -90,9 +98,10 @@ struct PracticeDetailView: View {
         #endif
         .transparentNavigationBar()
         .safeAreaInset(edge: .bottom) { beginBar(spec) }
-        .task(id: practice.updatedAt) {
-            if specCache?.stamp != practice.updatedAt {
-                specCache = SpecCache(stamp: practice.updatedAt, spec: practice.spec)
+        .task(id: specKey) {
+            let key = specKey
+            if specCache?.key != key {
+                specCache = SpecCache(key: key, spec: practice.spec)
             }
         }
         .onAppear { breathing = BreathingStore.options(for: base.id) }
