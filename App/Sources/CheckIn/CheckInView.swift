@@ -2,23 +2,50 @@ import SwiftUI
 import SwiftData
 import MariaCore
 
-/// The last check-in lives on this device only (no iCloud schema involved).
+/// The last check-in and the recent ones (the Tagebuch shows them) live on this device only – UserDefaults, no
+/// iCloud schema involved.
 enum CheckInStore {
     static let key = "checkin.last"
+    /// The last check-ins, newest first.
+    static let historyKey = "checkin.history"
+    static let historyLimit = 60
 
     static func load(from data: Data) -> CheckInRecord? {
         guard !data.isEmpty else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(CheckInRecord.self, from: data)
     }
 
     static func save(_ record: CheckInRecord) {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
         if let data = try? encoder.encode(record) {
             UserDefaults.standard.set(data, forKey: key)
         }
+        var list = history(from: UserDefaults.standard.data(forKey: historyKey) ?? Data())
+        // Answering again within a few minutes (a changed answer, a restored library) replaces that check-in.
+        if let last = list.first, abs(record.date.timeIntervalSince(last.date)) < 10 * 60 {
+            list.removeFirst()
+        }
+        list.insert(record, at: 0)
+        if list.count > historyLimit { list.removeLast(list.count - historyLimit) }
+        if let data = try? encoder.encode(list) {
+            UserDefaults.standard.set(data, forKey: historyKey)
+        }
+    }
+
+    static func history(from data: Data) -> [CheckInRecord] {
+        guard !data.isEmpty else { return [] }
+        return (try? decoder.decode([CheckInRecord].self, from: data)) ?? []
+    }
+
+    private static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    private static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
     }
 
     static func catalog(_ practices: [Practice]) -> [String: TimeInterval] {

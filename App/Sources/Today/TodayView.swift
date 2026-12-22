@@ -97,10 +97,10 @@ struct TodayView: View {
                 .eyebrowStyle()
                 .foregroundStyle(.secondary)
             Text(verbatim: "\(moment.greeting).")
-                .displayFont(34)
+                .displayFont(30)
                 .accessibilityAddTraits(.isHeader)
             Text(verbatim: moment.invitation)
-                .displayFont(20, weight: .regular)
+                .displayFont(18, weight: .regular)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -419,16 +419,26 @@ struct CreateMenu: View {
                 Button { app.sheet = .newPractice(.meditation) } label: { Label("Guided session", systemImage: "waveform") }
                 Button { app.sheet = .newPractice(.breakProtocol) } label: { Label("Break protocol", systemImage: "cup.and.saucer") }
                 Button { app.sheet = .newPractice(.breathing) } label: { Label("Breathing practice", systemImage: "wind") }
-                Button { app.sheet = .newPractice(.prayer) } label: { Label("Prayer", systemImage: "hands.sparkles") }
+                Button { app.sheet = .newPractice(.prayer) } label: {
+                    Label { Text(verbatim: tr("Guided prayer session", "Geführte Gebetssitzung")) } icon: { Image(systemName: "hands.sparkles") }
+                }
                 Button { app.sheet = .newSituation } label: { Label("Anchor for a situation", systemImage: "lifepreserver") }
                 Button { app.sheet = .newCollection } label: { Label("Collection", systemImage: "square.stack") }
+            }
+            Section {
+                // Your own prayers live in the prayer list on the Rituals tab (read aloud, with positions).
+                Button {
+                    let prayer = RoutineStore.shared.addPrayer(title: tr("New prayer", "Neues Gebet"))
+                    app.openRituals(.prayer(prayer.id))
+                } label: {
+                    Label { Text(verbatim: tr("Prayer for your list", "Gebet für deine Liste")) } icon: { Image(systemName: "text.badge.plus") }
+                }
+            } header: {
+                Text(verbatim: tr("Rituals", "Rituale"))
             }
             Section("Import") {
                 Button { app.sheet = .aiPrompt(nil) } label: { Label("Ask an AI…", systemImage: "sparkles") }
                 Button { app.sheet = .importCSV(nil) } label: { Label("Import CSV…", systemImage: "square.and.arrow.down") }
-            }
-            Section {
-                Button { app.sheet = .logEntry(nil) } label: { Label("Log a session", systemImage: "square.and.pencil") }
             }
         } label: {
             Image(systemName: "plus")

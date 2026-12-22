@@ -7,6 +7,8 @@ import MariaCore
 struct ImportView: View {
     let initialText: String?
     let preset: AIPrompt.Preset?
+    /// Pushed inside another stack (Settings): no stack and no Close of its own – Back leads where you came from.
+    var embedded = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -24,9 +26,10 @@ struct ImportView: View {
     /// Why the chosen file couldn't be read (shown under the paste field).
     @State private var loadError: String?
 
-    init(initialText: String?, preset: AIPrompt.Preset?) {
+    init(initialText: String?, preset: AIPrompt.Preset?, embedded: Bool = false) {
         self.initialText = initialText
         self.preset = preset
+        self.embedded = embedded
         let p = preset ?? .fromDocument
         _selectedPreset = State(initialValue: p)
         _goal = State(initialValue: p.goalTemplate)
@@ -39,37 +42,45 @@ struct ImportView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    askCard
-                    pasteCard
-                    if let result { previewCard(result) }
-                }
-                .padding(20)
+        if embedded {
+            page
+        } else {
+            NavigationStack { page }
+        }
+    }
+
+    private var page: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                askCard
+                pasteCard
+                if let result { previewCard(result) }
             }
-            #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-            #endif
-            .navigationTitle("Import from AI")
-            .inlineNavigationTitle()
-            .toolbar {
+            .padding(20)
+        }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
+        .navigationTitle("Import from AI")
+        .inlineNavigationTitle()
+        .toolbar {
+            if !embedded {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Import") { performImport() }
-                        .disabled(result == nil || (result?.bundle.isEmpty ?? true))
-                }
             }
-            .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { outcome in
-                switch outcome {
-                case .success(let url): load(url)
-                case .failure(let error): loadError = error.localizedDescription
-                }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Import") { performImport() }
+                    .disabled(result == nil || (result?.bundle.isEmpty ?? true))
             }
-            .onChange(of: csvText) { _, text in
-                result = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : MariaCSV.parse(text)
-                if !text.isEmpty { loadError = nil }
+        }
+        .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { outcome in
+            switch outcome {
+            case .success(let url): load(url)
+            case .failure(let error): loadError = error.localizedDescription
             }
+        }
+        .onChange(of: csvText) { _, text in
+            result = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : MariaCSV.parse(text)
+            if !text.isEmpty { loadError = nil }
         }
     }
 

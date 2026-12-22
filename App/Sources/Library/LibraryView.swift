@@ -399,8 +399,10 @@ struct LibraryView: View {
                                 Label(practice.source == .builtIn ? "Hide" : "Delete", systemImage: practice.source == .builtIn ? "eye.slash" : "trash")
                             }
                             .tint(.red)
-                            Button { app.play(practice, context: context) } label: { Label("Play", systemImage: "play.fill") }
-                                .tint(practice.palette.middle)
+                            Button { app.play(practice, context: context) } label: {
+                                Label { Text(verbatim: tr("Start", "Starten")) } icon: { Image(systemName: "play.fill") }
+                            }
+                            .tint(practice.palette.middle)
                         }
                         .contextMenu { PracticeContextMenu(practice: practice) }
                     }
@@ -424,14 +426,20 @@ struct LibraryView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Picker("Sort", selection: $sortRaw) {
-                    ForEach(LibrarySort.allCases) { Text($0.title).tag($0.rawValue) }
-                }
-                Picker("Group", selection: $groupRaw) {
-                    ForEach(LibraryGrouping.allCases) { Text($0.title).tag($0.rawValue) }
-                }
-                Picker("View", selection: $modeRaw) {
-                    ForEach(LibraryMode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                // Three short rows, each opening its choices (instead of every option in one long list).
+                Section {
+                    Picker("View", selection: $modeRaw) {
+                        ForEach(LibraryMode.allCases) { Label($0.title, systemImage: $0.symbol).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.menu)
+                    Picker("Sort", selection: $sortRaw) {
+                        ForEach(LibrarySort.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.menu)
+                    Picker("Group", selection: $groupRaw) {
+                        ForEach(LibraryGrouping.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.menu)
                 }
                 Section {
                     Toggle(isOn: $isSelecting) { Label("Select multiple", systemImage: "checkmark.circle") }

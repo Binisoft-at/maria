@@ -14,6 +14,8 @@ struct PracticeDetailView: View {
     @State private var prepareMessage: String?
     @State private var offlineReady = false
     @State private var breathing: BreathingOptions = .standard
+    /// Organize and the play counts wait behind "More" – the page leads with what plays.
+    @State private var showsMore = false
     /// The decoded practice, kept until the practice changes (decoding its timeline on every redraw was the most
     /// expensive part of this screen).
     @State private var specCache: SpecCache?
@@ -63,8 +65,7 @@ struct PracticeDetailView: View {
                     journey(spec)
                     if !spec.notes.isEmpty { notesSection(spec) }
                     voiceSection(spec)
-                    organizeSection
-                    statsSection
+                    moreSection
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 26)
@@ -503,9 +504,42 @@ struct PracticeDetailView: View {
 
     // MARK: Organize & stats
 
+    private var moreSection: some View {
+        DisclosureGroup(isExpanded: $showsMore.animation(.snappy)) {
+            VStack(alignment: .leading, spacing: 16) {
+                organizeSection
+                statsSection
+            }
+            .padding(.top, 14)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: tr("More", "Mehr"))
+                    .font(.displayTitle2)
+                    .foregroundStyle(.primary)
+                Text(verbatim: moreSummary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .tint(.secondary)
+    }
+
+    /// "Played 4× · pinned · planned" – what hides behind More, at a glance.
+    private var moreSummary: String {
+        let count = practice.playCount
+        var parts: [String] = [count == 0 ? tr("Not played yet", "Noch nicht gespielt")
+                               : count == 1 ? tr("Played once", "Einmal gespielt")
+                               : tr("Played \(count)×", "\(count)× gespielt")]
+        if practice.isPinned { parts.append(tr("pinned", "angeheftet")) }
+        if practice.plannedAt != nil { parts.append(tr("planned", "geplant")) }
+        if practice.priority > 0 { parts.append(tr("priority", "Priorität")) }
+        return parts.joined(separator: " · ")
+    }
+
     private var organizeSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: String(localized: "Organize"))
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Priority").font(.subheadline.weight(.medium))

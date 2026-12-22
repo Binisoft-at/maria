@@ -36,8 +36,8 @@ struct AnchorsView: View {
                         .buttonStyle(.plain)
                         .contextMenu {
                             if let first = situation.practiceList.first {
-                                Button { play(first, in: situation, style: .calm) } label: { Label("Play calm", systemImage: "water.waves") }
-                                Button { play(first, in: situation, style: .motivational) } label: { Label("Play motivational", systemImage: "bolt.heart") }
+                                Button { play(first, in: situation, style: .calm) } label: { Label { Text(verbatim: tr("Start · calm", "Starten · ruhig")) } icon: { Image(systemName: "water.waves") } }
+                                Button { play(first, in: situation, style: .motivational) } label: { Label { Text(verbatim: tr("Start · motivating", "Starten · motivierend")) } icon: { Image(systemName: "bolt.heart") } }
                             }
                             Button { app.sheet = .editSituation(situation) } label: { Label("Edit", systemImage: "pencil") }
                             Button(role: .destructive) {

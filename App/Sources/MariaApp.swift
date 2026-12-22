@@ -22,7 +22,7 @@ struct MariaApp: App {
         #if os(iOS)
         Self.styleNavigationTitles()
         WatchBridge.shared.activate()
-        WatchBridge.shared.syncRoutine()
+        // The routine goes to the watch right after the first frame (RootView.startUp) – encoding it here held up launch.
         model.voice.syncToWatch()
         #endif
     }

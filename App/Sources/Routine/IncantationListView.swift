@@ -66,7 +66,7 @@ struct IncantationListView: View {
                                 Button {
                                     app.startRoutine(context: context, id: incantation.id)
                                 } label: {
-                                    Label { Text(verbatim: tr("Play", "Abspielen")) } icon: { Image(systemName: "play.fill") }
+                                    Label { Text(verbatim: tr("Start", "Starten")) } icon: { Image(systemName: "play.fill") }
                                 }
                                 .disabled(!RoutineStore.shared.isPlayable(incantation))
                                 Button(role: .destructive) { pendingDelete = incantation } label: {
@@ -138,8 +138,9 @@ struct IncantationListView: View {
                                 .accessibilityLabel(Text(verbatim: tr("Done today", "Heute erledigt")))
                         }
                     }
+                    // Not a dead end: the row opens the incantation, where the recording can be added again.
                     Text(verbatim: playable ? TimeCode.minutes(incantation.estimatedSeconds)
-                                            : tr("Recording not on this device", "Aufnahme nicht auf diesem Gerät"))
+                                            : tr("Recording not on this device – open to add it", "Aufnahme nicht auf diesem Gerät – öffnen, um sie hinzuzufügen"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -157,7 +158,7 @@ struct IncantationListView: View {
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .disabled(!playable)
-            .accessibilityLabel(Text(verbatim: tr("Play \(incantation.displayTitle)", "\(incantation.displayTitle) abspielen")))
+            .accessibilityLabel(Text(verbatim: tr("Start \(incantation.displayTitle)", "\(incantation.displayTitle) starten")))
         }
     }
 
@@ -198,7 +199,7 @@ enum IncantationImport {
     }
 }
 
-/// The incantation list in its own sheet (Today, maria://incantations).
+/// The incantation list in its own sheet (older links; the list itself lives on the Rituals tab).
 struct IncantationListSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -211,8 +212,8 @@ struct IncantationListSheet: View {
                     }
                 }
         }
-        // A short list: half height first, pull up for more.
-        .presentationDetents([.medium, .large])
+        // Full height: the editor pushes inside, and a half sheet left it cramped.
+        .presentationDetents([.large])
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 520, idealHeight: 640)
         #endif
@@ -245,7 +246,7 @@ struct IncantationEditorView: View {
                     draft.saveNow()
                     app.startRoutine(context: context, id: draft.routineID)
                 } label: {
-                    Label { Text(verbatim: tr("Play", "Abspielen")) } icon: { Image(systemName: "play.fill") }
+                    Label { Text(verbatim: tr("Start", "Starten")) } icon: { Image(systemName: "play.fill") }
                 }
                 .disabled(!RoutineStore.shared.isPlayable(draft.routine))
             }

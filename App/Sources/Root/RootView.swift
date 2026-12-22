@@ -147,7 +147,7 @@ struct RootView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .fullScreenCover(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
-            OnboardingView { onboardingDone = true }
+            OnboardingView(onFinish: { onboardingDone = true }, onSetUpVoice: setUpVoiceAfterWelcome)
         }
         #else
         NavigationSplitView {
@@ -163,10 +163,18 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
-            OnboardingView { onboardingDone = true }
+            OnboardingView(onFinish: { onboardingDone = true }, onSetUpVoice: setUpVoiceAfterWelcome)
                 .frame(width: 620, height: 640)
         }
         #endif
+    }
+
+    /// The welcome closes, then Settings opens on Voice (a sheet can't appear while the welcome is still going away).
+    private func setUpVoiceAfterWelcome() {
+        onboardingDone = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            app.openSettings(.voice)
+        }
     }
 
     private var colorScheme: ColorScheme? {
@@ -178,6 +186,9 @@ struct RootView: View {
     }
 
     private func startUp() async {
+        #if os(iOS)
+        WatchBridge.shared.syncRoutine()
+        #endif
         // The journal numbers (streaks, minutes, done today) are made in the background and kept up to date.
         JournalStats.shared.start(container: context.container)
         // Seeding parses the whole built-in library: on its own context, so the first screen stays responsive.

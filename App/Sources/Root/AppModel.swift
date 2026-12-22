@@ -340,6 +340,17 @@ final class AppModel {
     /// Opens a sheet from a deep link, Siri or a notification. A sheet can't appear over the full-screen
     /// player, so a running session shrinks to its pill first (it keeps playing).
     func present(_ route: SheetRoute) {
+        // The ritual lists are screens of the Rituals tab now, not sheets.
+        switch route {
+        case .prayers:
+            openRituals(.prayers)
+            return
+        case .incantations:
+            openRituals(.incantations)
+            return
+        default:
+            break
+        }
         if isRoutinePresented {
             // The same for a running routine: it shrinks to its pill and goes on.
             isRoutineMinimized = true

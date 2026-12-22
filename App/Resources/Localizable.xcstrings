@@ -1274,7 +1274,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beginnen"
+            "value" : "Starten"
           }
         }
       }
@@ -1294,7 +1294,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beginnen · %@"
+            "value" : "Starten · %@"
           }
         }
       }
@@ -1304,7 +1304,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beginnen · %lld Min."
+            "value" : "Starten · %lld Min."
           }
         }
       }
@@ -4376,7 +4376,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch einmal abspielen"
+            "value" : "Nochmal starten"
           }
         }
       }
@@ -4746,7 +4746,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Speichern & abspielen"
+            "value" : "Speichern & starten"
           }
         }
       }

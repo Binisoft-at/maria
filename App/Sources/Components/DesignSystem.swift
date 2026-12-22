@@ -302,21 +302,34 @@ struct MetaPill: View {
 // MARK: - Press physics
 
 /// Cards that are buttons or links: a small, springy give under the finger – the card feels like an object.
+/// With Reduce Motion the card only darkens a touch.
 struct PressableCardStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .brightness(configuration.isPressed ? -0.03 : 0)
             .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
 extension View {
-    /// Shelf cards settle in as they scroll into the middle and step back a little at the edges.
+    /// Shelf cards settle in as they scroll into the middle and step back a little at the edges (they only fade
+    /// with Reduce Motion).
     func shelfScrollTransition() -> some View {
-        scrollTransition(.interactive, axis: .horizontal) { content, phase in
-            content
-                .scaleEffect(phase.isIdentity ? 1 : 0.94)
+        modifier(ShelfScrollTransition())
+    }
+}
+
+private struct ShelfScrollTransition: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let scales = !reduceMotion
+        return content.scrollTransition(.interactive, axis: .horizontal) { card, phase in
+            card
+                .scaleEffect(phase.isIdentity || !scales ? 1 : 0.94)
                 .opacity(phase.isIdentity ? 1 : 0.82)
         }
     }

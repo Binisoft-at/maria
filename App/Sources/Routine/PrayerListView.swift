@@ -161,7 +161,7 @@ struct PrayerListView: View {
     }
 }
 
-/// The prayer list in its own sheet (Today card, maria://prayers).
+/// The prayer list in its own sheet (older links; the list itself lives on the Rituals tab).
 struct PrayerListSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -174,8 +174,8 @@ struct PrayerListSheet: View {
                     }
                 }
         }
-        // Five prayers fit in half the screen; pull up to edit or import.
-        .presentationDetents([.medium, .large])
+        // Full height: prayers are edited inside, and a half sheet left them cramped.
+        .presentationDetents([.large])
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 600, idealHeight: 720)
         #endif

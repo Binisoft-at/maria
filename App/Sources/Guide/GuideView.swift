@@ -60,6 +60,8 @@ struct GuideList: View {
 
 struct OnboardingView: View {
     let onFinish: () -> Void
+    /// "Set up the voice" on the voice page: the welcome ends and Settings opens on Voice.
+    var onSetUpVoice: (() -> Void)?
     @State private var page = 0
     @State private var goals: Set<UserGoal> = Set(UserGoal.saved)
 
@@ -69,6 +71,8 @@ struct OnboardingView: View {
         let eyebrow: LocalizedStringKey
         let title: LocalizedStringKey
         let text: LocalizedStringKey
+        /// The voice page offers to set the voice up right away.
+        var isVoice = false
     }
 
     private let pages: [Page] = [
@@ -80,7 +84,7 @@ struct OnboardingView: View {
              title: LocalizedStringKey(tr("Mornings you keep.", "Morgen, die bleiben.")),
              text: LocalizedStringKey(tr("A morning routine, your prayers and your own words – on the Rituals tab, one tap to start, each with its own streak.",
                                          "Eine Morgenroutine, deine Gebete und deine eigenen Worte – im Tab Rituale, ein Tipp zum Start, jedes mit eigener Serie."))),
-        Page(palette: .ocean, motif: .rings, eyebrow: "Your voice", title: "Spoken the way you like.", text: "Add an ElevenLabs key and Dallin guides you – calm, meditative or motivating. Without a key, Apple’s voice steps in."),
+        Page(palette: .ocean, motif: .rings, eyebrow: "Your voice", title: "Spoken the way you like.", text: "Add an ElevenLabs key and Dallin guides you – calm, meditative or motivating. Without a key, Apple’s voice steps in.", isVoice: true),
         Page(palette: .lavender, motif: .night, eyebrow: "Anything, from any AI", title: "Describe it. Maria builds it.", text: "Copy the prompt into your AI, paste its answer back – sessions, timing and voice are ready."),
     ]
 
@@ -106,6 +110,17 @@ struct OnboardingView: View {
                 if page == 1 {
                     goalPicker
                 }
+                if current.isVoice, let onSetUpVoice {
+                    Button {
+                        UserGoal.save(goals)
+                        onSetUpVoice()
+                    } label: {
+                        Label { Text(verbatim: tr("Set up the voice", "Stimme einrichten")) } icon: { Image(systemName: "waveform") }
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.glass)
+                }
                 HStack(spacing: 7) {
                     ForEach(pages.indices, id: \.self) { i in
                         Capsule().fill(.white.opacity(i == page ? 0.95 : 0.35)).frame(width: i == page ? 22 : 7, height: 7)
@@ -126,7 +141,7 @@ struct OnboardingView: View {
                             finish()
                         }
                     } label: {
-                        Text(page < pages.count - 1 ? "Continue" : "Begin")
+                        Text(verbatim: page < pages.count - 1 ? tr("Continue", "Weiter") : tr("Get started", "Los geht’s"))
                             .font(.headline)
                             .padding(.horizontal, 26)
                             .padding(.vertical, 6)

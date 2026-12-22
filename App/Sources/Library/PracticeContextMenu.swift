@@ -10,7 +10,9 @@ struct PracticeContextMenu: View {
     @Query(sort: \PracticeCollection.sortIndex) private var collections: [PracticeCollection]
 
     var body: some View {
-        Button { app.play(practice, context: context) } label: { Label("Play", systemImage: "play.fill") }
+        Button { app.play(practice, context: context) } label: {
+            Label { Text(verbatim: tr("Start", "Starten")) } icon: { Image(systemName: "play.fill") }
+        }
         Button { app.sheet = .editPractice(practice) } label: { Label("Edit", systemImage: "pencil") }
         Button { duplicate() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         Divider()

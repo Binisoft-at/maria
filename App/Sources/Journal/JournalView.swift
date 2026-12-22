@@ -10,6 +10,7 @@ struct JournalView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Prefs.dailyGoalMinutes) private var goalMinutes = 15
+    @AppStorage(CheckInStore.historyKey) private var checkInHistory = Data()
     @State private var range = 14
     @State private var sourceFilter: LogSource?
     /// Days of sessions listed (grows with "Show earlier").
@@ -31,7 +32,19 @@ struct JournalView: View {
         let digest = JournalStats.shared.digest
         let start = listStart
         let hasEarlier = digest.dayTotals.keys.contains { $0 < start }
+        let checkIns = CheckInStore.history(from: checkInHistory)
         List {
+            if let problem = SyncMonitor.shared.currentProblem {
+                // Sync trouble shows where your entries are, not only deep in Settings.
+                Section {
+                    Button { app.openSettings(.sync) } label: {
+                        Label { Text(verbatim: problem).lineLimit(2) } icon: { Image(systemName: "exclamationmark.icloud") }
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
             Section {
                 summary(digest)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
@@ -40,6 +53,9 @@ struct JournalView: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
                 heatmap(digest.dayTotals)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
+                moodStrip(checkIns)
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
             }
@@ -217,6 +233,55 @@ struct JournalView: View {
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
+    // MARK: Check-ins
+
+    /// How you checked in lately (kept on this device), newest first – and the way to check in now.
+    private func moodStrip(_ records: [CheckInRecord]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: tr("Check-ins", "Check-ins")).font(.displayTitle3)
+                Spacer()
+                Button { app.sheet = .checkIn } label: {
+                    Label { Text(verbatim: tr("Check in", "Einchecken")) } icon: { Image(systemName: "plus") }
+                        .font(.subheadline.weight(.medium))
+                }
+                .buttonStyle(.borderless)
+            }
+            if records.isEmpty {
+                Text(verbatim: tr("How you feel before you practise – Maria keeps your last check-ins here.",
+                                  "Wie es dir vor dem Üben geht – Maria behält deine letzten Check-ins hier."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(Array(records.prefix(30)), id: \.date) { record in
+                            let quadrant = record.result.quadrant
+                            VStack(spacing: 5) {
+                                Image(systemName: quadrant.symbol)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 40, height: 40)
+                                    .background(Circle().fill(quadrant.palette.middle))
+                                Text(record.date.formatted(.dateTime.weekday(.abbreviated)))
+                                    .font(.caption2.weight(.semibold))
+                                Text(record.date.formatted(date: .omitted, time: .shortened))
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(verbatim: quadrant.title + ", " + record.date.formatted(date: .abbreviated, time: .shortened)))
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+        .padding(18)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
     // MARK: Heatmap (last 15 weeks)
 
     private func heatmap(_ totals: [Date: Double]) -> some View {
@@ -292,14 +357,14 @@ private struct JournalEntries: View {
                         }
                         .swipeActions(edge: .leading) {
                             if !log.practiceExternalID.isEmpty {
-                                Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
+                                Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label { Text(verbatim: tr("Start again", "Nochmal starten")) } icon: { Image(systemName: "play.fill") } }
                                     .tint(log.kind.tint)
                             }
                         }
                         .contextMenu {
                             Button { app.sheet = .logEntry(log) } label: { Label("Edit", systemImage: "pencil") }
                             if !log.practiceExternalID.isEmpty {
-                                Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label("Play again", systemImage: "play.fill") }
+                                Button { app.startPractice(externalID: log.practiceExternalID, context: context) } label: { Label { Text(verbatim: tr("Start again", "Nochmal starten")) } icon: { Image(systemName: "play.fill") } }
                             }
                             Button(role: .destructive) { delete(log) } label: { Label("Delete", systemImage: "trash") }
                         }

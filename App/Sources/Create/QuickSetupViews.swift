@@ -94,7 +94,9 @@ struct BreatheSetupView: View {
             #endif
             .safeAreaInset(edge: .bottom) {
                 Button(action: start) {
-                    Label("Begin · \(TimeCode.short(spec.duration))", systemImage: "play.fill")
+                    Label { Text(verbatim: tr("Start · \(TimeCode.short(spec.duration))", "Starten · \(TimeCode.short(spec.duration))")) } icon: {
+                        Image(systemName: "play.fill")
+                    }
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -179,15 +181,19 @@ struct BreatheSetupView: View {
 /// Animated preview of a breathing pattern.
 struct BreathPreview: View {
     let pattern: BreathPattern
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+        // Paused while the app isn't in front.
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: scenePhase != .active)) { context in
             let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: pattern.cycleDuration * 100)
             let state = pattern.state(at: t)
             BreathOrb(scale: state.orbScale, palette: .ocean, size: 180)
                 .overlay {
                     Text(state.phase.title)
                         .font(.display(20, weight: .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.25), radius: 6)
                 }

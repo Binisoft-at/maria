@@ -58,6 +58,8 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
 /// Screens inside Settings that aren't pages of their own.
 enum SettingsExtra: Hashable {
     case guide
+    /// "Import from AI / CSV" – pushed, so closing it leads back to Settings.
+    case importer
 }
 
 struct SettingsView: View {
@@ -80,6 +82,7 @@ struct SettingsView: View {
                 .navigationDestination(for: SettingsExtra.self) { extra in
                     switch extra {
                     case .guide: GuideList()
+                    case .importer: ImportView(initialText: nil, preset: nil, embedded: true)
                     }
                 }
                 .toolbar {
@@ -139,7 +142,6 @@ struct SettingsForm: View {
     /// Notifications are off for Maria in the system settings – reminders can't appear.
     @State private var notificationsDenied = false
     @State private var appleVoices: [AppleVoiceOption] = []
-    @State private var showImport = false
 
     /// nil: the overview of all pages.
     var page: SettingsPage?
@@ -174,10 +176,6 @@ struct SettingsForm: View {
             appleVoices = await Task.detached(priority: .userInitiated) {
                 SpeechVoices.ranked.prefix(30).map { AppleVoiceOption(id: $0.identifier, name: $0.name, language: $0.language) }
             }.value
-        }
-        .sheet(isPresented: $showImport) {
-            ImportView(initialText: nil, preset: nil)
-                .environment(app)
         }
         .onChange(of: provider) { _, _ in app.voice.syncToWatch() }
         .onChange(of: defaultChoice) { _, _ in app.voice.syncToWatch() }
@@ -629,8 +627,8 @@ struct SettingsForm: View {
 
     private var dataSection: some View {
         Section {
-            // On top of Settings: closing the import brings you back here.
-            Button { showImport = true } label: {
+            // Pushed inside Settings (no sheet on the sheet): Back or a finished import leads here again.
+            NavigationLink(value: SettingsExtra.importer) {
                 Label("Import from AI / CSV", systemImage: "square.and.arrow.down")
             }
             ShareLink(item: LazyCSV(name: "maria-library") { [context] in LibraryService.exportAll(in: context, includeJournal: false) }, preview: SharePreview("Maria library")) {

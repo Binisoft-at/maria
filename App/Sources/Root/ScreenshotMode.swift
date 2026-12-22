@@ -23,6 +23,8 @@ enum ScreenshotMode {
         func practice(_ id: String) -> Practice? { LibraryService.practice(externalID: id, in: context) }
         switch screen {
         case "today":
+            // The whole morning (with prayer and incantations) for the 07:30 shot's routine card.
+            fillDemoRoutine()
             fillDemoPrayers()
             ScreenshotDemo.fillIncantations()
             app.tab = .today
