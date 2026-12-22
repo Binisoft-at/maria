@@ -235,6 +235,8 @@ struct MariaEdgeGlow: View {
                     .strokeBorder(.white.opacity(0.35 * level), lineWidth: 1)
                     .blendMode(.plusLighter)
             }
+            // One Metal-drawn layer instead of a stack of translucent full-screen layers to composite every frame.
+            .drawingGroup()
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

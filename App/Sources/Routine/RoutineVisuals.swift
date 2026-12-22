@@ -36,7 +36,8 @@ struct RoutineSky: View {
     var body: some View {
         let palette = Self.palette(of: model)
         ZStack {
-            VividBackdrop(palette: palette, animated: !model.isPaused && model.phase == .running,
+            // Screenshot runs draw it still: the CI simulator renders without a GPU and falls far behind a moving mesh.
+            VividBackdrop(palette: palette, animated: !model.isPaused && model.phase == .running && !MariaStore.isScreenshotRun,
                           energy: model.phase == .finished ? 0.35 : 0.6)
                 .id(palette)
                 .transition(.opacity)
@@ -103,7 +104,7 @@ struct RoutineGlowLeaf: View {
     @Environment(\.isLuminanceReduced) private var luminanceReduced
 
     var body: some View {
-        let still = reduceMotion || model.isPaused || scenePhase != .active || luminanceReduced
+        let still = reduceMotion || model.isPaused || scenePhase != .active || luminanceReduced || MariaStore.isScreenshotRun
         if still {
             glow(at: Date(), seconds: model.stepElapsed, smooth: false)
         } else {
