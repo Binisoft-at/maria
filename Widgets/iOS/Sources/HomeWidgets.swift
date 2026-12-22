@@ -2,15 +2,16 @@ import SwiftUI
 import WidgetKit
 import MariaCore
 
-/// "Morning routine": the streak, the seal once the morning is won, how long – one tap starts it (Home Screen,
-/// Lock Screen, StandBy). The medium size lists your prayers or incantations, each its own link.
+/// "Morning routine": the streak, the seal once the morning routine is done, how long – one tap starts it (Home Screen,
+/// Lock Screen, StandBy). The medium size lists your prayers or incantations, each its own link. Without a morning
+/// routine it is a calm invitation to breathe, with Maria.
 struct RitualWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "maria.ritual", provider: SnapshotProvider(kind: .ritual)) { entry in
             RitualWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Morning Routine")
-        .description("Your streak and whether the morning is won – one tap starts it.")
+        .description("Your streak and whether the morning routine is done – one tap starts it.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -39,6 +40,9 @@ struct RitualWidgetEntryView: View {
             .containerBackground(for: .widget) {
                 if family.isAccessory {
                     Color.clear
+                } else if entry.snapshot.morning == nil {
+                    // The breathing invitation: the calm surface of buddy design v1.0.
+                    WidgetCalmSurface()
                 } else {
                     WidgetSunrise()
                 }

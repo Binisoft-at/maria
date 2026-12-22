@@ -16,6 +16,7 @@ struct WatchSessionSummary: View {
         ScrollView {
             VStack(spacing: 8) {
                 hero
+                journalState
                 if let heartRate = model.heartRate {
                     pulseRow(heartRate)
                 }
@@ -86,6 +87,46 @@ struct WatchSessionSummary: View {
                 .lineLimit(2)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Only what really happened: a save that failed (with a way to save again), a second try that worked, or – under
+    /// 30 seconds – that nothing went into the journal.
+    @ViewBuilder
+    private var journalState: some View {
+        if model.saveFailed {
+            VStack(spacing: 4) {
+                Label {
+                    Text(verbatim: tr("Saving didn't work.", "Das Speichern hat nicht geklappt."))
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .font(.footnote)
+                .foregroundStyle(Tone.warningText)
+                Button { model.retrySave() } label: {
+                    Label {
+                        Text(verbatim: tr("Save again", "Erneut speichern"))
+                    } icon: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+            }
+        } else if model.savedOnRetry {
+            Label {
+                Text(verbatim: tr("Saved.", "Gespeichert."))
+            } icon: {
+                Image(systemName: "checkmark.circle.fill")
+            }
+            .font(.footnote)
+            .foregroundStyle(Tone.successText)
+        } else if !model.hasLog && model.elapsed < 30 {
+            Text(verbatim: tr("Under 30 seconds nothing is saved.", "Unter 30 Sekunden wird nichts gespeichert."))
+                .font(.caption2)
+                .multilineTextAlignment(.center)
+                .opacity(0.8)
+        }
     }
 
     /// "72 → 64 bpm" with a small curve beside it.

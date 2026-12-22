@@ -51,12 +51,12 @@
         }
       }
     },
-    "Your streak and whether the morning is won." : {
+    "Your streak and whether the morning routine is done." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Serie und ob der Morgen gewonnen ist."
+            "value" : "Deine Serie und ob die Morgenroutine erledigt ist."
           }
         }
       }

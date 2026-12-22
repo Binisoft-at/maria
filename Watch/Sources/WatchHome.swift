@@ -523,13 +523,35 @@ struct WatchPracticesPage: View {
 
 // MARK: - Page 5: Today
 
-/// Today's ring, the three streaks and the last sessions.
+/// Today's ring, the days in a row (only the counters that run) and the last sessions. Before the first session Maria
+/// sits where the last sessions will be – still, with one line (buddy design v1.0: static on the watch).
 struct WatchTodayPage: View {
     let snapshot: WatchHomeSnapshot
     let goal: Int
     let recent: [SessionLog]
+    /// "A short moment is enough": over to the breathing page.
+    var breathe: () -> Void = {}
     @AppStorage("watch.heartRate.cardDone") private var healthCardDone = false
     @State private var asking = false
+
+    /// One counter: its days, symbol and colour, and what VoiceOver says after the number.
+    private struct StreakItem: Identifiable {
+        let id: String
+        let days: Int
+        let tint: Color
+        let label: String
+    }
+
+    /// The counters that run – a pause shows none instead of zeros.
+    private var streaks: [StreakItem] {
+        let all = [
+            StreakItem(id: "flame.fill", days: snapshot.streak, tint: .orange, label: tr("days in a row", "Tage in Folge")),
+            StreakItem(id: "wind", days: snapshot.breathingStreak, tint: .cyan, label: tr("days of breathing in a row", "Tage Atmen in Folge")),
+            StreakItem(id: "sunrise.fill", days: snapshot.routineStreak, tint: .yellow,
+                       label: tr("mornings with the routine in a row", "Morgen mit Routine in Folge")),
+        ]
+        return all.filter { $0.days > 0 }
+    }
 
     var body: some View {
         List {
@@ -539,15 +561,29 @@ struct WatchTodayPage: View {
                     .listRowBackground(Color.clear)
             }
             Section {
-                HStack(spacing: 4) {
-                    streakCell(snapshot.streak, symbol: "flame.fill", tint: .orange,
-                               label: tr("days in a row", "Tage in Folge"))
-                    streakCell(snapshot.breathingStreak, symbol: "wind", tint: .cyan,
-                               label: tr("days of breathing in a row", "Tage Atmen in Folge"))
-                    streakCell(snapshot.routineStreak, symbol: "sunrise.fill", tint: .yellow,
-                               label: tr("mornings with the routine in a row", "Morgen mit Routine in Folge"))
+                let running = streaks
+                if running.isEmpty {
+                    // No counter runs (a pause, or nothing yet): no zeros – one gentle way in.
+                    Button(action: breathe) {
+                        Label {
+                            Text(verbatim: tr("A short moment is enough.", "Ein kurzer Moment reicht."))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "wind")
+                                .foregroundStyle(Tone.accentText)
+                        }
+                        .font(.footnote)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityHint(Text(verbatim: tr("Opens Breathe", "Öffnet Atmen")))
+                } else {
+                    HStack(spacing: 4) {
+                        ForEach(running) { item in
+                            streakCell(item.days, symbol: item.id, tint: item.tint, label: item.label)
+                        }
+                    }
+                    .listRowBackground(Color.clear)
                 }
-                .listRowBackground(Color.clear)
             }
             // The pulse permission once, in context: what it is for, then the system's question.
             if HeartRateMonitor.needsAuthorization && !healthCardDone {
@@ -586,7 +622,20 @@ struct WatchTodayPage: View {
                     }
                 }
             }
-            if !recent.isEmpty {
+            if recent.isEmpty {
+                if BuddyPresence.current.showsFigure {
+                    Section {
+                        HStack(alignment: .center, spacing: 8) {
+                            BuddyAvatar(size: 28)
+                            Text(verbatim: tr("Pick a session that suits you today.", "Wähle eine Sitzung, die heute zu dir passt."))
+                                .font(.footnote)
+                                .foregroundStyle(Tone.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .listRowBackground(Color.clear)
+                    }
+                }
+            } else {
                 Section("Recent") {
                     ForEach(recent) { log in
                         VStack(alignment: .leading) {
@@ -612,7 +661,7 @@ struct WatchTodayPage: View {
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.12)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tone.surface))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(days) \(label)"))
     }

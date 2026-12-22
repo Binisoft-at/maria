@@ -125,6 +125,8 @@ echo "$devices" | while read -r udid size; do
   shoot "34-routine-volume" 2 routine-volume -watch.volume 0.7
   shoot "35-routine-wrapup" 4 routine-wrapup
   shoot "36-theater-help" 3 theater-help
+  # The Today page before the first session (an empty journal): Maria's still line, no zero counters.
+  shoot "37-today-empty" 3 today-empty
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 ls -la "$out"

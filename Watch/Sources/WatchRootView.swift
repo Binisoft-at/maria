@@ -135,21 +135,24 @@ struct WatchRootView: View {
                                      help: { path.append(.incantationHelp($0.id)) })
                         .id(routineTick)
                         .tag(WatchHomePage.prayers)
-                        .containerBackground(WatchHues.gradient(WatchHues.prayer), for: .tabView)
+                        .containerBackground(Tone.background.gradient, for: .tabView)
                 }
                 WatchPracticesPage(favorites: favorites, startBuiltIn: { startBuiltIn($0) }, start: { start($0.spec, practice: $0) })
                     .tag(WatchHomePage.practices)
-                    .containerBackground(WatchHues.gradient(WatchHues.palette(.night)), for: .tabView)
-                WatchTodayPage(snapshot: snap, goal: goal, recent: Array(logs.prefix(5)))
+                    .containerBackground(Tone.background.gradient, for: .tabView)
+                // The list pages sit on the calm background of buddy design v1.0; Now and Breathe keep their colours
+                // (the watch's practice artwork).
+                WatchTodayPage(snapshot: snap, goal: goal, recent: Array(logs.prefix(5)),
+                               breathe: { withAnimation(Pace.ui) { homePage = .breathe } })
                     .tag(WatchHomePage.today)
-                    .containerBackground(WatchHues.gradient(WatchHues.palette(.stillwater)), for: .tabView)
+                    .containerBackground(Tone.background.gradient, for: .tabView)
             }
             .tabViewStyle(.verticalPage)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     // Today's ring – one tap goes to the Today page.
                     Button {
-                        withAnimation(.easeInOut(duration: 0.3)) { homePage = .today }
+                        withAnimation(Pace.ui) { homePage = .today }
                     } label: {
                         GoalRing(fraction: snap.goalFraction(goal), lineWidth: 3.5) { EmptyView() }
                             .frame(width: 22, height: 22)

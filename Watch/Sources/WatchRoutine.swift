@@ -166,6 +166,8 @@ final class WatchRoutineModel: Identifiable {
     @ObservationIgnored private var countdownCues: [GoalCountdownCue] = []
     @ObservationIgnored private var nextCountdown = 0
     @ObservationIgnored private var momentCount = 0
+    /// When a step's end was last felt (its haptic) – the routine's own end adds no second one right after it.
+    @ObservationIgnored private var lastStepEndHaptic = Date.distantPast
     /// What the last step says when the wrap-up is over.
     @ObservationIgnored private var wrapUpLines: [String] = []
     /// How long the done moment, the undo offer and the wrap-up stay (screenshots hold them longer).
@@ -393,7 +395,8 @@ final class WatchRoutineModel: Identifiable {
         switch fact.id {
         case "cold": return bests.cold > 0 && (run.done(.cold)?.seconds ?? 0) > bests.cold
         case "plank": return bests.plank > 0 && (run.done(.plank)?.seconds ?? 0) > bests.plank
-        case "hold": return bests.hold > 0 && (run.done(.wimHof)?.holds.max() ?? 0) > bests.hold
+        // The longest breath hold is a plain value, never a record to beat (safety).
+        case "hold": return false
         default: return false
         }
     }
@@ -406,6 +409,8 @@ final class WatchRoutineModel: Identifiable {
         started = true
         startedAt = Date()
         routineClock.start(startedAt)
+        // Reminders wait in the list while the routine runs; its own wake-up call isn't shown at all.
+        WatchRunState.began(id, routineID: routine.id)
         // Measuring the pulse runs a workout session, which keeps the routine going with the wrist down (and allows
         // the water lock); without it the mindfulness runtime session does that.
         heart.onReading = { [weak self] bpm in self?.pulse = bpm }
@@ -486,10 +491,10 @@ final class WatchRoutineModel: Identifiable {
         guard !isFinished, step != nil else { return }
         switch state {
         case .running:
-            WKInterfaceDevice.current().play(.success)
+            stepEndHaptic()
             finishStep(.done, automatic: false)
         case .ready where mode == .check:
-            WKInterfaceDevice.current().play(.success)
+            stepEndHaptic()
             finishStep(.done, automatic: false)
         case .ready, .countdown:
             return
@@ -513,7 +518,8 @@ final class WatchRoutineModel: Identifiable {
         guard !isFinished, !isPaused, isHolding else { return }
         let now = Date()
         holds.append(blockClock.elapsed(now))
-        WKInterfaceDevice.current().play(.success)
+        // A quiet acknowledgement – the end of a hold is no success to celebrate.
+        WKInterfaceDevice.current().play(.click)
         nextBlock(now)
     }
 
@@ -573,7 +579,15 @@ final class WatchRoutineModel: Identifiable {
 
     /// The summary was closed.
     func close() {
+        WatchRunState.ended(id)
         audio.stop()
+    }
+
+    /// A step's end, felt: the success haptic – or, where the bowl marks the end with sound on, a quiet click, so no
+    /// success tone stacks on the bowl. Remembered, so the routine's own end doesn't add a second one right after.
+    private func stepEndHaptic(afterBowl: Bool = false) {
+        WKInterfaceDevice.current().play(afterBowl && audio.isEnabled ? .click : .success)
+        lastStepEndHaptic = Date()
     }
 
     // MARK: Going back
@@ -665,7 +679,7 @@ final class WatchRoutineModel: Identifiable {
     /// Keeps the result a step had before you went back to it, and goes on.
     func keepRestored() {
         guard !isFinished, state == .ready, let old = restored, old.isDone, step != nil, results.count == index else { return }
-        WKInterfaceDevice.current().play(.success)
+        stepEndHaptic()
         results.append(old)
         leaveStep()
         advance(from: index, result: old, automatic: false, saying: [])
@@ -920,16 +934,18 @@ final class WatchRoutineModel: Identifiable {
             if let text = cue.text { line = text }
             let isGoal = target > 0 && cue.at == Double(target)
             if cue.finishes {
-                // Ends even after the watch was asleep – your hands are wet. A bowl you hear with the voice off too.
+                // Ends even after the watch was asleep – your hands are wet. A bowl you hear with the voice off too;
+                // with sound on it is the end you hear (a tap, no success tone on top), with sound off the haptic is.
                 audio.ring(.soft)
-                RoutineHaptics.play(.success)
+                stepEndHaptic(afterBowl: true)
                 finishStep(.done, seconds: TimeInterval(target), automatic: true, saying: cue.text.map { [$0] } ?? [])
                 return
             }
             // After the watch was asleep, don't fire every missed line at once.
             guard elapsed - cue.at <= 2.5 else { continue }
             if isGoal { audio.ring(.soft) }
-            cueHaptic(cue.haptic)
+            // The bowl marks the goal with sound on – a tap then, no success tone on top of it.
+            cueHaptic(isGoal && audio.isEnabled && cue.haptic == .success ? .tick : cue.haptic)
             if let text = cue.text { say([text]) }
         }
     }
@@ -1096,7 +1112,7 @@ final class WatchRoutineModel: Identifiable {
         let next = blockIndex + 1
         guard next < plan.blocks.count else {
             breath = nil
-            RoutineHaptics.play(.success)
+            stepEndHaptic()
             finishStep(.done, automatic: true, saying: [RoutineSpeech.done])
             return
         }
@@ -1198,15 +1214,16 @@ final class WatchRoutineModel: Identifiable {
             if partIndex + 1 < partCount {
                 startPart(partIndex + 1)
             } else {
+                // The bowl ends the prayer; with sound off the haptic does.
                 audio.ring(.strike)
-                RoutineHaptics.play(.success)
+                stepEndHaptic(afterBowl: true)
                 finishStep(.done, automatic: !byTap)
             }
         case .audio:
             if audioIndex + 1 < audioItems.count {
                 startAudioItem(audioIndex + 1)
             } else {
-                RoutineHaptics.play(.success)
+                stepEndHaptic()
                 finishStep(.done, automatic: !byTap)
             }
         case .check, .timer, .challenge, .breathing:
@@ -1281,6 +1298,7 @@ final class WatchRoutineModel: Identifiable {
         }
         parked = [:]
         isFinished = true
+        WatchRunState.ended(id)
         self.endedEarly = endedEarly
         timer?.invalidate()
         timer = nil
@@ -1311,7 +1329,8 @@ final class WatchRoutineModel: Identifiable {
             WKInterfaceDevice.current().play(.stop)
             audio.stop()
         } else {
-            WKInterfaceDevice.current().play(.success)
+            // One clear end: the last step that just ended had its own haptic (and bowl) – no second one on top.
+            if now.timeIntervalSince(lastStepEndHaptic) > 2 { WKInterfaceDevice.current().play(.success) }
             // The last words play out and the last bowl (the prayer's strike) fades, then the speaker is released.
             let sound = audio
             say(lines + [RoutineSpeech.closing(routine)]) {
@@ -1386,13 +1405,13 @@ enum RoutineHaptics {
         case .milestone: device.play(.notification)
         case .success: device.play(.success)
         case .fire:
-            // Past the goal: a short rising burst.
+            // Past the goal: a short rising burst – felt, without a success tone over the voice.
             device.play(.directionUp)
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 250_000_000)
                 WKInterfaceDevice.current().play(.directionUp)
                 try? await Task.sleep(nanoseconds: 250_000_000)
-                WKInterfaceDevice.current().play(.success)
+                WKInterfaceDevice.current().play(.directionUp)
             }
         }
     }

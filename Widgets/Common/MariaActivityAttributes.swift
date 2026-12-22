@@ -18,6 +18,9 @@ struct MariaActivityAttributes: ActivityAttributes, Sendable {
         /// Paused since – the time stands still.
         var pausedAt: Date?
         var finished: Bool
+        /// The step is a prayer (inside the morning routine): its title is private on the Lock Screen. Optional, so
+        /// a state from an older build still decodes.
+        var isPrivate: Bool? = nil
 
         init(stepTitle: String, stepSymbol: String, stepIndex: Int = 0, stepCount: Int = 1, startedAt: Date? = nil,
              endsAt: Date? = nil, pausedAt: Date? = nil, finished: Bool = false) {
@@ -62,7 +65,13 @@ struct MariaActivityAttributes: ActivityAttributes, Sendable {
     var symbol: String
     /// `Palette` raw value (practices).
     var palette: String
+    /// A prayer practice: its titles are private on the Lock Screen (prayer routines are `kind` "prayer").
+    /// Optional, so attributes from an older build still decode.
+    var isPrivate: Bool? = nil
 
     var isPractice: Bool { kind == "practice" }
+
+    /// The routine's or practice's own titles are private (a prayer): redacted while the device is locked.
+    var hidesTitles: Bool { kind == "prayer" || isPrivate == true }
 }
 #endif

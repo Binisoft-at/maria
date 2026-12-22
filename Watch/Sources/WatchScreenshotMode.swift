@@ -78,6 +78,15 @@ struct WatchScreenshotView: View {
         case "home-prayers": WatchRootView(startPage: .prayers)
         case "home-practices": WatchRootView(startPage: .practices)
         case "home-today": WatchRootView(startPage: .today)
+        case "today-empty":
+            // The Today page before the first session: Maria's line in place of the last sessions, no zero counters.
+            NavigationStack {
+                TabView {
+                    WatchTodayPage(snapshot: WatchHomeSnapshot(), goal: 15, recent: [])
+                        .containerBackground(Tone.background.gradient, for: .tabView)
+                }
+                .tabViewStyle(.verticalPage)
+            }
         case "settings": WatchRootView(startRoute: .settings)
         case "theater-help": WatchRootView(startRoute: .theaterHelp)
         case "incantation-help":

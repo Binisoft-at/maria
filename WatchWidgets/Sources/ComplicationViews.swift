@@ -83,10 +83,11 @@ struct RoutineComplicationView: View {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
                 Image(systemName: symbol)
-                    .font(.system(size: snapshot.morning == nil ? 20 : 15, weight: .semibold))
+                    .font(.system(size: snapshot.morning == nil || streak == 0 ? 20 : 15, weight: .semibold))
                     .foregroundStyle(symbolColor)
                     .widgetAccentable()
-                if snapshot.morning != nil {
+                // The days in a row – after a pause just the symbol, never a "0".
+                if snapshot.morning != nil && streak > 0 {
                     Text(verbatim: "\(streak)")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -152,13 +153,13 @@ struct RoutineComplicationView: View {
     private var detailText: String {
         guard let morning = snapshot.morning else { return tr("One quiet minute", "Eine ruhige Minute") }
         if done {
-            let label = tr("Morning won", "Morgen gewonnen")
+            let label = tr("Morning done", "Morgen erledigt")
             return streak > 0 ? label + " · " + WatchComplicationText.days(streak) : label
         }
         return WatchComplicationText.steps(morning.stepCount) + " · ≈ " + TimeCode.minutes(morning.seconds)
     }
 
-    /// Done: the next prayer. Open: the streak at stake.
+    /// Done: the next prayer. Open: the days in a row (none after a pause).
     private var extraText: String? {
         guard snapshot.morning != nil else { return nil }
         if done {
@@ -170,7 +171,7 @@ struct RoutineComplicationView: View {
     private var inlineText: String {
         guard let morning = snapshot.morning else { return tr("Breathe · 1 min", "Atmen · 1 Min.") }
         if done {
-            let label = tr("Morning won", "Morgen gewonnen")
+            let label = tr("Morning done", "Morgen erledigt")
             return streak > 0 ? label + " · \(streak)" : label
         }
         return morning.title + " · " + TimeCode.minutes(morning.seconds)
@@ -178,8 +179,8 @@ struct RoutineComplicationView: View {
 
     private var accessibilityText: String {
         guard snapshot.morning != nil else { return tr("Breathe", "Atmen") }
-        let state = done ? tr("Morning won", "Morgen gewonnen") : tr("Morning routine open", "Morgenroutine offen")
-        return state + ", " + WatchComplicationText.days(streak)
+        let state = done ? tr("Morning done", "Morgen erledigt") : tr("Morning routine open", "Morgenroutine offen")
+        return streak > 0 ? state + ", " + WatchComplicationText.days(streak) : state
     }
 }
 

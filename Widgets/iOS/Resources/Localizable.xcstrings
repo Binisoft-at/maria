@@ -71,12 +71,12 @@
         }
       }
     },
-    "Your streak and whether the morning is won – one tap starts it." : {
+    "Your streak and whether the morning routine is done – one tap starts it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Serie und ob der Morgen gewonnen ist – ein Tippen startet sie."
+            "value" : "Deine Serie und ob die Morgenroutine erledigt ist – ein Tippen startet sie."
           }
         }
       }
