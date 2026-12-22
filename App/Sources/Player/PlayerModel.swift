@@ -299,6 +299,13 @@ final class PlayerModel: Identifiable {
         completed = false
         lastInteraction = Date()
         autoDim = Prefs.bool(Prefs.autoDim)
+        // The flag is only kept up to date while the observers run: a run that ended while locked must not leave
+        // "Again" ticking for events only (the clock would stand still on screen).
+        #if os(iOS)
+        inBackground = UIApplication.shared.applicationState == .background
+        #else
+        inBackground = false
+        #endif
         // A second run ("Again") starts with fresh breathing cues.
         lastBreathKey = ""
         pausedByInterruption = false

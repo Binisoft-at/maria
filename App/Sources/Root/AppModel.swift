@@ -114,11 +114,12 @@ final class AppModel {
         // The routine's full-screen cover has to be gone before the player's can appear.
         let routineWasShown = isRoutinePresented
         if let running = routine {
-            if running.phase == .running, running.hasStarted {
+            let wasRunning = running.phase == .running && running.hasStarted
+            closeRoutine(save: true)
+            if wasRunning && running.didLog {
                 // Ended, not lost: what was done is in the journal.
                 show(tr("“\(running.routine.displayTitle)” ended – saved to your journal.", "„\(running.routine.displayTitle)“ beendet – im Tagebuch gespeichert."))
             }
-            closeRoutine(save: true)
         }
         let model = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
         player = model
@@ -130,7 +131,9 @@ final class AppModel {
                 // Closed or replaced in the meantime: never present an empty cover or start a stale session.
                 guard let self, let current = self.player, current === model else { return }
                 self.isPlayerPresented = true
-                if autoBegin { model.begin() }
+                // Only from the start: begun in the meantime (Siri's "start right away"), a second begin() would
+                // skip the arrival countdown.
+                if autoBegin && model.phase == .ready { model.begin() }
             }
         } else {
             isPlayerPresented = true
@@ -167,11 +170,12 @@ final class AppModel {
         // The player's full-screen cover has to be gone before the routine's can appear.
         let playerWasShown = isPlayerPresented
         if let current = player {
-            if current.isActive, current.listenedTime >= 30 {
+            let wasActive = current.isActive
+            current.tearDown(log: wasActive)
+            if wasActive && current.didLog {
                 // Ended, not lost: the session so far is in the journal.
                 show(tr("“\(current.spec.title)” ended – saved to your journal.", "„\(current.spec.title)“ beendet – im Tagebuch gespeichert."))
             }
-            current.tearDown(log: current.isActive)
             isPlayerPresented = false
             player = nil
         }
