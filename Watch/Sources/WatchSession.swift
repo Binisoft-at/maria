@@ -566,7 +566,8 @@ struct WatchSessionView: View {
         }
     }
 
-    /// Pause on the left (double tap, like the Workout app), pulse and the time left on the right.
+    /// Pause on the left, pulse and the time left on the right. The double tap only resumes: thumb and finger touch in
+    /// many meditation hand positions, and a session that pauses itself on its own would break the sitting.
     private var footer: some View {
         HStack(spacing: 6) {
             Button { model.togglePause() } label: {
@@ -579,7 +580,7 @@ struct WatchSessionView: View {
             .buttonStyle(.plain)
             .disabled(model.countdown != nil)
             .opacity(dimmed ? 0.3 : 1)
-            .handGestureShortcut(.primaryAction, isEnabled: page == .main && model.countdown == nil)
+            .handGestureShortcut(.primaryAction, isEnabled: page == .main && model.countdown == nil && model.isPaused)
             .accessibilityLabel(Text(verbatim: model.isPaused ? tr("Resume", "Fortsetzen") : tr("Pause", "Pause")))
             Spacer(minLength: 0)
             if let pulse = model.pulse {

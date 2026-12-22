@@ -124,7 +124,7 @@ struct WatchPracticeQuery: EntityStringQuery {
     private func all() -> [WatchPracticeEntity] {
         var seen = Set<String>()
         var result: [WatchPracticeEntity] = []
-        let descriptor = FetchDescriptor<Practice>(predicate: #Predicate { $0.isFavorite && !$0.isArchived },
+        let descriptor = FetchDescriptor<Practice>(predicate: #Predicate<Practice> { $0.isFavorite && !$0.isArchived },
                                                    sortBy: [SortDescriptor(\Practice.title)])
         let favorites = (try? MariaStore.shared.mainContext.fetch(descriptor)) ?? []
         for practice in favorites where !practice.externalID.isEmpty && seen.insert(practice.externalID).inserted {

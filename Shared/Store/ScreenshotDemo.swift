@@ -182,7 +182,7 @@ enum ScreenshotDemo {
         let prayers = RoutineStore.shared.prayers
         guard !prayers.isEmpty else { return }
         let ids = prayers.map(\.logID)
-        let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate { ids.contains($0.practiceExternalID) })
+        let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate<SessionLog> { ids.contains($0.practiceExternalID) })
         guard ((try? context.fetchCount(descriptor)) ?? 0) == 0 else { return }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())

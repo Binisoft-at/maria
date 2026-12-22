@@ -223,22 +223,26 @@ struct WatchBreatheCard: View {
                             .font(.headline)
                             .foregroundStyle(.white)
                     }
-                    .frame(width: 48, height: 48)
+                    .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
+                    // The streak beside the word, so the card keeps its height on 40 mm.
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: tr("Breathe", "Atmen"))
-                            .font(.title3.bold())
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Text(verbatim: tr("Breathe", "Atmen"))
+                                .font(.title3.bold())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 0)
+                            if streak > 0 {
+                                StreakChip(days: streak, tint: .cyan)
+                            }
+                        }
                         Text(verbatim: "\(preset.name) · \(minutes) \(tr("min", "Min."))")
                             .font(.footnote)
                             .opacity(0.85)
                             .lineLimit(2)
                             .minimumScaleFactor(0.75)
-                        if streak > 0 {
-                            StreakChip(days: streak, tint: .cyan)
-                        }
                     }
-                    Spacer(minLength: 0)
                 }
                 Spacer(minLength: 0)
                 Button(action: start) {
