@@ -191,6 +191,8 @@ enum ScreenshotDemo {
     /// store is local, without CloudKit). The next `insertLogs` puts the demo journal back.
     @MainActor
     static func removeLogs(_ context: ModelContext, since start: Date? = nil) {
+        // Only ever the local screenshot store (no CloudKit) – never a real journal.
+        guard MariaStore.isScreenshotRun else { return }
         deleteLogs(context, since: start)
         if let start {
             // The practices played after `start` were last played before it (or never).

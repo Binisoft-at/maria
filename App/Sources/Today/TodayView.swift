@@ -382,7 +382,8 @@ private struct RhythmStrip: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                if streak > 0 {
+                // While the digest loads, the tile keeps its place (redacted), so a streak doesn't make the strip jump.
+                if streak > 0 || !digest.isLoaded {
                     divider
                     rhythmStat("\(streak)", streak == 1 ? String(localized: "day streak") : String(localized: "days streak"), symbol: "flame.fill", tint: .orange)
                 }
