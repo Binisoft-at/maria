@@ -4,8 +4,9 @@ import MariaCore
 
 /// Maria's complications and Smart Stack widgets. They read the snapshot the watch app writes into the App Group
 /// (`WatchWidgetSnapshot`, merged with what the iPhone sent) – no store of their own.
+/// (Not named like the module `MariaWatchWidgets`, so module-qualified names stay unambiguous.)
 @main
-struct MariaWatchWidgets: WidgetBundle {
+struct MariaWatchWidgetsBundle: WidgetBundle {
     var body: some Widget {
         RoutineComplication()
         MinutesComplication()
