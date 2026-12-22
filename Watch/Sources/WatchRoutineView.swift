@@ -202,9 +202,18 @@ struct WatchRoutineView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            mainAction(step)
-                // Always-On: the button steps back, the time and the words stay bright.
-                .opacity(dimmed ? 0.3 : 1)
+            // While "Done!" shows, the next step waits underneath, unseen – one thing at a time.
+            .opacity(model.moment == nil ? 1 : 0)
+            Group {
+                if isBackAtStep {
+                    // Back at a step: go on or start over takes the button's place – the clock keeps its size.
+                    restoredRow
+                } else {
+                    mainAction(step)
+                }
+            }
+            // Always-On: the button steps back, the time and the words stay bright.
+            .opacity(model.moment != nil ? 0 : (dimmed ? 0.3 : 1))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 6)
@@ -240,6 +249,8 @@ struct WatchRoutineView: View {
                 }
                 pulseBadge
             }
+            // The undo banner or the volume sits right here – the name steps aside instead of showing through.
+            .opacity(bannerShown ? 0 : 1)
             // A prayer or an incantation on its own has no steps to show – the marks would say nothing.
             if model.steps.count > 1 {
                 StepDots(model: model)
@@ -259,6 +270,8 @@ struct WatchRoutineView: View {
             .accessibilityLabel(Text(verbatim: tr("Pulse \(pulse)", "Puls \(pulse)")))
         }
     }
+
+    private var bannerShown: Bool { showsVolume || (model.undoOffer != nil && !dimmed) }
 
     /// The volume while the crown turns – or, right after a step ended, the way back to it.
     @ViewBuilder
@@ -321,7 +334,7 @@ struct WatchRoutineView: View {
             .foregroundStyle(.white)
             .padding(10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black.opacity(0.74)))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black.opacity(0.9)))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .strokeBorder(LinearGradient(colors: moment.isDone ? [.mint, .green, .yellow, .orange] : [.white.opacity(0.6), .gray],
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
@@ -348,12 +361,9 @@ struct WatchRoutineView: View {
         case .ready:
             ready(step, look: look)
         case .running:
-            if model.isPaused && model.restored != nil {
-                // Back at a step: its time is on the clock – go on from there, or redo it.
-                VStack(spacing: 4) {
-                    running(step, look: look)
-                    restoredRow
-                }
+            if isBackAtStep {
+                // Back at a step: its time is on the clock – "Resume" or "Restart" sits below, where "Done" was.
+                running(step, look: look)
             } else {
                 running(step, look: look)
                     .overlay {
@@ -366,17 +376,21 @@ struct WatchRoutineView: View {
         }
     }
 
+    private var isBackAtStep: Bool { model.state == .running && model.isPaused && model.restored != nil }
+
     private var restoredRow: some View {
         HStack(spacing: 6) {
             Button { model.togglePause() } label: {
                 FittingLabel(title: tr("Resume", "Weiter"), symbol: "play.fill")
-                    .font(.footnote.weight(.semibold))
+                    .font(.headline)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glass)
+            .buttonStyle(.glassProminent)
+            .tint(.green)
+            .handGestureShortcut(.primaryAction, isEnabled: doubleTapEnabled)
             Button { model.restart() } label: {
                 FittingLabel(title: tr("Restart", "Neu"), symbol: "arrow.counterclockwise")
-                    .font(.footnote.weight(.semibold))
+                    .font(.headline)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
