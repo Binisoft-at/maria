@@ -25,6 +25,7 @@
 	<array>
 		<string>$(AppIdentifierPrefix)$(APP_BUNDLE_ID)</string>
 		<string>$(SHARED_KEYCHAIN_GROUP)</string>
+		<string>$(AppIdentifierPrefix)$(APP_BUNDLE_ID).widgets</string>
 	</array>
 </dict>
 </plist>

@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import MariaCore
 
-/// Maria's complications and Smart Stack widgets. They read the snapshot the watch app writes into the App Group
+/// Maria's complications and Smart Stack widgets. They read the snapshot the watch app writes into the shared keychain group
 /// (`WatchWidgetSnapshot`, merged with what the iPhone sent) – no store of their own.
 /// (Not named like the module `MariaWatchWidgets`, so module-qualified names stay unambiguous.)
 @main

@@ -16,7 +16,7 @@ struct WatchWidgetInput: Sendable {
     var awaitingFirstImport: Bool
 }
 
-/// Keeps the complications' snapshot (App Group) in step on the watch: built from the watch's own journal and the
+/// Keeps the complications' snapshot (shared keychain group) in step on the watch: built from the watch's own journal and the
 /// routines the iPhone sent, merged with the iPhone's snapshot (it often knows first – a routine logged there
 /// reaches this store only with CloudKit). Debounced, built off the main thread; timelines reload only on change.
 @MainActor
@@ -48,7 +48,7 @@ final class WatchWidgetSnapshot {
 
     /// Call once with the watch's container (`MariaStore.shared`).
     func start(container: ModelContainer) {
-        guard self.container == nil, Self.isAllowed, WidgetSnapshotStore.folder != nil else { return }
+        guard self.container == nil, Self.isAllowed, WidgetSnapshotStore.isAvailable else { return }
         self.container = container
         settings = Self.settingsKey
         let center = NotificationCenter.default

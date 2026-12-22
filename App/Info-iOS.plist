@@ -86,6 +86,8 @@
 	<string>$(APP_CLOUDKIT_CONTAINER)</string>
 	<key>SharedCloudKitContainer</key>
 	<string>$(SHARED_CLOUDKIT_CONTAINER)</string>
+	<key>MariaWidgetKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(APP_BUNDLE_ID).widgets</string>
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
 	<key>NSAppleMusicUsageDescription</key>

@@ -18,7 +18,7 @@ struct WidgetSnapshotInput: Sendable {
     var awaitingFirstImport: Bool
 }
 
-/// Keeps the widgets' snapshot (App Group) in step with the journal and the routines: after own saves, after the
+/// Keeps the widgets' snapshot (shared keychain group) in step with the journal and the routines: after own saves, after the
 /// CloudKit import, when a routine, the goal or the language changes, at the day change and in the foreground –
 /// debounced, built off the main thread. Timelines reload only when the content changed; the watch gets the snapshot
 /// when something its complications show changed (`watchDigest`).
@@ -55,7 +55,7 @@ final class WidgetSnapshotWriter {
 
     /// Call once with the app's real container (`MariaStore.shared`).
     func start(container: ModelContainer) {
-        guard self.container == nil, Self.isAllowed, WidgetSnapshotStore.folder != nil else { return }
+        guard self.container == nil, Self.isAllowed, WidgetSnapshotStore.isAvailable else { return }
         self.container = container
         settings = Self.settingsKey
         let center = NotificationCenter.default

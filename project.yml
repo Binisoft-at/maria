@@ -109,7 +109,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
   # Home Screen and Lock Screen widgets, the Live Activity and the Controls (iPhone). Reads the snapshot the app
-  # writes into the App Group; no store, no network.
+  # writes into a shared keychain group (no App Group: those need a manual portal step); no store, no network.
   MariaWidgets:
     type: app-extension
     platform: iOS
@@ -131,7 +131,7 @@ targets:
         SKIP_INSTALL: YES
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) MARIA_EXTENSION"
 
-  # Complications and Smart Stack widgets (Apple Watch). Reads the snapshot the watch app writes into the App Group.
+  # Complications and Smart Stack widgets (Apple Watch). Reads the snapshot the watch app writes into a shared keychain group.
   MariaWatchWidgets:
     type: app-extension
     platform: watchOS

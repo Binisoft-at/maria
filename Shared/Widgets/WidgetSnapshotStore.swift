@@ -1,27 +1,37 @@
 import Foundation
+#if canImport(Security)
+import Security
+#endif
 
-/// The widget snapshot in the App Group: `<Group>/Maria/Widgets/snapshot.json` (what the widgets show) and, on the
-/// watch, `phone-snapshot.json` (the last one the iPhone sent). Files rather than shared defaults: written
-/// atomically, read fresh by the extension every time.
+/// The widget snapshot, shared between the app and its widget extension through a keychain access group of this
+/// device: `snapshot` (what the widgets show) and, on the watch, `phone-snapshot` (the last one the iPhone sent).
 ///
-/// Without the App Group (unsigned screenshot builds) and on the Mac (no widgets there) it does nothing.
+/// A keychain group rather than the App Group: keychain groups of the team need nothing set up in the developer
+/// portal, while an App Group must be ticked by hand for every new App ID (no API can do that), so CI could never
+/// sign the extensions on its own. The snapshot is small (a few KB) and holds no Health data.
+///
+/// Without the group (unsigned screenshot builds) and on the Mac (no widgets there) it does nothing.
 enum WidgetSnapshotStore {
     static let fileName = "snapshot.json"
     static let phoneFileName = "phone-snapshot.json"
     /// The key of the snapshot in WatchConnectivity user info (iPhone → watch).
     static let userInfoKey = "maria.widgetSnapshot"
+    private static let service = "maria.widgets"
 
-    /// `<Group>/Maria/Widgets`; the group comes from the target's Info.plist (`SharedAppGroup`).
-    static var folder: URL? {
+    /// `<Team>.<app>.widgets` from the target's Info.plist (`MariaWidgetKeychainGroup`), the same in the app, the
+    /// watch app and both extensions (each device keeps its own copy – nothing syncs).
+    static var keychainGroup: String? {
         #if os(macOS)
         return nil
         #else
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "SharedAppGroup") as? String,
-              !group.isEmpty, !group.contains("$("),
-              let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return nil }
-        return root.appendingPathComponent("Maria", isDirectory: true).appendingPathComponent("Widgets", isDirectory: true)
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "MariaWidgetKeychainGroup") as? String,
+              !group.isEmpty, !group.contains("$("), !group.hasPrefix(".") else { return nil }
+        return group
         #endif
     }
+
+    /// The snapshot can be shared on this device (a signed iPhone or watch build).
+    static var isAvailable: Bool { keychainGroup != nil }
 
     static func encode(_ snapshot: WidgetSnapshot) -> Data? {
         let encoder = JSONEncoder()
@@ -34,29 +44,63 @@ enum WidgetSnapshotStore {
     }
 
     static func read(_ name: String = fileName) -> WidgetSnapshot? {
-        guard let url = folder?.appendingPathComponent(name), let data = try? Data(contentsOf: url) else { return nil }
-        return decode(data)
+        readData(name).flatMap(decode)
     }
 
     /// Writes when the content changed (not only `writtenAt`); returns whether it wrote.
     @discardableResult
     static func write(_ snapshot: WidgetSnapshot, to name: String = fileName) -> Bool {
-        guard let folder else { return false }
+        guard isAvailable else { return false }
         if let old = read(name), old.sameContent(as: snapshot) { return false }
         guard let data = encode(snapshot) else { return false }
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            // Lock Screen widgets and complications refresh while the device is locked.
-            #if os(iOS) || os(watchOS)
-            try data.write(to: folder.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            #else
-            try data.write(to: folder.appendingPathComponent(name), options: [.atomic])
-            #endif
-            return true
-        } catch {
-            print("[Maria] Widget snapshot: \(error)")
-            return false
+        return writeData(data, name: name)
+    }
+
+    // MARK: Keychain
+
+    private static func baseQuery(_ name: String, group: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: name,
+            kSecAttrAccessGroup as String: group,
+        ]
+    }
+
+    private static func readData(_ name: String) -> Data? {
+        #if os(macOS)
+        return nil
+        #else
+        guard let group = keychainGroup else { return nil }
+        var query = baseQuery(name, group: group)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
+        #endif
+    }
+
+    private static func writeData(_ data: Data, name: String) -> Bool {
+        #if os(macOS)
+        return false
+        #else
+        guard let group = keychainGroup else { return false }
+        let query = baseQuery(name, group: group)
+        // Lock Screen widgets and complications refresh while the device is locked; never synced to other devices.
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query
+            for (key, value) in attributes { item[key] = value }
+            status = SecItemAdd(item as CFDictionary, nil)
         }
+        if status != errSecSuccess { print("[Maria] Widget snapshot: keychain status \(status)") }
+        return status == errSecSuccess
+        #endif
     }
 }
 

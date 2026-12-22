@@ -1,7 +1,7 @@
 import Foundation
 import MariaCore
 
-/// What Maria's widgets, complications and controls show. The iPhone and the watch app write it into the App Group
+/// What Maria's widgets, complications and controls show. The iPhone and the watch app write it into a shared keychain group
 /// (`WidgetSnapshotStore`); the widget extensions only read it – they have no SwiftData store of their own.
 ///
 /// Only titles, counts and days: never prayer or affirmation text, never health values. Decoding tolerates missing
