@@ -106,14 +106,15 @@ public enum DayMoment: String, CaseIterable, Sendable {
         }
     }
 
-    /// Practice kinds that fit this moment, best first.
+    /// Practice kinds that fit this moment, best first. Never `.prayer`: faith content is only suggested when someone
+    /// chose it (the app adds prayer back for the evening and early morning when the prayer goal is set).
     public var suggestedKinds: [PracticeKind] {
         switch self {
-        case .earlyMorning: return [.meditation, .mindfulness, .prayer, .breathing]
+        case .earlyMorning: return [.meditation, .mindfulness, .breathing]
         case .morning: return [.mindfulness, .breathing, .meditation, .focus, .visualization]
         case .midday: return [.breakProtocol, .breathing, .movement]
         case .afternoon: return [.breakProtocol, .breathing, .anchor, .movement]
-        case .evening: return [.prayer, .bodyScan, .meditation, .breathing]
+        case .evening: return [.bodyScan, .meditation, .breathing, .sleep]
         case .night: return [.sleep, .bodyScan, .breathing]
         }
     }

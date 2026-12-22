@@ -76,7 +76,8 @@ struct LogMoodIntent: AppIntent {
         var answers = CheckInAnswers(energy: energy?.level ?? 3, pleasantness: mood.level)
         answers.minutes = 10
         let practices = LibraryService.allPractices(in: IntentBridge.context)
-        let result = CheckIn.recommend(answers, catalog: CheckInStore.catalog(practices))
+        // Siri suggests unasked: faith content only once it was chosen (the same rule as Today and the check-in).
+        let result = CheckIn.recommend(answers, catalog: CheckInStore.catalog(practices.filter(SuggestionRule.mayPropose)))
         if IntentBridge.isRealRun {
             CheckInStore.save(CheckInRecord(date: now, answers: answers, result: result))
             #if os(iOS)

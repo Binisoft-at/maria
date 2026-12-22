@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import UserNotifications
 import MariaCore
 
@@ -60,10 +61,15 @@ final class NotificationService: NSObject {
                                               icon: UNNotificationActionIcon(systemImageName: "cup.and.saucer.fill"))
         let startRoutine = UNNotificationAction(identifier: Self.routineAction, title: tr("Start", "Starten"), options: [.foreground],
                                                 icon: UNNotificationActionIcon(systemImageName: "sunrise.fill"))
+        // With previews hidden (locked screen, Settings → Notifications), only this neutral line shows.
+        let hidden = tr("A reminder from Maria", "Eine Erinnerung von Maria")
         center.setNotificationCategories([
-            UNNotificationCategory(identifier: Self.startCategory, actions: [start, snooze], intentIdentifiers: [], options: []),
-            UNNotificationCategory(identifier: Self.routineCategory, actions: [startRoutine, snooze], intentIdentifiers: [], options: []),
-            UNNotificationCategory(identifier: Self.focusCategory, actions: [startBreak, snooze], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: Self.startCategory, actions: [start, snooze], intentIdentifiers: [],
+                                   hiddenPreviewsBodyPlaceholder: hidden, options: []),
+            UNNotificationCategory(identifier: Self.routineCategory, actions: [startRoutine, snooze], intentIdentifiers: [],
+                                   hiddenPreviewsBodyPlaceholder: hidden, options: []),
+            UNNotificationCategory(identifier: Self.focusCategory, actions: [startBreak, snooze], intentIdentifiers: [],
+                                   hiddenPreviewsBodyPlaceholder: hidden, options: []),
         ])
     }
 
@@ -100,14 +106,46 @@ final class NotificationService: NSObject {
         let weekdays: [Int]
         let hour: Int
         let minute: Int
+        /// A prayer: the notification names neither the practice nor the reminder – faith content stays off the
+        /// lock screen and the wrist. Computed from the practice's kind when the plans are made, never stored.
+        var isPrivate: Bool = false
     }
 
     /// The enabled reminders as plain values. Call it synchronously, before handing the plans to a task.
     static func plans(for reminders: [Reminder], titles: [String: String]) -> [ReminderPlan] {
-        reminders.filter { !$0.isDeleted && $0.modelContext != nil && $0.isEnabled }.map {
+        let enabled = reminders.filter { !$0.isDeleted && $0.modelContext != nil && $0.isEnabled }
+        let prayers = prayerIDs(for: enabled)
+        return enabled.map {
             ReminderPlan(id: $0.uuid, title: $0.title, practiceID: $0.practiceExternalID,
-                         practiceTitle: titles[$0.practiceExternalID] ?? "", weekdays: $0.weekdays, hour: $0.hour, minute: $0.minute)
+                         practiceTitle: titles[$0.practiceExternalID] ?? "", weekdays: $0.weekdays, hour: $0.hour, minute: $0.minute,
+                         isPrivate: prayers.contains($0.practiceExternalID))
         }
+    }
+
+    /// The ids of the prayers among the reminders' practices (only kind and id are read).
+    private static func prayerIDs(for reminders: [Reminder]) -> Set<String> {
+        let ids = Set(reminders.map(\.practiceExternalID).filter { !$0.isEmpty })
+        guard !ids.isEmpty, let context = reminders.first(where: { $0.modelContext != nil })?.modelContext else { return [] }
+        var descriptor = FetchDescriptor<Practice>()
+        descriptor.propertiesToFetch = [\.externalID, \.kindRaw]
+        var prayers = Set<String>()
+        for practice in (try? context.fetch(descriptor)) ?? [] where ids.contains(practice.externalID) && practice.kind == .prayer {
+            prayers.insert(practice.externalID)
+        }
+        return prayers
+    }
+
+    /// Title and body of a reminder: generic for a prayer, otherwise the practice – "… is ready when you are."
+    static func reminderText(_ reminder: ReminderPlan) -> (title: String, body: String) {
+        if reminder.isPrivate {
+            return (tr("Time for your moment", "Zeit für deinen Moment"), tr("A few minutes for yourself.", "Ein paar Minuten für dich."))
+        }
+        let practiceTitle = reminder.practiceTitle
+        let title = reminder.title.isEmpty ? (practiceTitle.isEmpty ? String(localized: "Time for a pause") : practiceTitle) : reminder.title
+        let body = practiceTitle.isEmpty
+            ? String(localized: "A few minutes for yourself.")
+            : tr("\(practiceTitle) is ready when you are.", "\(practiceTitle) ist bereit, wenn du es bist.")
+        return (title, body)
     }
 
     func reschedule(_ plans: [ReminderPlan]) async {
@@ -138,9 +176,9 @@ final class NotificationService: NSObject {
                 components.minute = reminder.minute
                 if day > 0 { components.weekday = day }
                 let content = UNMutableNotificationContent()
-                let practiceTitle = reminder.practiceTitle
-                content.title = reminder.title.isEmpty ? (practiceTitle.isEmpty ? String(localized: "Time for a pause") : practiceTitle) : reminder.title
-                content.body = practiceTitle.isEmpty ? String(localized: "A few minutes for yourself.") : String(localized: "\(practiceTitle) is ready when you are.")
+                let text = Self.reminderText(reminder)
+                content.title = text.title
+                content.body = text.body
                 content.sound = .default
                 content.categoryIdentifier = Self.startCategory
                 content.userInfo = ["practice": reminder.practiceID]

@@ -378,8 +378,8 @@ public enum CheckIn {
                       "Ein Verlangen steigt an, erreicht seinen Höhepunkt und ebbt wieder ab – meist innerhalb weniger Minuten. Diesem hier musst du nicht nachgeben.")
         }
         if answers.mind.contains(.selfCritical) {
-            return tr("The inner critic is loud. Kindness works better than pushing harder – it is also what helps you try again.",
-                      "Der innere Kritiker ist laut. Freundlichkeit wirkt besser als noch mehr Druck – und sie hilft dir auch, es noch einmal zu versuchen.")
+            return tr("The inner critic is loud. Kindness often helps more than pushing harder – it is also what helps you try again.",
+                      "Der innere Kritiker ist laut. Freundlichkeit hilft oft mehr als noch mehr Druck – und sie hilft dir auch, es noch einmal zu versuchen.")
         }
         switch quadrant {
         case .stressed:
@@ -394,8 +394,8 @@ public enum CheckIn {
                       "Gute Energie. Gib ihr eine Richtung: Eine klare Absicht ist mehr wert als ein voller Kopf.")
         case .drained:
             if answers.need == .energy {
-                return tr("Low battery. Movement and brisk breath wake you more reliably than willpower.",
-                          "Akku fast leer. Bewegung und kräftiges Atmen machen dich zuverlässiger wach als Willenskraft.")
+                return tr("Low battery. Movement and brisk breath can wake you more than willpower alone.",
+                          "Akku fast leer. Bewegung und kräftiges Atmen können dich wacher machen als Willenskraft allein.")
             }
             return tr("You're running low. Deep rest restores more than pushing through.",
                       "Du läufst auf Reserve. Tiefe Ruhe gibt dir mehr zurück als Durchhalten.")
@@ -403,8 +403,8 @@ public enum CheckIn {
             return tr("A settled moment – a good time to practise attention itself.",
                       "Ein ruhiger Moment – eine gute Zeit, die Aufmerksamkeit selbst zu üben.")
         case .steady:
-            return tr("Somewhere in the middle. A short practice tips the day in a good direction.",
-                      "Irgendwo in der Mitte. Eine kurze Übung lenkt den Tag in eine gute Richtung.")
+            return tr("Somewhere in the middle. A short practice can give the day a good direction.",
+                      "Irgendwo in der Mitte. Eine kurze Übung kann dem Tag eine gute Richtung geben.")
         }
     }
 
@@ -430,8 +430,8 @@ public enum CheckIn {
                   evidence: tr("Paced-breathing research; Röttger et al., 2021", "Forschung zu getakteter Atmung; Röttger et al., 2021")),
         Candidate(id: "relax-478", family: .breath,
                   weights: [.need(.sleep): 2, .night: 1, .evening: 0.5, .stressed: 0.8, .mind(.racing): 0.5, .morning: -0.5],
-                  reason: tr("The long hold and longer exhale slow the heart and tell the body it is safe to let go – a classic for falling asleep.",
-                             "Das lange Halten und die noch längere Ausatmung verlangsamen das Herz und zeigen dem Körper, dass er loslassen darf – ein Klassiker zum Einschlafen."),
+                  reason: tr("The long hold and longer exhale can slow the heart and help the body let go – a classic for falling asleep.",
+                             "Das lange Halten und die noch längere Ausatmung können das Herz verlangsamen und dem Körper helfen loszulassen – ein Klassiker zum Einschlafen."),
                   evidence: tr("Slow-breathing research; Zaccaro et al., 2018", "Forschung zu langsamer Atmung; Zaccaro et al., 2018")),
         Candidate(id: "coherent-breathing", family: .breath,
                   weights: [.stressed: 1, .mind(.worried): 1, .need(.calm): 1.3, .body(.restless): 0.5, .need(.focus): 0.4, .unpleasant: 0.3],
@@ -448,13 +448,13 @@ public enum CheckIn {
         // Body
         Candidate(id: "nsdr-10", family: .body,
                   weights: [.tired: 1.5, .drained: 1.5, .need(.rest): 2.5, .midday: 1, .mind(.foggy): 1, .body(.tired): 1.2, .need(.energy): 0.5, .night: -0.8],
-                  reason: tr("Ten minutes of guided deep rest lying down. You come back clearer than after scrolling – a nap without the grogginess.",
-                             "Zehn Minuten geführte Tiefenruhe im Liegen. Du kommst klarer zurück als nach dem Scrollen – ein Nickerchen ohne Benommenheit."),
+                  reason: tr("Ten minutes of guided deep rest lying down. Many people come back clearer than after scrolling – a nap without the grogginess.",
+                             "Zehn Minuten geführte Tiefenruhe im Liegen. Viele kommen klarer zurück als nach dem Scrollen – ein Nickerchen ohne Benommenheit."),
                   evidence: "Yoga nidra / NSDR; Kjaer et al., 2002"),
         Candidate(id: "yoga-nidra", family: .body,
                   weights: [.need(.rest): 2, .need(.sleep): 1.5, .tired: 1.2, .drained: 1, .body(.tired): 1, .evening: 0.5, .body(.tense): 0.5, .morning: -0.5],
-                  reason: tr("The full yogic sleep: deep, guided rest that lowers stress and restores energy – ideal when you have twenty minutes to lie down.",
-                             "Der volle yogische Schlaf: tiefe, geführte Ruhe, die Stress senkt und Energie zurückgibt – ideal, wenn du zwanzig Minuten zum Hinlegen hast."),
+                  reason: tr("The full yogic sleep: deep, guided rest that lowered stress and restored energy in studies – ideal when you have twenty minutes to lie down.",
+                             "Der volle yogische Schlaf: tiefe, geführte Ruhe, die in Studien Stress senkte und Energie zurückgab – ideal, wenn du zwanzig Minuten zum Hinlegen hast."),
                   evidence: "Moszeik et al., 2020"),
         Candidate(id: "body-scan-sleep", family: .body,
                   weights: [.need(.sleep): 3, .night: 2, .evening: 1, .body(.tense): 0.5, .body(.restless): 0.5, .morning: -2, .midday: -1],
@@ -468,18 +468,18 @@ public enum CheckIn {
                   evidence: "Jacobson, 1929; McCallie et al., 2006"),
         Candidate(id: "autogenic-training", family: .body,
                   weights: [.body(.tense): 1.5, .need(.rest): 1, .need(.calm): 0.8, .need(.sleep): 1, .stressed: 0.5],
-                  reason: tr("Heaviness, warmth, a calm heartbeat: simple phrases that switch the body into rest mode – the German classic.",
-                             "Schwere, Wärme, ein ruhiger Herzschlag: einfache Formeln, die den Körper in den Ruhemodus schalten – der Klassiker aus Deutschland."),
+                  reason: tr("Heaviness, warmth, a calm heartbeat: simple phrases that can help the body settle into rest – the German classic.",
+                             "Schwere, Wärme, ein ruhiger Herzschlag: einfache Formeln, die dem Körper helfen können, in Ruhe zu kommen – der Klassiker aus Deutschland."),
                   evidence: "Stetter & Kupper, 2002"),
         Candidate(id: "micro-break", family: .body,
                   weights: [.need(.rest): 1.5, .midday: 0.5, .mind(.scattered): 0.5, .tired: 0.5, .body(.tense): 0.3],
-                  reason: tr("Two minutes: eyes off the screen, a few slow breaths, loose shoulders. Even very short breaks restore energy.",
-                             "Zwei Minuten: Blick weg vom Bildschirm, ein paar langsame Atemzüge, lockere Schultern. Schon sehr kurze Pausen geben Energie zurück."),
+                  reason: tr("Two minutes: eyes off the screen, a few slow breaths, loose shoulders. Even short breaks can restore energy.",
+                             "Zwei Minuten: Blick weg vom Bildschirm, ein paar langsame Atemzüge, lockere Schultern. Schon kurze Pausen können Energie zurückgeben."),
                   evidence: "Albulescu et al., 2022"),
         Candidate(id: "ultra-rest-short", family: .body,
                   weights: [.need(.rest): 1.8, .tired: 1, .midday: 1, .drained: 0.8, .mind(.scattered): 0.3],
-                  reason: tr("A real break: a few minutes of doing nothing, then a little movement. Short breaks restore energy and attention.",
-                             "Eine echte Pause: ein paar Minuten nichts tun, dann ein wenig Bewegung. Kurze Pausen geben Energie und Aufmerksamkeit zurück."),
+                  reason: tr("A real break: a few minutes of doing nothing, then a little movement. Even short breaks can restore energy and attention.",
+                             "Eine echte Pause: ein paar Minuten nichts tun, dann ein wenig Bewegung. Schon kurze Pausen können Energie und Aufmerksamkeit zurückgeben."),
                   evidence: "Albulescu et al., 2022"),
 
         // Mind
@@ -510,13 +510,13 @@ public enum CheckIn {
                   evidence: "MBCT; Segal, Williams & Teasdale"),
         Candidate(id: "focus-primer", family: .mind,
                   weights: [.need(.focus): 3, .mind(.scattered): 1.5, .morning: 0.5],
-                  reason: tr("Count ten breaths, name the one task and the first action – then open it. Even brief meditation sharpens attention.",
-                             "Zähl zehn Atemzüge, benenne die eine Aufgabe und den ersten Handgriff – dann fang an. Schon kurze Meditation schärft die Aufmerksamkeit."),
+                  reason: tr("Count ten breaths, name the one task and the first action – then open it. Even brief meditation can sharpen attention.",
+                             "Zähl zehn Atemzüge, benenne die eine Aufgabe und den ersten Handgriff – dann fang an. Schon kurze Meditation kann die Aufmerksamkeit schärfen."),
                   evidence: "Norris et al., 2018"),
         Candidate(id: "anapanasati", family: .mind,
                   weights: [.need(.focus): 1.5, .need(.presence): 1.5, .calm: 1, .mind(.scattered): 0.5, .mind(.clear): 0.5, .morning: 0.5],
-                  reason: tr("The Buddha's own instruction: rest attention on the breath. Ten minutes trains the very muscle you focus with.",
-                             "Die Anleitung des Buddha selbst: Lass die Aufmerksamkeit auf dem Atem ruhen. Zehn Minuten trainieren genau den Muskel, mit dem du dich fokussierst."),
+                  reason: tr("Rest attention on the breath. Ten minutes train the very skill you focus with – an instruction from the Buddhist tradition.",
+                             "Lass die Aufmerksamkeit auf dem Atem ruhen. Zehn Minuten üben genau die Fähigkeit, mit der du dich fokussierst – eine Anleitung aus der buddhistischen Tradition."),
                   evidence: "Zeidan et al., 2010"),
         Candidate(id: "open-awareness-timer", family: .mind,
                   weights: [.calm: 1.5, .need(.presence): 1.5, .mind(.clear): 1, .body(.relaxed): 0.5],
@@ -537,8 +537,8 @@ public enum CheckIn {
         // Heart
         Candidate(id: "self-compassion-break", family: .heart,
                   weights: [.mind(.selfCritical): 3, .need(.kindness): 2, .mind(.heavy): 1],
-                  reason: tr("Name the hard moment, remember you're not alone in it, offer yourself a kind word. Self-compassion lowers stress and makes trying again easier.",
-                             "Benenne den schweren Moment, erinnere dich, dass du damit nicht allein bist, und schenk dir ein freundliches Wort. Selbstmitgefühl senkt Stress und macht es leichter, es noch einmal zu versuchen."),
+                  reason: tr("Name the hard moment, remember you're not alone in it, offer yourself a kind word. Self-compassion can lower stress and make trying again easier.",
+                             "Benenne den schweren Moment, erinnere dich, dass du damit nicht allein bist, und schenk dir ein freundliches Wort. Selbstmitgefühl kann Stress senken und es leichter machen, es noch einmal zu versuchen."),
                   evidence: "Neff, 2003; Breines & Chen, 2012"),
         Candidate(id: "rain", family: .heart,
                   weights: [.mind(.heavy): 1.5, .mind(.worried): 1, .mind(.selfCritical): 1.5, .need(.kindness): 1.5, .unpleasant: 1],
@@ -547,13 +547,13 @@ public enum CheckIn {
                   evidence: "Brach, 2019"),
         Candidate(id: "loving-kindness", family: .heart,
                   weights: [.need(.kindness): 2, .mind(.heavy): 1, .mind(.irritated): 0.5, .calm: 0.5],
-                  reason: tr("Wishing yourself and others well. Regular practice builds positive emotion and a sense of connection.",
-                             "Dir selbst und anderen Gutes wünschen. Regelmäßig geübt stärkt das positive Gefühle und das Gefühl von Verbundenheit."),
+                  reason: tr("Wishing yourself and others well. Regular practice can build positive emotion and a sense of connection.",
+                             "Dir selbst und anderen Gutes wünschen. Regelmäßig geübt kann das positive Gefühle und das Gefühl von Verbundenheit stärken."),
                   evidence: "Fredrickson et al., 2008"),
         Candidate(id: "evening-gratitude", family: .heart,
                   weights: [.evening: 1.5, .pleasant: 0.5, .need(.kindness): 0.5, .need(.presence): 0.5, .morning: -1],
-                  reason: tr("Close the day by finding what went well. Gratitude practice reliably lifts mood and sleep.",
-                             "Schließ den Tag ab, indem du findest, was gut gelaufen ist. Dankbarkeit zu üben verbessert zuverlässig Stimmung und Schlaf."),
+                  reason: tr("Close the day by finding what went well. In studies, practising gratitude lifted mood and sleep.",
+                             "Schließ den Tag ab, indem du findest, was gut gelaufen ist. Dankbarkeit zu üben hob in Studien Stimmung und Schlaf."),
                   evidence: "Emmons & McCullough, 2003"),
         Candidate(id: "urge-surfing", family: .heart,
                   weights: [.body(.craving): 5],
@@ -564,8 +564,8 @@ public enum CheckIn {
         // Move
         Candidate(id: "walk-reset", family: .move,
                   weights: [.need(.energy): 1.5, .body(.restless): 1.5, .mind(.racing): 0.5, .mind(.foggy): 1, .midday: 0.5, .mind(.heavy): 0.5],
-                  reason: tr("Get outside and walk. A walk in green surroundings measurably quiets rumination.",
-                             "Raus an die Luft und los. Ein Spaziergang im Grünen dämpft nachweislich das Grübeln."),
+                  reason: tr("Get outside and walk. A walk in green surroundings quieted rumination in a study.",
+                             "Raus an die Luft und los. Ein Spaziergang im Grünen dämpfte in einer Studie das Grübeln."),
                   evidence: "Bratman et al., 2015"),
         Candidate(id: "zhan-zhuang", family: .move,
                   weights: [.need(.energy): 1.5, .mind(.foggy): 1, .body(.restless): 0.5, .morning: 0.5, .tired: 0.5, .need(.presence): 0.5],
@@ -579,15 +579,15 @@ public enum CheckIn {
                   evidence: tr("Break research; Albulescu et al., 2022", "Pausenforschung; Albulescu et al., 2022")),
         Candidate(id: "kinhin", family: .move,
                   weights: [.body(.restless): 1.5, .need(.presence): 0.5, .mind(.scattered): 0.5],
-                  reason: tr("Zen walking meditation: half a step per breath. When sitting still feels impossible, walk still.",
-                             "Zen-Gehmeditation: ein halber Schritt pro Atemzug. Wenn Stillsitzen unmöglich scheint, geh still."),
+                  reason: tr("Walking meditation: half a step per breath. When sitting still won't work, walk still.",
+                             "Gehmeditation: ein halber Schritt pro Atemzug. Wenn Stillsitzen gerade nicht geht, geh still."),
                   evidence: tr("Zen tradition", "Zen-Tradition")),
 
         // Visualize
         Candidate(id: "performance-rehearsal", family: .visualize,
                   weights: [.need(.perform): 3, .energized: 0.5, .mind(.worried): 0.5],
-                  reason: tr("Rehearse it in your mind first – in real time, with all senses, including a mistake and how you reset. Mental rehearsal improves real performance.",
-                             "Spiel es zuerst im Kopf durch – in Echtzeit, mit allen Sinnen, samt einem Fehler und wie du dich wieder fängst. Mentales Proben verbessert die echte Leistung."),
+                  reason: tr("Rehearse it in your mind first – in real time, with all senses, including a mistake and how you reset. Mental rehearsal can improve real performance.",
+                             "Spiel es zuerst im Kopf durch – in Echtzeit, mit allen Sinnen, samt einem Fehler und wie du dich wieder fängst. Mentales Proben kann die echte Leistung verbessern."),
                   evidence: "Holmes & Collins, 2001"),
         Candidate(id: "woop", family: .visualize,
                   weights: [.need(.perform): 1, .energized: 1.5, .pleasant: 0.5, .morning: 0.5, .need(.focus): 0.5],
@@ -596,13 +596,13 @@ public enum CheckIn {
                   evidence: "Oettingen, 2014"),
         Candidate(id: "best-possible-self", family: .visualize,
                   weights: [.energized: 1, .pleasant: 1, .mind(.heavy): 0.5, .need(.kindness): 0.4, .morning: 0.5],
-                  reason: tr("Picture your life a year from now, when things went as well as they realistically could. It reliably raises optimism.",
-                             "Stell dir dein Leben in einem Jahr vor, wenn alles so gut gelaufen ist, wie es realistisch möglich war. Das stärkt zuverlässig den Optimismus."),
+                  reason: tr("Picture your life a year from now, when things went as well as they realistically could. In studies it raised optimism.",
+                             "Stell dir dein Leben in einem Jahr vor, wenn alles so gut gelaufen ist, wie es realistisch möglich war. In Studien stärkte das den Optimismus."),
                   evidence: "King, 2001; Peters et al., 2010"),
         Candidate(id: "process-rehearsal", family: .visualize,
                   weights: [.need(.focus): 1, .need(.perform): 1.5, .mind(.worried): 0.5, .morning: 0.3, .need(.rest): -1, .need(.sleep): -1, .need(.kindness): -0.5],
-                  reason: tr("Walk through the steps, not just the finish line. Rehearsing the process beats imagining the result.",
-                             "Geh die Schritte durch, nicht nur die Ziellinie. Den Weg zu proben wirkt besser, als sich nur das Ergebnis vorzustellen."),
+                  reason: tr("Walk through the steps, not just the finish line. Rehearsing the process often helps more than imagining the result.",
+                             "Geh die Schritte durch, nicht nur die Ziellinie. Den Weg zu proben hilft oft mehr, als sich nur das Ergebnis vorzustellen."),
                   evidence: "Pham & Taylor, 1999"),
         Candidate(id: "tomorrow-rehearsal", family: .visualize,
                   weights: [.evening: 1.5, .night: 0.5, .mind(.worried): 0.5, .need(.sleep): 0.3, .need(.perform): 0.5],
@@ -611,8 +611,8 @@ public enum CheckIn {
                   evidence: "Scullin et al., 2018; Gollwitzer, 1999"),
         Candidate(id: "confidence-anchor", family: .visualize,
                   weights: [.need(.perform): 1.5, .mind(.selfCritical): 0.5, .mind(.heavy): 0.5],
-                  reason: tr("Relive a real win in detail and anchor the feeling. Remembering past mastery is the strongest source of confidence.",
-                             "Erlebe einen echten Erfolg noch einmal im Detail und verankere das Gefühl. Die Erinnerung an das, was du schon gemeistert hast, ist die stärkste Quelle für Selbstvertrauen."),
+                  reason: tr("Relive a real win in detail and anchor the feeling. Remembering past mastery is considered the strongest source of confidence (Bandura).",
+                             "Erlebe einen echten Erfolg noch einmal im Detail und verankere das Gefühl. Die Erinnerung an das, was du schon gemeistert hast, gilt als stärkste Quelle für Selbstvertrauen (Bandura)."),
                   evidence: "Bandura, 1997"),
         Candidate(id: "safe-place", family: .visualize,
                   weights: [.mind(.worried): 1, .stressed: 0.5, .need(.calm): 1],

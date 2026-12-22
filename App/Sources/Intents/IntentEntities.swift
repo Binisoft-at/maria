@@ -77,8 +77,8 @@ struct PracticeQuery: EntityStringQuery {
         let breaks = all.filter { $0.externalID == "ultra-rest-short" || $0.externalID == "ultra-rest-long" }
         var picked = entities(favorites + Array(recent) + breaks)
         if picked.count < 12 {
-            // A new library: the most used ones fill up the list.
-            let more = all.sorted { $0.playCount > $1.playCount }.prefix(20)
+            // A new library: the most used ones fill up the list (faith content only once it was chosen).
+            let more = all.filter(SuggestionRule.mayPropose).sorted { $0.playCount > $1.playCount }.prefix(20)
             picked = entities(favorites + Array(recent) + breaks + Array(more))
         }
         return Array(picked.prefix(30))

@@ -134,7 +134,7 @@ add(practice("box-breathing", "Box Breathing", "4 min · in 4 · hold 4 · out 4
     ])
 
 add(practice("relax-478", "4-7-8 Wind Down", "5 min · for falling asleep", "breathing",
-             "Long holds and an even longer exhale switch the body into rest mode.",
+             "Long holds and an even longer exhale can help the body settle into rest.",
              style="sleepy", soundscape="night", tags="sleep;evening;calm", collection="Breathwork;Evenings & Sleep", symbol="moon.zzz", color="night"),
     [
         seg("Prepare", "speak", 25, "Rest the tip of the tongue behind the upper teeth. In through the nose for four, hold for seven, out through the mouth for eight."),
@@ -142,8 +142,8 @@ add(practice("relax-478", "4-7-8 Wind Down", "5 min · for falling asleep", "bre
         seg("Let go", "rest", 47, "Now breathe naturally. [pause 2s] Let the body get heavier with every exhale."),
     ])
 
-add(practice("physiological-sigh", "Physiological Sigh", "2 min · fastest calm-down", "breathing",
-             "A double inhale re-opens the lungs, a long exhale slows the heart. The quickest known way to calm down.",
+add(practice("physiological-sigh", "Physiological Sigh", "2 min · quick calm-down", "breathing",
+             "A double inhale re-opens the lungs, a long exhale can slow the heart. A quick way to calm down.",
              style="calm", tags="stress;quick;calm", collection="Breathwork;Quick Resets", symbol="wind", color="ocean"),
     [
         seg("How it works", "speak", 12, "Two inhales through the nose… then a long, slow exhale through the mouth."),

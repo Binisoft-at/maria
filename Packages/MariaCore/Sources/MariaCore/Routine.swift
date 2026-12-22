@@ -48,7 +48,8 @@ public enum RoutineStepKind: String, Codable, CaseIterable, Sendable, Identifiab
         case .check: return tr("Start, then tick it off – Maria keeps the time.", "Starten, dann abhaken – Maria misst die Zeit.")
         case .timer: return tr("Counts down and speaks the time, e.g. every 30 seconds.", "Zählt herunter und sagt die Zeit an, z. B. alle 30 Sekunden.")
         case .challenge: return tr("A target to beat – the clock keeps running past it, with fire.", "Ein Ziel zum Knacken – die Uhr läuft darüber hinaus weiter, mit Feuer.")
-        case .breathing: return tr("Rounds of deep breaths, then hold and a recovery breath. Sit or lie down – never in water.", "Runden tiefer Atemzüge, dann Luft anhalten und Erholungsatemzug. Im Sitzen oder Liegen – nie im Wasser.")
+        case .breathing: return tr("Rounds of deep breaths, then a hold and a recovery breath. Sit or lie down – never in water, never while driving. If you feel dizzy, stop and breathe normally.",
+                                  "Runden tiefer Atemzüge, dann Luft anhalten und Erholungsatemzug. Im Sitzen oder Liegen – nie im Wasser, nie am Steuer. Bei Schwindel aufhören und normal atmen.")
         case .prayer: return tr("Read aloud, as text only, or just a sound when the position changes.", "Vorgelesen, nur als Text oder nur ein Klang, wenn die Position wechselt.")
         case .audio: return tr("Your recordings, or affirmations spoken over music.", "Deine Aufnahmen oder Affirmationen, gesprochen über Musik.")
         }
@@ -593,7 +594,8 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
                         note: tr("Elbows under shoulders, body in one line.", "Ellbogen unter den Schultern, Körper in einer Linie."),
                         seconds: 300, cueEvery: 30),
             RoutineStep(id: "breathing", kind: .breathing, effect: .wimHof, symbol: "wind",
-                        note: tr("Sit or lie down – never in water.", "Im Sitzen oder Liegen – nie im Wasser.")),
+                        note: tr("Sit or lie down – never in water, never while driving. If you feel dizzy, stop and breathe normally.",
+                                 "Im Sitzen oder Liegen – nie im Wasser, nie am Steuer. Bei Schwindel aufhören und normal atmen.")),
             RoutineStep(id: "prayer", kind: .prayer, effect: .prayer, symbol: "hands.sparkles", isEnabled: false),
             RoutineStep(id: "incantations", kind: .audio, effect: .affirmation, symbol: "megaphone.fill", isEnabled: false),
         ])

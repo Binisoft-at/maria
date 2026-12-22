@@ -87,32 +87,32 @@ public struct SessionAdvice: Equatable, Sendable {
     }
 }
 
-/// What the pulse and your mood after a session suggest. Slow breathing with long exhales lowers the heart rate
-/// through the vagus nerve (Zaccaro et al., 2018); cyclic sighing lifted mood most in a month-long study
+/// What the pulse and your mood after a session suggest – worded as "can", never as a promise. Slow breathing with
+/// long exhales can lower the heart rate through the vagus nerve (Zaccaro et al., 2018); cyclic sighing lifted mood in a month-long study
 /// (Balban et al., 2023); about six breaths a minute is the resonance rate for most adults (Lehrer & Gevirtz, 2014).
 public enum SessionCoach {
     public static func advice(heartRate: HeartRateSummary?, moodAfter: Int, activating: Bool = false) -> SessionAdvice {
         if moodAfter == Mood.heavy.rawValue || moodAfter == Mood.low.rawValue {
             return SessionAdvice(
                 headline: tr("Be gentle with yourself", "Sei sanft mit dir"),
-                detail: tr("Two short inhales through the nose, one long exhale – five minutes of this lifted mood most in a month-long study (Balban et al., 2023).",
-                           "Zwei kurze Atemzüge durch die Nase, ein langer aus – fünf Minuten davon haben in einer Studie über einen Monat die Stimmung am stärksten gehoben (Balban et al., 2023)."),
-                practiceID: "physiological-sigh"
+                detail: tr("You can stop here. If you like: two short inhales, one long exhale – in a month-long study this lifted mood (Balban et al., 2023).",
+                           "Du kannst hier aufhören. Wenn du magst: Zwei kurze Atemzüge ein, ein langer aus – in einer Studie hob das über einen Monat die Stimmung (Balban et al., 2023)."),
+                practiceID: "cyclic-sighing"
             )
         }
         guard let heartRate else {
             return SessionAdvice(
-                headline: tr("Well done", "Gut gemacht"),
-                detail: tr("The calming effect builds with practice: a few minutes every day does more than a long session once a week.",
-                           "Die beruhigende Wirkung wächst mit der Übung: ein paar Minuten jeden Tag bringen mehr als eine lange Sitzung pro Woche.")
+                headline: tr("Session finished", "Sitzung beendet"),
+                detail: tr("Short, regular sessions are often easier to keep up than rare long ones.",
+                           "Kurze, regelmäßige Sitzungen sind oft leichter beizubehalten als seltene lange.")
             )
         }
         let drop = -heartRate.change
         if drop >= 5 {
             return SessionAdvice(
                 headline: tr("Your pulse dropped by \(drop)", "Dein Puls ist um \(drop) gesunken"),
-                detail: tr("Your body switched to rest. Slow breathing with long exhales calms the heart through the vagus nerve (Zaccaro et al., 2018).",
-                           "Dein Körper hat auf Ruhe umgeschaltet. Langsames Atmen mit langer Ausatmung beruhigt das Herz über den Vagusnerv (Zaccaro et al., 2018).")
+                detail: tr("Your pulse fell during the session. Slow breathing with long exhales can calm the heart through the vagus nerve (Zaccaro et al., 2018).",
+                           "Dein Puls ist während der Sitzung gesunken. Langsames Atmen mit langer Ausatmung kann das Herz über den Vagusnerv beruhigen (Zaccaro et al., 2018).")
             )
         }
         if drop >= 2 {

@@ -222,7 +222,7 @@ extension BreathPattern {
     public static var presets: [NamedBreathPattern] { [
         NamedBreathPattern(id: "coherent", name: tr("Coherent", "Kohärentes Atmen"), purpose: tr("Balance · 5.5 breaths a minute", "Balance · 5,5 Atemzüge pro Minute"), pattern: .coherent, symbol: "heart.circle"),
         NamedBreathPattern(id: "box", name: tr("Box", "Box-Atmung"), purpose: tr("Steady focus under pressure", "Ruhiger Fokus unter Druck"), pattern: .box, symbol: "square"),
-        NamedBreathPattern(id: "sigh", name: tr("Physiological Sigh", "Physiologischer Seufzer"), purpose: tr("Fastest way to calm down", "Am schnellsten ruhig werden"), pattern: .sigh, symbol: "wind"),
+        NamedBreathPattern(id: "sigh", name: tr("Physiological Sigh", "Physiologischer Seufzer"), purpose: tr("A quick way to calm down", "Schnell ruhiger werden"), pattern: .sigh, symbol: "wind"),
         NamedBreathPattern(id: "long-exhale", name: tr("Long Exhale", "Lange Ausatmung"), purpose: tr("Soothe the nervous system", "Beruhigt das Nervensystem"), pattern: .longExhale, symbol: "arrow.down.right.circle"),
         NamedBreathPattern(id: "478", name: tr("4-7-8", "4-7-8-Atmung"), purpose: tr("Wind down for sleep", "Runterkommen zum Schlafen"), pattern: .relax478, symbol: "moon.zzz"),
         NamedBreathPattern(id: "energize", name: tr("Energize", "Energie-Atmung"), purpose: tr("Wake up, gently", "Sanft wach werden"), pattern: .energize, symbol: "bolt"),

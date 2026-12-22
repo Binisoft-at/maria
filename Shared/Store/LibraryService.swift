@@ -373,6 +373,45 @@ enum LibraryService {
 
     @discardableResult
     static func logSession(spec: PracticeSpec, practice: Practice?, startedAt: Date, duration: TimeInterval, completed: Bool, moodBefore: Int, moodAfter: Int, note: String, source: LogSource, in context: ModelContext) -> SessionLog {
+        let log = insertSession(spec: spec, practice: practice, startedAt: startedAt, duration: duration, completed: completed,
+                                moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: source, in: context)
+        try? context.save()
+        SharedSummary.update(context: context)
+        return log
+    }
+
+    /// Like `logSession`, but says whether the journal entry really reached the store: nil when saving failed.
+    /// The entry then stays inserted in the context, so `retrySave(in:)` can save it later without logging it twice.
+    /// Success texts, a celebration and the streak belong after a non-nil result only.
+    @discardableResult
+    static func recordSession(spec: PracticeSpec, practice: Practice?, startedAt: Date, duration: TimeInterval, completed: Bool, moodBefore: Int, moodAfter: Int, note: String, source: LogSource, in context: ModelContext) -> SessionLog? {
+        let log = insertSession(spec: spec, practice: practice, startedAt: startedAt, duration: duration, completed: completed,
+                                moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: source, in: context)
+        do {
+            try context.save()
+        } catch {
+            return nil
+        }
+        SharedSummary.update(context: context)
+        return log
+    }
+
+    /// Saves what is still pending in the context – e.g. a journal entry whose first save failed. True when
+    /// everything is saved (also when nothing was pending).
+    @discardableResult
+    static func retrySave(in context: ModelContext) -> Bool {
+        guard context.hasChanges else { return true }
+        do {
+            try context.save()
+        } catch {
+            return false
+        }
+        SharedSummary.update(context: context)
+        return true
+    }
+
+    /// Inserts the journal entry and counts the play on the practice – without saving.
+    private static func insertSession(spec: PracticeSpec, practice: Practice?, startedAt: Date, duration: TimeInterval, completed: Bool, moodBefore: Int, moodAfter: Int, note: String, source: LogSource, in context: ModelContext) -> SessionLog {
         let log = SessionLog(
             startedAt: startedAt,
             durationSeconds: duration,
@@ -403,8 +442,6 @@ enum LibraryService {
                 live.plannedAt = nil
             }
         }
-        try? context.save()
-        SharedSummary.update(context: context)
         return log
     }
 }

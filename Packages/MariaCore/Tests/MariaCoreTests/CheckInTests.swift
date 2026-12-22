@@ -98,6 +98,45 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(r.summary, "Wound up · racing & worried mind · tense body")
     }
 
+    // MARK: Faith content only when chosen
+
+    func testNoMomentSuggestsPrayerByItself() {
+        for moment in DayMoment.allCases {
+            XCTAssertFalse(moment.suggestedKinds.contains(.prayer), "\(moment) suggests prayer unasked")
+        }
+    }
+
+    func testFaithContentIsRecognised() {
+        let specs = MariaCSV.parse(SeedLibrary.csv).bundle.practices
+        let spiritual = Set(specs.filter(\.isSpiritual).map(\.id))
+        for id in ["serenity-prayer", "centering-prayer", "dhikr", "evening-gratitude",
+                   "anapanasati", "vipassana-noting", "zazen", "kinhin", "tonglen", "so-hum", "kirtan-kriya"] {
+            XCTAssertTrue(spiritual.contains(id), "\(id) is faith content")
+        }
+        for id in ["yoga-nidra", "trataka", "kapalabhati", "zhan-zhuang", "progressive-relaxation", "autogenic-training",
+                   "loving-kindness", "cyclic-sighing", "box-breathing"] {
+            XCTAssertFalse(spiritual.contains(id), "\(id) is a body, breath or focus technique")
+        }
+        XCTAssertTrue(SpiritualContent.isSpiritual(kind: .meditation, tags: [" Zen "]))
+        XCTAssertTrue(SpiritualContent.isSpiritual(kind: .prayer, tags: []))
+        XCTAssertFalse(SpiritualContent.isSpiritual(kind: .meditation, tags: ["yoga", "breath"]))
+    }
+
+    /// The app leaves faith content out of the catalog until it was chosen – the check-in still finds three picks.
+    func testCheckInWorksWithoutFaithContent() {
+        let specs = MariaCSV.parse(SeedLibrary.csv).bundle.practices
+        var secular: [String: TimeInterval] = [:]
+        for spec in specs where !spec.isSpiritual { secular[spec.id] = spec.duration }
+        for need in CheckInNeed.allCases {
+            for moment in DayMoment.allCases {
+                let r = CheckIn.recommend(CheckInAnswers(energy: 3, pleasantness: 3, need: need, minutes: 10), catalog: secular, moment: moment)
+                let picks = [r.primary].compactMap { $0 } + r.alternatives
+                XCTAssertEqual(picks.count, 3, "\(need) at \(moment)")
+                XCTAssertTrue(picks.allSatisfy { secular[$0.practiceID] != nil })
+            }
+        }
+    }
+
     func testRecordRoundTrips() throws {
         let answers = CheckInAnswers(energy: 4, pleasantness: 2, mind: [.racing], body: [.tense], need: .calm, minutes: 5)
         let record = CheckInRecord(date: Date(timeIntervalSince1970: 1_800_000_000), answers: answers, result: recommend(answers))

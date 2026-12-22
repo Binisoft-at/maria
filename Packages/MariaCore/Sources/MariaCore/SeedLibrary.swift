@@ -5,7 +5,7 @@
 /// Maria's built-in library in the public CSV import format (the same format an AI produces).
 /// `csv` is English, `csvDE` German; practice ids are the same in both.
 public enum SeedLibrary {
-    public static let version = "df0360782dbb"
+    public static let version = "e98252c687c9"
 
     public static let csv = #"""
 type,practice_id,title,subtitle,kind,start,end,duration,text,caption,breath,bell,style,voice,soundscape,tags,collection,symbol,color,priority,date,mood_before,mood_after,source,weekdays,time
@@ -91,11 +91,11 @@ practice,box-breathing,Box Breathing,4 min · in 4 · hold 4 · out 4 · hold 4,
 segment,box-breathing,Arrive,,speak,0:00,0:20,,"Sit tall and soft. We'll breathe in a square: in for four, hold for four, out for four, hold for four.",,,,,,,,,,,,,,,,,
 segment,box-breathing,Box breathing,,breathe,0:20,3:32,,,Follow the circle,4-4-4-4,,,,,,,,,,,,,,,
 segment,box-breathing,Settle,,rest,3:32,4:00,,Let the breath go back to its own rhythm. [pause 2s] Notice how you feel.,,,,,,,,,,,,,,,,,
-practice,relax-478,4-7-8 Wind Down,5 min · for falling asleep,breathing,,,5:00,Long holds and an even longer exhale switch the body into rest mode.,,,,sleepy,,night,sleep;evening;calm,Breathwork;Evenings & Sleep,moon.zzz,night,,,,,,,
+practice,relax-478,4-7-8 Wind Down,5 min · for falling asleep,breathing,,,5:00,Long holds and an even longer exhale can help the body settle into rest.,,,,sleepy,,night,sleep;evening;calm,Breathwork;Evenings & Sleep,moon.zzz,night,,,,,,,
 segment,relax-478,Prepare,,speak,0:00,0:25,,"Rest the tip of the tongue behind the upper teeth. In through the nose for four, hold for seven, out through the mouth for eight.",,,,,,,,,,,,,,,,,
 segment,relax-478,4-7-8,,breathe,0:25,4:13,,,In 4 · hold 7 · out 8,4-7-8,,,,,,,,,,,,,,,
 segment,relax-478,Let go,,rest,4:13,5:00,,Now breathe naturally. [pause 2s] Let the body get heavier with every exhale.,,,,,,,,,,,,,,,,,
-practice,physiological-sigh,Physiological Sigh,2 min · fastest calm-down,breathing,,,2:00,"A double inhale re-opens the lungs, a long exhale slows the heart. The quickest known way to calm down.",,,,calm,,,stress;quick;calm,Breathwork;Quick Resets,wind,ocean,,,,,,,
+practice,physiological-sigh,Physiological Sigh,2 min · quick calm-down,breathing,,,2:00,"A double inhale re-opens the lungs, a long exhale can slow the heart. A quick way to calm down.",,,,calm,,,stress;quick;calm,Breathwork;Quick Resets,wind,ocean,,,,,,,
 segment,physiological-sigh,How it works,,speak,0:00,0:12,,"Two inhales through the nose… then a long, slow exhale through the mouth.",,,,,,,,,,,,,,,,,
 segment,physiological-sigh,Sighs,,breathe,0:12,1:51,,,Double inhale · long exhale,2+1-0-6,,,,,,,,,,,,,,,
 segment,physiological-sigh,Done,,rest,1:51,2:00,,Good. That's the fastest way back to calm.,,,,,,,,,,,,,,,,,
@@ -633,11 +633,11 @@ practice,box-breathing,Box-Atmung,4 Min. · ein 4 · halten 4 · aus 4 · halten
 segment,box-breathing,Ankommen,,speak,0:00,0:20,,"Sitz aufrecht und locker. Wir atmen im Quadrat: vier Sekunden einatmen, vier halten, vier ausatmen, vier halten.",,,,,,,,,,,,,,,,,
 segment,box-breathing,Box-Atmung,,breathe,0:20,3:32,,,Folge dem Kreis,4-4-4-4,,,,,,,,,,,,,,,
 segment,box-breathing,Nachspüren,,rest,3:32,4:00,,"Lass den Atem in seinen eigenen Rhythmus zurückfinden. [pause 2s] Spür nach, wie du dich fühlst.",,,,,,,,,,,,,,,,,
-practice,relax-478,4-7-8 zum Abschalten,5 Min. · zum Einschlafen,breathing,,,5:00,Langes Atemanhalten und ein noch längeres Ausatmen schalten den Körper auf Ruhe um.,,,,sleepy,,night,sleep;evening;calm,Atemarbeit;Abend & Schlaf,moon.zzz,night,,,,,,,
+practice,relax-478,4-7-8 zum Abschalten,5 Min. · zum Einschlafen,breathing,,,5:00,"Lange Pausen und eine noch längere Ausatmung können dem Körper helfen, in Ruhe zu kommen.",,,,sleepy,,night,sleep;evening;calm,Atemarbeit;Abend & Schlaf,moon.zzz,night,,,,,,,
 segment,relax-478,Vorbereiten,,speak,0:00,0:25,,"Leg die Zungenspitze hinter die oberen Schneidezähne. Atme durch die Nase ein und zähl bis vier, halte den Atem bis sieben, atme durch den Mund aus bis acht.",,,,,,,,,,,,,,,,,
 segment,relax-478,4-7-8,,breathe,0:25,4:13,,,Ein 4 · halten 7 · aus 8,4-7-8,,,,,,,,,,,,,,,
 segment,relax-478,Loslassen,,rest,4:13,5:00,,Atme jetzt ganz natürlich. [pause 2s] Lass den Körper mit jedem Ausatmen schwerer werden.,,,,,,,,,,,,,,,,,
-practice,physiological-sigh,Physiologischer Seufzer,2 Min. · der schnellste Weg zur Ruhe,breathing,,,2:00,"Doppeltes Einatmen öffnet die Lunge wieder, langes Ausatmen verlangsamt den Herzschlag. Der schnellste bekannte Weg, ruhig zu werden.",,,,calm,,,stress;quick;calm,Atemarbeit;Kurze Neustarts,wind,ocean,,,,,,,
+practice,physiological-sigh,Physiologischer Seufzer,2 Min. · schnell ruhiger,breathing,,,2:00,"Doppeltes Einatmen öffnet die Lunge wieder, langes Ausatmen kann den Herzschlag verlangsamen. Ein schneller Weg, ruhiger zu werden.",,,,calm,,,stress;quick;calm,Atemarbeit;Kurze Neustarts,wind,ocean,,,,,,,
 segment,physiological-sigh,So geht's,,speak,0:00,0:12,,Zweimal durch die Nase einatmen… dann lang und langsam durch den Mund ausatmen.,,,,,,,,,,,,,,,,,
 segment,physiological-sigh,Seufzer,,breathe,0:12,1:51,,,Zweimal ein · lang aus,2+1-0-6,,,,,,,,,,,,,,,
 segment,physiological-sigh,Fertig,,rest,1:51,2:00,,Gut. Das ist der schnellste Weg zurück zur Ruhe.,,,,,,,,,,,,,,,,,

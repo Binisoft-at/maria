@@ -171,7 +171,7 @@ public enum RoutineReport {
         if isIncantation {
             return run.doneCount >= total ? tr("Incantation complete", "Incantation abgeschlossen") : tr("Every moment counts", "Jeder Moment zählt")
         }
-        if run.doneCount >= total { return tr("Morning won!", "Morgen gewonnen!") }
+        if run.doneCount >= total { return tr("Morning routine complete", "Morgenroutine abgeschlossen") }
         if run.doneCount * 2 >= total { return tr("Good start", "Guter Start") }
         return tr("Every step counts", "Jeder Schritt zählt")
     }
@@ -188,7 +188,8 @@ public enum RoutineReport {
         return out
     }
 
-    /// Duration, steps, streak, records, pulse.
+    /// Duration, steps, streak, records, pulse. Plank and cold keep their records; the breath hold is a plain value –
+    /// holding the breath longer is never a goal.
     public static func hardFacts(_ run: RoutineRun, streak: Int, previousBest: RoutineBests, heart: HeartRateSummary?) -> [RoutineFact] {
         var facts = [
             RoutineFact(id: "time", symbol: "clock", title: tr("Time", "Dauer"), value: TimeCode.clock(run.seconds)),
@@ -206,8 +207,7 @@ public enum RoutineReport {
         if let breathing = run.done(.wimHof) {
             facts.append(RoutineFact(id: "breaths", symbol: "wind", title: tr("Breaths", "Atemzüge"), value: "\(breathing.breaths)"))
             if let hold = breathing.holds.max(), hold > 0 {
-                facts.append(RoutineFact(id: "hold", symbol: "timer", title: tr("Longest hold", "Längstes Halten"), value: TimeCode.clock(hold),
-                                         detail: record(hold, previous: previousBest.hold)))
+                facts.append(RoutineFact(id: "hold", symbol: "timer", title: tr("Longest hold", "Längstes Halten"), value: TimeCode.clock(hold)))
             }
         }
         if let heart {
@@ -229,20 +229,20 @@ public enum RoutineReport {
             facts.append(RoutineFact(
                 id: "soft-heart", symbol: "heart.fill",
                 title: tr("Pulse \(heart.start) → \(heart.high) → \(heart.end)", "Puls \(heart.start) → \(heart.high) → \(heart.end)"),
-                detail: tr("Cold and holding drive your pulse up, breathing brings it back down: \(heart.high - heart.end) beats from the peak to the end. The faster the pulse falls after effort, the fitter heart and circulation.",
-                           "Kälte und Halten treiben den Puls hoch, die Atmung holt ihn zurück: \(heart.high - heart.end) Schläge von der Spitze bis zum Ende. Je schneller der Puls nach Belastung sinkt, desto fitter Herz und Kreislauf."),
+                detail: tr("Cold and holding drive your pulse up, breathing brings it back down: \(heart.high - heart.end) beats from the peak to the end. Studies use how fast the pulse falls after effort as a fitness marker – a single reading says little about it.",
+                           "Kälte und Halten treiben den Puls hoch, die Atmung holt ihn zurück: \(heart.high - heart.end) Schläge von der Spitze bis zum Ende. Wie schnell der Puls nach Belastung sinkt, nutzen Studien als Fitnesszeichen – eine einzelne Messung sagt darüber wenig."),
                 source: "Cole 1999 · NEJM"))
         }
         if streak > 0 {
-            let left = habitDays - streak
+            // No countdown: the research average is not a daily target.
             facts.append(RoutineFact(
                 id: "soft-habit", symbol: "flame",
-                title: left > 0 ? tr("Day \(streak) in a row", "Tag \(streak) in Folge") : tr("\(streak) days – it’s a habit now", "\(streak) Tage – jetzt ist es Gewohnheit"),
-                detail: left > 0
-                    ? tr("New habits become automatic after about \(habitDays) days on average – \(left) to go. Missing a single day hardly matters, so just carry on tomorrow.",
-                         "Neue Gewohnheiten laufen im Schnitt nach rund \(habitDays) Tagen automatisch – noch \(left). Ein einzelner verpasster Tag schadet dabei kaum, also morgen einfach weiter.")
-                    : tr("Past the \(habitDays) days after which habits run automatically on average. Your mornings now almost run by themselves.",
-                         "Über die \(habitDays) Tage hinaus, nach denen Gewohnheiten im Schnitt automatisch laufen. Deine Morgen laufen jetzt fast von selbst."),
+                title: streak == 1 ? tr("1 day in a row", "1 Tag in Folge") : tr("\(streak) days in a row", "\(streak) Tage in Folge"),
+                detail: streak < habitDays
+                    ? tr("Habits tend to get easier after about \(habitDays) days on average – with big differences between people. A missed day hardly changes that.",
+                         "Gewohnheiten werden im Schnitt nach rund \(habitDays) Tagen leichter – mit großen Unterschieden zwischen Menschen. Ein ausgelassener Tag ändert daran kaum etwas.")
+                    : tr("Habits tend to get easier after about \(habitDays) days on average – with big differences between people. For many people a habit then runs almost by itself.",
+                         "Gewohnheiten werden im Schnitt nach rund \(habitDays) Tagen leichter – mit großen Unterschieden zwischen Menschen. Für viele läuft eine Gewohnheit dann fast von selbst."),
                 source: "Lally 2010 · Eur J Soc Psychol"))
         }
         return facts
@@ -256,12 +256,12 @@ public enum RoutineReport {
             return RoutineFact(
                 id: "soft-water", symbol: "drop.fill",
                 title: tr("Topped up after the night", "Nach der Nacht aufgefüllt"),
-                detail: tr("Overnight you lose water through breath and skin. Even 1–2 % too little measurably dulls attention, memory and mood – the glass right after waking evens that out.",
-                           "Über Nacht verlierst du Wasser über Atem und Haut. Schon 1–2 % zu wenig dämpfen Aufmerksamkeit, Gedächtnis und Stimmung messbar – das Glas direkt nach dem Aufwachen gleicht das aus."),
+                detail: tr("Overnight you lose water through breath and skin. Even 1–2 % too little measurably dulls attention, memory and mood – the glass after waking can even that out.",
+                           "Über Nacht verlierst du Wasser über Atem und Haut. Schon 1–2 % zu wenig dämpfen Aufmerksamkeit, Gedächtnis und Stimmung messbar – das Glas nach dem Aufwachen kann das ausgleichen."),
                 source: "Ganio 2011 · Armstrong 2012")
         case .cold:
-            var detail = tr("Cold wakes your sympathetic nervous system: noradrenaline and dopamine rise – alert, clear, better mood. In a study with 3,018 people, finishing the shower with 30–90 s of cold led to 29 % fewer sick days.",
-                            "Kälte weckt dein sympathisches Nervensystem: Noradrenalin und Dopamin steigen – wach, klar, bessere Stimmung. In einer Studie mit 3.018 Menschen führten 30–90 s kalt zum Schluss zu 29 % weniger Krankheitstagen.")
+            var detail = tr("Cold wakes your sympathetic nervous system: noradrenaline and dopamine can rise – many people feel more alert and clear afterwards. In a study with 3,018 people, finishing the shower with 30–90 s of cold led to 29 % fewer sick days.",
+                            "Kälte weckt dein sympathisches Nervensystem: Noradrenalin und Dopamin können steigen – viele fühlen sich danach wacher und klarer. In einer Studie mit 3.018 Menschen führten 30–90 s kalt zum Schluss zu 29 % weniger Krankheitstagen.")
             if step.seconds >= 45 {
                 let times = number(step.seconds / 30)
                 detail += tr(" You stayed \(times)× as long as the shortest group.", " Du warst \(times)× so lange drunter wie die kürzeste Gruppe.")
@@ -274,7 +274,7 @@ public enum RoutineReport {
             if step.seconds >= 110 {
                 detail += tr(" With \(clock) you made the recommended two minutes.", " Mit \(clock) hast du die empfohlenen zwei Minuten geschafft.")
             }
-            return RoutineFact(id: "soft-teeth", symbol: "mouth.fill", title: tr("Fresh mouth – healthier heart", "Mund frisch – Herz auch"),
+            return RoutineFact(id: "soft-teeth", symbol: "mouth.fill", title: tr("Fresh mouth", "Mund frisch"),
                                detail: detail, source: "Chang 2020 · Eur J Prev Cardiol")
         case .plank:
             let target = step.target ?? 0
@@ -285,8 +285,8 @@ public enum RoutineReport {
             } else {
                 title = tr("Held \(clock)", "\(clock) gehalten")
             }
-            var detail = tr("Holding under tension (isometric training) lowered blood pressure more than any other kind of exercise in a large meta-analysis: on average −8 / −4 mmHg. Your core keeps spine and posture stable.",
-                            "Halten unter Spannung (isometrisches Training) senkte den Blutdruck in einer großen Meta-Analyse stärker als jede andere Trainingsform: im Schnitt −8 / −4 mmHg. Dein Rumpf stabilisiert dabei Wirbelsäule und Haltung.")
+            var detail = tr("Regular isometric training (holding under tension) lowered blood pressure most over weeks in a large meta-analysis: on average −8 / −4 mmHg. Your core keeps spine and posture stable.",
+                            "Regelmäßiges isometrisches Training (Halten unter Spannung) senkte in einer großen Meta-Analyse den Blutdruck über Wochen am stärksten: im Schnitt −8 / −4 mmHg. Dein Rumpf stabilisiert dabei Wirbelsäule und Haltung.")
             if previousBest.plank > 0, step.seconds > previousBest.plank {
                 let more = TimeCode.clock(step.seconds - previousBest.plank)
                 detail += tr(" New record: +\(more)!", " Neuer Rekord: +\(more)!")
@@ -300,12 +300,9 @@ public enum RoutineReport {
             } else {
                 title = tr("\(step.breaths) deep breaths", "\(step.breaths) tiefe Atemzüge")
             }
-            var detail = tr("Deep, fast breathing blows off CO₂ – that is why you can hold your breath so long afterwards. Adrenaline rises for a while; in a study, trained people showed a far weaker inflammatory response.",
-                            "Tiefes, schnelles Atmen senkt das CO₂ im Blut – darum kannst du danach so lange die Luft anhalten. Adrenalin steigt für kurze Zeit; in einer Studie zeigten Geübte eine deutlich schwächere Entzündungsreaktion.")
-            if step.holds.count >= 2, let first = step.holds.first, let last = step.holds.last, last - first >= 1 {
-                let more = Int((last - first).rounded())
-                detail += tr(" From round 1 to \(step.holds.count) you held \(more) s longer.", " Von Runde 1 bis \(step.holds.count) hast du \(more) s länger gehalten.")
-            }
+            // No round-to-round gain and no record: a longer hold is never the goal.
+            let detail = tr("Deep, fast breathing lowers CO₂, which makes holding easier afterwards. Hold only as long as it feels comfortable. Adrenaline rises for a while; in a study, trained people showed a far weaker inflammatory response.",
+                            "Tiefes, schnelles Atmen senkt das CO₂ im Blut, dadurch fällt das Anhalten danach leichter. Halte nur so lange, wie es angenehm ist. Adrenalin steigt für kurze Zeit; in einer Studie zeigten Geübte eine deutlich schwächere Entzündungsreaktion.")
             return RoutineFact(id: "soft-breathing", symbol: "wind", title: title, detail: detail, source: "Kox 2014 · PNAS")
         case .prayer:
             return RoutineFact(

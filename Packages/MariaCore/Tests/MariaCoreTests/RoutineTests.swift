@@ -403,9 +403,23 @@ final class RoutineTests: XCTestCase {
         XCTAssertEqual(byID["cold"]?.detail, "Best 2:00")
         XCTAssertEqual(byID["breaths"]?.value, "90")
         XCTAssertEqual(byID["hold"]?.value, "1:35")
-        XCTAssertEqual(byID["hold"]?.detail, "First time")
+        XCTAssertEqual(byID["hold"]?.detail, "", "the breath hold is a plain value – never a record")
         XCTAssertNil(byID["pulse"], "no pulse without the watch")
         XCTAssertEqual(RoutineReport.headline(run), "Good start")
+
+        // Even a longer hold than ever before is no record (plank and cold keep theirs).
+        let longer = RoutineReport.hardFacts(run, streak: 1, previousBest: RoutineBests(plank: 0, cold: 0, hold: 60), heart: nil)
+        XCTAssertEqual(longer.first { $0.id == "hold" }?.detail, "")
+        XCTAssertFalse(longer.contains { $0.detail.contains("record") && $0.id == "hold" })
+    }
+
+    func testHeadlineIsCalm() {
+        var complete = run
+        complete.steps[2].status = .done
+        XCTAssertEqual(RoutineReport.headline(complete), "Morning routine complete")
+        AppLanguage.chosen = .de
+        XCTAssertEqual(RoutineReport.headline(complete), "Morgenroutine abgeschlossen")
+        XCTAssertEqual(RoutineReport.headline(run), "Guter Start", "partial runs keep their headline")
     }
 
     func testSoftFactsUseYourNumbers() throws {
@@ -428,16 +442,20 @@ final class RoutineTests: XCTestCase {
         XCTAssertTrue(plank.detail.contains("New record: +0:30!"), plank.detail)
         let breathing = try XCTUnwrap(byID["soft-breathing"])
         XCTAssertEqual(breathing.title, "90 breaths · longest hold 1:35")
-        XCTAssertTrue(breathing.detail.contains("35 s longer"), breathing.detail)
+        XCTAssertFalse(breathing.detail.contains("longer"), "no round-to-round gain for the breath hold: \(breathing.detail)")
+        XCTAssertTrue(breathing.detail.contains("as long as it feels comfortable"), breathing.detail)
         XCTAssertEqual(byID["soft-heart"]?.title, "Pulse 62 → 128 → 70")
-        XCTAssertEqual(byID["soft-habit"]?.title, "Day 12 in a row")
-        XCTAssertTrue(byID["soft-habit"]?.detail.contains("54 to go") ?? false)
+        XCTAssertEqual(byID["soft-habit"]?.title, "12 days in a row")
+        let habit = byID["soft-habit"]?.detail ?? ""
+        XCTAssertTrue(habit.contains("66 days"), habit)
+        XCTAssertFalse(habit.contains("to go"), "no countdown to a research average: \(habit)")
         XCTAssertTrue(facts.allSatisfy { !$0.source.isEmpty }, "every soft fact names its research")
 
         AppLanguage.chosen = .de
         let german = RoutineReport.softFacts(run, streak: 70, previousBest: RoutineBests(), heart: nil)
         XCTAssertEqual(german.first { $0.id == "soft-plank" }?.title, "5:30 gehalten – 110 % deines Ziels")
-        XCTAssertEqual(german.first { $0.id == "soft-habit" }?.title, "70 Tage – jetzt ist es Gewohnheit")
+        XCTAssertEqual(german.first { $0.id == "soft-habit" }?.title, "70 Tage in Folge")
+        XCTAssertEqual(RoutineReport.softFacts(run, streak: 1, previousBest: RoutineBests(), heart: nil).first { $0.id == "soft-habit" }?.title, "1 Tag in Folge")
         XCTAssertEqual(RoutineReport.number(2.5), "2,5")
     }
 

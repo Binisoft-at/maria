@@ -55,13 +55,13 @@ final class HeartRateTests: XCTestCase {
         XCTAssertNil(SessionCoach.advice(heartRate: up, moodAfter: 3, activating: true).practiceID, "a higher pulse is expected then")
 
         // A heavy mood comes first, whatever the pulse did.
-        XCTAssertEqual(SessionCoach.advice(heartRate: calm, moodAfter: Mood.heavy.rawValue).practiceID, "physiological-sigh")
+        XCTAssertEqual(SessionCoach.advice(heartRate: calm, moodAfter: Mood.heavy.rawValue).practiceID, "cyclic-sighing")
         XCTAssertFalse(SessionCoach.advice(heartRate: nil, moodAfter: 0).detail.isEmpty)
     }
 
     func testAdvicePracticesExistInTheSeed() {
         let ids = Set(MariaCSV.parse(SeedLibrary.csv).bundle.practices.map(\.id))
-        for id in ["physiological-sigh", "coherent-breathing", "relax-478"] {
+        for id in ["cyclic-sighing", "coherent-breathing", "relax-478"] {
             XCTAssertTrue(ids.contains(id), id)
         }
     }
