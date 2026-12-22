@@ -78,6 +78,14 @@ struct RoutineEditorView: View {
     @State private var pendingDelete: [String] = []
     /// Weekday chips grow with the text size.
     @ScaledMetric(relativeTo: .footnote) private var dayChipHeight: CGFloat = 34
+    #if os(iOS)
+    /// "Reorder": the steps show drag handles.
+    @State private var editMode: EditMode = .inactive
+    #endif
+    #if DEBUG
+    /// Screenshot mode: the editor opens in reorder mode.
+    static var debugReorder = false
+    #endif
 
     var body: some View {
         Form {
@@ -129,6 +137,37 @@ struct RoutineEditorView: View {
             draft.adoptStore()
         }
         .onDisappear { draft.saveNow() }
+        #if os(iOS)
+        .environment(\.editMode, $editMode)
+        #endif
+        #if os(iOS) && DEBUG
+        .onAppear { if Self.debugReorder { editMode = .active } }
+        #endif
+    }
+
+    /// Reordering on iPhone and iPad: drag handles on every step.
+    private var isReordering: Bool {
+        #if os(iOS)
+        return editMode.isEditing
+        #else
+        return false
+        #endif
+    }
+
+    private func toggleReorder() {
+        #if os(iOS)
+        withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+        Haptics.play(.selection)
+        #endif
+    }
+
+    /// "Move up" / "Move down" in a step's menu – reordering without dragging.
+    private func move(_ id: String, by offset: Int) {
+        guard let i = draft.routine.steps.firstIndex(where: { $0.id == id }) else { return }
+        let j = i + offset
+        guard draft.routine.steps.indices.contains(j) else { return }
+        withAnimation { draft.routine.steps.swapAt(i, j) }
+        Haptics.play(.selection)
     }
 
     // MARK: Steps
@@ -154,11 +193,24 @@ struct RoutineEditorView: View {
                 .accessibilityElement(children: .combine)
             }
             ForEach(draft.routine.steps) { step in
+                let position = draft.routine.steps.firstIndex { $0.id == step.id } ?? 0
+                let count = draft.routine.steps.count
                 stepRow(step)
+                    .deleteDisabled(isReordering)
                     .contextMenu {
                         Button { toggle(step.id) } label: {
                             Label { Text(verbatim: step.isEnabled ? tr("Turn off", "Ausschalten") : tr("Turn on", "Einschalten")) } icon: {
                                 Image(systemName: step.isEnabled ? "circle" : "checkmark.circle")
+                            }
+                        }
+                        if position > 0 {
+                            Button { move(step.id, by: -1) } label: {
+                                Label { Text(verbatim: tr("Move up", "Nach oben")) } icon: { Image(systemName: "arrow.up") }
+                            }
+                        }
+                        if position < count - 1 {
+                            Button { move(step.id, by: 1) } label: {
+                                Label { Text(verbatim: tr("Move down", "Nach unten")) } icon: { Image(systemName: "arrow.down") }
                             }
                         }
                         Button { duplicate(step) } label: {
@@ -173,6 +225,16 @@ struct RoutineEditorView: View {
             .onDelete { offsets in
                 delete(ids: offsets.map { draft.routine.steps[$0].id })
             }
+            #if os(iOS)
+            // Reordering, easy to find: drag handles on every step.
+            if draft.routine.steps.count > 1 {
+                Button { toggleReorder() } label: {
+                    Label {
+                        Text(verbatim: isReordering ? tr("Done reordering", "Reihenfolge fertig") : tr("Change order", "Reihenfolge ändern"))
+                    } icon: { Image(systemName: isReordering ? "checkmark" : "arrow.up.arrow.down") }
+                }
+            }
+            #endif
             Menu {
                 ForEach(RoutineStepKind.allCases) { kind in
                     Button { add(kind) } label: {
@@ -193,14 +255,27 @@ struct RoutineEditorView: View {
                 Text(verbatim: "≈ " + TimeCode.minutes(RoutineStore.shared.resolved(draft.routine).estimatedSeconds))
                     .monospacedDigit()
                 #if os(iOS)
-                EditButton()
-                    .font(.footnote.weight(.semibold))
-                    .textCase(nil)
+                if draft.routine.steps.count > 1 {
+                    Button { toggleReorder() } label: {
+                        Label {
+                            Text(verbatim: isReordering ? tr("Done", "Fertig") : tr("Reorder", "Reihenfolge"))
+                        } icon: { Image(systemName: isReordering ? "checkmark" : "arrow.up.arrow.down") }
+                            .font(.footnote.weight(.semibold))
+                            .textCase(nil)
+                    }
+                    .buttonStyle(.borderless)
                     .padding(.leading, 6)
+                }
                 #endif
             }
         } footer: {
-            Text(verbatim: tr("Tap the circle to turn a step off for now. Drag to reorder.", "Tipp auf den Kreis, um einen Schritt vorerst auszuschalten. Ziehen zum Sortieren."))
+            #if os(iOS)
+            Text(verbatim: tr("Tap the circle to turn a step off for now. To change the order, tap “Reorder” and drag the handles – or touch and hold a step.",
+                              "Tipp auf den Kreis, um einen Schritt vorerst auszuschalten. Für die Reihenfolge tipp auf „Reihenfolge“ und zieh an den Griffen – oder halte einen Schritt gedrückt."))
+            #else
+            Text(verbatim: tr("Click the circle to turn a step off for now. Drag a step to change the order – or use Move up and Move down in its menu.",
+                              "Klick auf den Kreis, um einen Schritt vorerst auszuschalten. Zieh einen Schritt, um die Reihenfolge zu ändern – oder nutze Nach oben und Nach unten in seinem Menü."))
+            #endif
         }
     }
 

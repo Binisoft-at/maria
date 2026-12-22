@@ -425,9 +425,12 @@ public enum RoutinePhrases {
                     let cues = RoutineCues.timer(target: target, every: step.cueEvery, autoFinish: step.autoFinish, limit: target + 300)
                     items += cues.compactMap(\.text).map { RoutineSpeech.item($0) }
                 }
+                // The time left and the counted last seconds (iPhone and Mac).
+                items += RoutineCountdown.phrases(for: step).map { RoutineSpeech.item($0) }
             case .challenge:
                 items += RoutineCues.challenge(target: step.seconds, every: step.cueEvery, limit: step.seconds + 600)
                     .compactMap(\.text).map { RoutineSpeech.item($0) }
+                items += RoutineCountdown.phrases(for: step).map { RoutineSpeech.item($0) }
             case .breathing:
                 items += WimHofPlan(step.breathing).phrases.map { RoutineSpeech.item($0) }
             case .prayer:

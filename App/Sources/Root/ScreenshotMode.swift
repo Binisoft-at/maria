@@ -124,6 +124,45 @@ enum ScreenshotMode {
             RoutineStore.shared.save(routine)
             app.startRoutine(context: context)
             try? await Task.sleep(nanoseconds: 1_200_000_000)
+        case "routine-shower-final":
+            // The cold shower's last seconds: counted out loud, the edge flaring once a second, the digits warm.
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if let run = app.routine, let shower = run.steps.first(where: { $0.id == "cold-shower" }) {
+                let target = Double(RoutineRunModel.rememberedTarget(for: shower))
+                run.debugJump(to: shower.id, elapsed: max(1, target - 6.95))
+                run.debugFreeze()
+            }
+        case "routine-done":
+            // A step clearly ends: "Done!", its time, one line about it and what comes next.
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            app.routine?.debugShowDone(stepID: "plank", elapsed: 312)
+        case "routine-undo":
+            // Just went on with a tap: "Undo" on the next step for a few seconds.
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            app.routine?.debugShowUndo(from: "cold-shower", elapsed: 120)
+        case "routine-overview":
+            // The steps of the run: back to a finished one, the ones ahead reordered for this run.
+            fillDemoRoutine()
+            app.startRoutine(context: context)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            if let run = app.routine {
+                run.debugJump(to: "teeth", elapsed: 34)
+                run.moveUpcoming(from: IndexSet(integer: 1), to: 0)
+                run.debugFreeze()
+                run.isOverviewShown = true
+            }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+        case "routine-editor-reorder":
+            // "Reorder" in the editor: drag handles on every step.
+            fillDemoRoutine()
+            RoutineEditorView.debugReorder = true
+            app.sheet = .routineEditor
         #if os(iOS)
         case "widgets", "widgets-live":
             fillDemoRoutine()

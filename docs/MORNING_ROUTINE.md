@@ -20,6 +20,33 @@ Studien dazu.
 Jeder Schritt lässt sich ausschalten, umbenennen, verschieben und einstellen; neue Schritte kommen aus denselben sechs
 Arten (Abhaken, Timer, Challenge, Wim-Hof-Atmung, Gebet, Audio & Affirmationen).
 
+## Ablauf-Bildschirm (iPhone und Mac)
+
+- **Die Uhr in der Mitte, so groß wie die Breite es zulässt** (`SessionHeroDigits`): schwere, runde Ziffern mit
+  Farbverlauf und Schatten. Darüber der Schritt mit Zustand (Bereit · Zurück dabei · Läuft · Pausiert · Erledigt),
+  darunter genau eine Hauptaktion.
+- **Keine Kreise, Ringe oder Orbs in der Mitte.** Alle Bewegung sitzt im Leuchten am Bildschirmrand
+  (`MariaEdgeGlow` in `Shared/Theme/VividPalette.swift`, watch-tauglich): es wächst mit dem Fortschritt nach innen,
+  atmet bei Wim Hof mit (ein = nach innen, aus = zurück), flackert in den letzten 10 Sekunden einmal pro Sekunde
+  und dreht seine Farben, solange die Routine läuft (in der Pause steht es). Mit „Bewegung reduzieren“: ein ruhiger
+  Verlauf, der den Fortschritt trotzdem zeigt.
+- **Farbwelten je Schritt** (`VividPalette`): Kälte eisig Cyan → Blau → Violett, Plank Feuer Orange → Magenta → Gold,
+  Atmung Türkis → Grün → Limette, Gebet Morgenrot → Bernstein → Lavendel, Abhaken Minze → Himmelblau; dahinter ein
+  langsam ziehendes 4×4-Mesh.
+- **Restzeit ohne Hinschauen** (`RoutineCountdown` in MariaCore, getestet): der Bildschirm bleibt die ganze Routine
+  an (auch pausiert); gesprochen „Noch 1 Minute“, „Noch 30 Sekunden“, „Noch 10 Sekunden“, dann „Fünf … Eins“ auf die
+  Sekunde und am Ziel eine eigene Glocke. Alle 10 Sekunden ein leises Ticken. Ohne Stimme tragen Ticken, hellere
+  Töne für die letzten Sekunden, die Schlussglocke und Haptik die Zeit.
+- **Jeder Schritt beginnt und endet klar:** Bereit (Name groß, „Starten“, bei Timern 3-2-1), am Ende ein kurzer
+  Moment „Geschafft!“ mit Zeit und Ergebnis (Rekord, Runden) und „Als Nächstes: …“, dann ist der nächste Schritt
+  bereit. Der erste Schritt startet von selbst, spätere zeitgesteuerte Schritte mit einem Tipp.
+- **Alles bleibt erreichbar:** „Zurück“ jederzeit (im Erledigt-Moment öffnet es den Schritt wieder), nach „Weiter“
+  6 Sekunden „Rückgängig“, und ein Tipp auf einen erledigten Schritt im Streifen oder in „Schritte“ springt zurück –
+  mit seiner Zeit („Weitermachen“ oder „Von vorn“). Ein Schritt, zu dem man nur geschaut hat, behält mit
+  „Lassen wie es war“ sein Ergebnis; Journal und Übersicht zählen jeden Schritt genau einmal.
+- **Reihenfolge ändern:** im Editor „Reihenfolge“ (Ziehgriffe) oder „Nach oben/unten“ im Kontextmenü; während einer
+  Routine unter „Schritte“ die kommenden Schritte ziehen – optional „Diese Reihenfolge auch nächstes Mal“.
+
 ## Speicher und Sync (kein CloudKit-Schema)
 
 - Die Routine ist JSON (`Routine` in `MariaCore/Routine.swift`, jedes Feld mit Standardwert beim Lesen).

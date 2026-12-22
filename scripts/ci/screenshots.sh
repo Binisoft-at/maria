@@ -130,6 +130,11 @@ for appearance in light dark; do
   shoot "31-routine-leftout-$appearance" 5 routine-leftout
   shoot "32-widgets-$appearance" 4 widgets
   shoot "33-widgets-live-$appearance" 4 widgets-live
+  shoot "34-routine-shower-final-$appearance" 5 routine-shower-final
+  shoot "35-routine-done-$appearance" 5 routine-done
+  shoot "36-routine-undo-$appearance" 5 routine-undo
+  shoot "37-routine-overview-$appearance" 5 routine-overview
+  shoot "38-routine-editor-reorder-$appearance" 4 routine-editor-reorder
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

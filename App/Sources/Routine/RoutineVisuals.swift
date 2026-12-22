@@ -1,8 +1,8 @@
 import SwiftUI
 import MariaCore
 
-// The looks of the morning routine: a palette per effect, the plank's colour stages and fire, its dial,
-// the timer ring and the strip of steps.
+// The looks of the morning routine: a palette per effect (editor), the sky and the glow along the screen's edge
+// while it runs, the plank's fire and the strip of steps.
 
 extension RoutineEffect {
     /// The sky behind a step.
@@ -24,65 +24,200 @@ extension RoutineHSB {
     var color: Color { Color(hue: hue, saturation: saturation, brightness: brightness) }
 }
 
-/// The plank's background: grey and still at the start, a little more colour every 10 seconds, a bigger change
-/// every 30 seconds, a new look every fifth of the target – and past it, fire that grows.
-struct ChallengeBackdrop: View {
-    let elapsed: TimeInterval
-    let target: TimeInterval
-    var animated = true
+
+// MARK: - The sky and the edge glow
+
+/// Everything behind a running step: the step's colours drifting as a mesh, a veil that keeps the clock and the
+/// controls readable, the plank's fire past its goal – and the glow along the screen's edge that carries all motion.
+/// Nothing moves in the middle: the clock is the centre.
+struct RoutineSky: View {
+    let model: RoutineRunModel
+
+    var body: some View {
+        let palette = Self.palette(of: model)
+        ZStack {
+            VividBackdrop(palette: palette, animated: !model.isPaused && model.phase == .running,
+                          energy: model.phase == .finished ? 0.35 : 0.6)
+                .id(palette)
+                .transition(.opacity)
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.42), location: 0),
+                    .init(color: .black.opacity(0.14), location: 0.3),
+                    .init(color: .black.opacity(0.2), location: 0.62),
+                    .init(color: .black.opacity(0.58), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            if model.phase == .running {
+                RoutineFireLeaf(model: model)
+                RoutineGlowLeaf(model: model, palette: palette)
+                    .id(palette)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 1.1), value: palette)
+        .accessibilityHidden(true)
+    }
+
+    /// The step's colour world; sunrise for the summary.
+    static func palette(of model: RoutineRunModel) -> VividPalette {
+        if model.phase == .finished { return .sunrise }
+        return model.currentStep?.vividPalette ?? .sunrise
+    }
+}
+
+/// Past the plank's goal, fire rises from the bottom edge – a band at the bottom only, at 20 frames a second.
+private struct RoutineFireLeaf: View {
+    let model: RoutineRunModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let stage = ChallengeStage.at(elapsed, target: target)
-        // The mesh and the fire drift slowly: 20 frames are smooth enough and leave the GPU room.
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !animated || reduceMotion || scenePhase != .active)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            ZStack {
-                mesh(stage, time: t)
-                    .id(stage.tens)
-                    .transition(.opacity)
-                glow(stage, time: t)
-                if stage.fire > 0 {
-                    FireView(intensity: stage.fire, time: t)
-                        .transition(.opacity)
+        let burning = model.stepState == .running && model.currentStep?.kind == .challenge
+        let fire = burning ? ChallengeStage.at(model.stepElapsed, target: Double(model.target)).fire : 0
+        if fire > 0 && !reduceMotion {
+            GeometryReader { geo in
+                TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: model.isPaused || scenePhase != .active)) { context in
+                    FireView(intensity: fire, time: context.date.timeIntervalSinceReferenceDate)
                 }
+                .frame(height: geo.size.height * 0.34)
+                .frame(maxHeight: .infinity, alignment: .bottom)
             }
-            .animation(.easeInOut(duration: 1.8), value: stage.tens)
+            .ignoresSafeArea()
+            .transition(.opacity)
         }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+    }
+}
+
+/// The edge glow of the current moment, in its own 30 fps timeline: it grows inward with the step's progress,
+/// swells with each breath, flares once a second in the last ten seconds and once more when a step is done; its
+/// colours turn around the frame while the routine runs and stand still while paused. With Reduce Motion it is a
+/// still gradient that still shows the progress (redrawn once a second).
+struct RoutineGlowLeaf: View {
+    let model: RoutineRunModel
+    let palette: VividPalette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isLuminanceReduced) private var luminanceReduced
+
+    var body: some View {
+        let still = reduceMotion || model.isPaused || scenePhase != .active || luminanceReduced
+        if still {
+            glow(at: Date(), seconds: model.stepElapsed, smooth: false)
+        } else {
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { context in
+                glow(at: context.date, seconds: model.stepSeconds(at: context.date), smooth: true)
+            }
+        }
     }
 
-    private func mesh(_ stage: ChallengeStage, time: Double) -> some View {
-        let a = stage.primary.color
-        let b = stage.secondary.color
-        // Still at first, livelier with every stage.
-        let energy = 0.12 + 0.88 * min(1, stage.heat)
-        let t = time * (0.08 + 0.32 * energy)
-        let k = 0.04 + 0.14 * energy
-        func p(_ x: Double, _ y: Double) -> SIMD2<Float> { SIMD2(Float(x), Float(y)) }
-        let points: [SIMD2<Float>] = [
-            p(0, 0), p(0.5 + k * sin(t * 0.9), 0), p(1, 0),
-            p(0, 0.45 + k * cos(t * 0.7)), p(0.5 + 1.4 * k * sin(t), 0.5 + 1.2 * k * cos(t * 1.3)), p(1, 0.5 + k * sin(t * 0.8)),
-            p(0, 1), p(0.5 + k * cos(t * 1.1), 1), p(1, 1),
-        ]
-        let colors: [Color] = [
-            b.mix(with: .black, by: 0.35), a.mix(with: b, by: 0.55), b.mix(with: .black, by: 0.25),
-            a.mix(with: b, by: 0.3), a, a.mix(with: b, by: 0.4),
-            b, a.mix(with: b, by: 0.2), b.mix(with: .black, by: 0.15),
-        ]
-        return MeshGradient(width: 3, height: 3, points: points, colors: colors, smoothsColors: true)
+    private func glow(at date: Date, seconds: TimeInterval, smooth: Bool) -> some View {
+        let level = Self.level(model, at: date, seconds: seconds, smooth: smooth)
+        // Degrees: a full turn of the colours in about half a minute; frozen while paused, still with Reduce Motion.
+        let phase = reduceMotion ? 0 : model.routineSeconds(at: date) * 12
+        return MariaEdgeGlow(palette: palette, reach: level.reach, intensity: level.intensity, phase: phase,
+                             cornerRadius: Self.cornerRadius, layers: Self.layers)
     }
 
-    private func glow(_ stage: ChallengeStage, time: Double) -> some View {
-        let heat = min(1, stage.heat)
-        let pulse = 0.85 + 0.15 * sin(time * (1.2 + 1.6 * heat))
-        return RadialGradient(
-            colors: [stage.primary.color.opacity((0.08 + 0.42 * heat) * pulse), .clear],
-            center: UnitPoint(x: 0.5, y: 1.05), startRadius: 10, endRadius: 520
-        )
-        .blendMode(.screen)
+    /// The display's corner radius – the glow follows the screen's own edge.
+    @MainActor static var cornerRadius: CGFloat {
+        #if os(iOS)
+        return UIDevice.current.userInterfaceIdiom == .pad ? 22 : 54
+        #else
+        return 14
+        #endif
+    }
+
+    static var layers: Int { 14 }
+
+    /// How far in the glow reaches (0 … 1) and how bright it is.
+    @MainActor
+    static func level(_ model: RoutineRunModel, at date: Date, seconds: TimeInterval, smooth: Bool) -> (reach: Double, intensity: Double) {
+        guard model.phase == .running, let step = model.currentStep else { return (0.1, 0.7) }
+        let t = date.timeIntervalSinceReferenceDate
+        var progress = 0.0
+        var swell = 0.0
+        var flare = 0.0
+        var intensity = 0.85
+        switch model.stepState {
+        case .ready:
+            progress = model.stepProgress ?? 0
+            swell = smooth ? 0.05 * (1 + sin(t * 2 * .pi / 6)) : 0
+            intensity = 0.7
+        case .countdown:
+            // 3 · 2 · 1: a flare inward with each number.
+            if smooth, let left = model.countdownLeft(at: date) {
+                let within = left - left.rounded(.down)
+                flare = max(0, (within - 0.5) / 0.5)
+            } else {
+                flare = 0.3
+            }
+            intensity = 0.95
+        case .done:
+            progress = 1
+            if smooth, let at = model.doneMoment?.at {
+                flare = max(0, 1 - date.timeIntervalSince(at) / 1.4)
+            } else {
+                flare = 0.4
+            }
+            intensity = 1
+        case .running:
+            switch step.kind {
+            case .timer, .challenge:
+                let target = Double(max(1, model.target))
+                progress = min(1, seconds / target)
+                let left = target - seconds
+                if left > 0 && left <= Double(RoutineCountdown.finalStretch) {
+                    // The last ten seconds: a flare once a second, on the second.
+                    let within = seconds - seconds.rounded(.down)
+                    flare = smooth ? max(0, 1 - within * 2.2) : 0.5
+                    intensity = 1
+                } else if left <= 0 {
+                    // Past the goal it burns: a quicker throb.
+                    swell = smooth ? 0.16 + 0.12 * sin(t * 2 * .pi / 1.6) : 0.2
+                    intensity = 1
+                }
+            case .breathing:
+                progress = model.stepProgress ?? 0
+                swell = smooth ? breathSwell(model, at: date, t: t) : 0.3
+                if case .retention? = model.currentBlock { intensity = 0.6 }
+            case .check, .prayer, .audio:
+                progress = model.stepProgress ?? 0
+                swell = smooth ? 0.07 * (1 + sin(t * 2 * .pi / 7)) : 0
+            }
+        }
+        let reach = 0.05 + 0.26 * progress + 0.42 * swell + 0.32 * flare
+        return (min(1, reach), intensity)
+    }
+
+    /// In with the breath, out with the breath.
+    @MainActor
+    private static func breathSwell(_ model: RoutineRunModel, at date: Date, t: TimeInterval) -> Double {
+        switch model.currentBlock {
+        case .breaths?:
+            guard let breath = model.wimHofBreath(at: date) else { return 0.08 }
+            return 0.85 * max(0, min(1, (breath.scale - 0.55) / 0.45))
+        case .retention?:
+            // Holding: almost still – a very slow throb.
+            return 0.05 + 0.03 * sin(t * 2 * .pi / 8)
+        case .recovery?:
+            let scale = recoveryScale(elapsed: model.blockSeconds(at: date), duration: model.blockDuration ?? 20)
+            return 0.85 * max(0, min(1, (scale - 0.55) / 0.45))
+        case .rest?:
+            return 0.2 + 0.12 * sin(t * 2 * .pi / 5)
+        case nil:
+            return 0
+        }
+    }
+
+    /// The recovery breath: in for 2.5 s, held, let go for 2.5 s (0.55 … 1).
+    static func recoveryScale(elapsed: TimeInterval, duration: TimeInterval) -> Double {
+        let breath = WimHofPlan.recoveryBreath
+        if elapsed < breath { return 0.55 + 0.45 * elapsed / breath }
+        if elapsed > duration - breath { return 1 - 0.45 * min(1, (elapsed - (duration - breath)) / breath) }
+        return 1
     }
 }
 
@@ -148,139 +283,70 @@ struct FireView: View {
     }
 }
 
-/// A dial of 10-second ticks: one lights up every 10 seconds, every third is longer (30 s). Past the target a
-/// second lap glows in fire colours.
-struct ChallengeDial: View {
-    let elapsed: TimeInterval
-    let target: TimeInterval
-    var size: CGFloat = 270
+// MARK: - The strip of steps
 
-    var body: some View {
-        let segments = max(6, min(120, Int((target / 10).rounded())))
-        let lit = Int(elapsed / 10)
-        let overtime = max(0, Int((elapsed - target) / 10))
-        let isOvertime = elapsed >= target
-        let partial = (elapsed.truncatingRemainder(dividingBy: 10)) / 10
-        ZStack {
-            ForEach(0..<segments, id: \.self) { i in
-                let isHalf = (i + 1) % 3 == 0
-                let glows = isOvertime && i < overtime
-                Capsule()
-                    .fill(tickColor(i, lit: lit, overtime: overtime, isOvertime: isOvertime, segments: segments, partial: partial))
-                    .frame(width: isHalf ? 4.5 : 3, height: isHalf ? 20 : 12)
-                    // Only the ticks of the fire lap glow – no shadow pass for the others.
-                    .shadow(color: glows ? Color.orange.opacity(0.9) : .clear, radius: glows ? 5 : 0)
-                    .offset(y: -size / 2 + 14)
-                    .rotationEffect(.degrees(Double(i) / Double(segments) * 360))
-            }
-        }
-        .frame(width: size, height: size)
-        .animation(.easeInOut(duration: 0.6), value: lit)
-        .accessibilityHidden(true)
-    }
-
-    private func tickColor(_ i: Int, lit: Int, overtime: Int, isOvertime: Bool, segments: Int, partial: Double) -> Color {
-        if isOvertime {
-            if i < overtime { return Color(hue: 0.1 - 0.08 * Double(i) / Double(segments), saturation: 0.9, brightness: 1) }
-            if i == overtime { return Color.orange.opacity(0.35 + 0.6 * partial) }
-            return .white.opacity(0.85)
-        }
-        if i < lit { return .white }
-        if i == lit { return .white.opacity(0.2 + 0.5 * partial) }
-        return .white.opacity(0.16)
-    }
-}
-
-/// Countdown ring of a timer; past the target (without auto-finish) it shows the time on top.
-struct RoutineTimerRing: View {
-    let elapsed: TimeInterval
-    let target: TimeInterval
-    var tint: Color
-    var size: CGFloat = 260
-
-    var body: some View {
-        let progress = min(1, elapsed / max(1, target))
-        let isOver = elapsed >= target
-        // `elapsed` changes once a second: the ring glides from one second to the next.
-        ZStack {
-            Circle()
-                .stroke(.white.opacity(0.14), lineWidth: 12)
-            Circle()
-                .trim(from: 0, to: progress)
-                .stroke(
-                    AngularGradient(colors: [tint.opacity(0.55), .white], center: .center, startAngle: .degrees(0), endAngle: .degrees(360 * max(0.01, progress))),
-                    style: StrokeStyle(lineWidth: 12, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-                .shadow(color: tint.opacity(0.6), radius: 12)
-                .animation(.linear(duration: 1), value: progress)
-            VStack(spacing: 4) {
-                if isOver {
-                    Text(verbatim: "+" + TimeCode.clock(elapsed - target))
-                        .sessionTimer(64, weight: .light, maxScale: 1.15)
-                        .contentTransition(.numericText())
-                    Text(verbatim: tr("past the goal", "über dem Ziel"))
-                        .font(.subheadline)
-                        .opacity(0.75)
-                } else {
-                    Text(verbatim: TimeCode.clock((target - elapsed).rounded(.up)))
-                        .sessionTimer(72, weight: .thin, maxScale: 1.15)
-                        .contentTransition(.numericText(countsDown: true))
-                    Text(verbatim: tr("of \(TimeCode.clock(target))", "von \(TimeCode.clock(target))"))
-                        .font(.subheadline)
-                        .opacity(0.7)
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .padding(.horizontal, 24)
-        }
-        .frame(width: size, height: size)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The steps of the routine as a row of capsules: done, skipped, the current one filling up, the ones to come.
+/// The steps of the routine as a row of colour bars: each done step glows in its own colours, the current one fills
+/// up, skipped ones are faint, the ones to come wait in white. A finished step (or one left half-way) can be tapped
+/// to go back to it.
 struct RoutineStepStrip: View {
     let steps: [RoutineStep]
     let currentIndex: Int
     let statuses: [RoutineStepResult.Status?]
     let progress: Double?
+    var canJump: (Int) -> Bool = { _ in false }
+    var onJump: (Int) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 5) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { i, step in
-                VStack(spacing: 6) {
-                    Image(systemName: step.symbol)
-                        .font(.system(size: 11, weight: .semibold))
-                        .opacity(i == currentIndex ? 1 : (i < currentIndex ? 0.7 : 0.4))
-                        .frame(height: 14)
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.white.opacity(background(i)))
-                            if i == currentIndex {
-                                Capsule()
-                                    .fill(.white)
-                                    .frame(width: max(5, geo.size.width * (progress ?? 0.12)))
-                                    .animation(.linear(duration: 1), value: progress)
-                            }
-                        }
-                    }
-                    .frame(height: 4)
+                let jumps = canJump(i)
+                Button {
+                    onJump(i)
+                } label: {
+                    item(step, index: i)
                 }
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.plain)
+                .disabled(!jumps)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: label(step, index: i)))
+                .accessibilityHint(jumps ? Text(verbatim: tr("Goes back to this step", "Geht zu diesem Schritt zurück")) : Text(verbatim: ""))
             }
         }
     }
 
-    private func background(_ i: Int) -> Double {
-        switch statuses.indices.contains(i) ? statuses[i] : nil {
-        case .done?: return 0.95
-        case .skipped?: return 0.3
-        case nil: return i == currentIndex ? 0.25 : 0.14
+    private func item(_ step: RoutineStep, index i: Int) -> some View {
+        let palette = step.vividPalette
+        let status = statuses.indices.contains(i) ? statuses[i] : nil
+        let isCurrent = i == currentIndex
+        return VStack(spacing: 6) {
+            Image(systemName: step.symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(isCurrent || status == .done ? AnyShapeStyle(palette.ribbon) : AnyShapeStyle(Color.white))
+                .opacity(isCurrent ? 1 : (status == nil ? 0.45 : 0.85))
+                .frame(height: 14)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(status == nil ? (isCurrent ? 0.22 : 0.14) : 0.08))
+                    switch status {
+                    case .done?:
+                        Capsule().fill(palette.ribbon)
+                    case .skipped?:
+                        Capsule().fill(palette.ribbon).opacity(0.3)
+                    case nil:
+                        if isCurrent {
+                            Capsule()
+                                .fill(palette.ribbon)
+                                .frame(width: max(6, geo.size.width * (progress ?? 0.12)))
+                                .animation(.linear(duration: 1), value: progress)
+                        }
+                    }
+                }
+            }
+            .frame(height: isCurrent ? 6 : 4)
         }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 30)
+        .contentShape(Rectangle())
     }
 
     private func label(_ step: RoutineStep, index i: Int) -> String {
@@ -291,37 +357,5 @@ struct RoutineStepStrip: View {
         case nil: state = i == currentIndex ? tr("now", "jetzt") : tr("to come", "kommt noch")
         }
         return "\(step.displayTitle), \(state)"
-    }
-}
-
-/// A slow glow around a step's symbol while you tick it off.
-struct RoutinePulse: View {
-    let symbol: String
-    var tint: Color
-    var size: CGFloat = 190
-    var animated = true
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-
-    var body: some View {
-        // A five-second swell: 15 frames are plenty. Still with Reduce Motion and in the background.
-        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !animated || reduceMotion || scenePhase != .active)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let pulse = 0.9 + 0.08 * sin(t * 2 * .pi / 5)
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [tint.opacity(0.55), .clear], center: .center, startRadius: 0, endRadius: size * 0.6))
-                    .scaleEffect(pulse * 1.12)
-                Circle()
-                    .fill(.white.opacity(0.1))
-                    .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1.2))
-                    .scaleEffect(pulse * 0.78)
-                Image(systemName: symbol)
-                    .font(.system(size: size * 0.3, weight: .light))
-                    .symbolRenderingMode(.hierarchical)
-            }
-            .frame(width: size, height: size)
-        }
-        .accessibilityHidden(true)
     }
 }

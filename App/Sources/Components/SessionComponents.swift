@@ -387,3 +387,63 @@ struct SessionActionBar<Content: View>: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+// MARK: - The big clock
+
+/// The clock of a session screen at its largest: heavy rounded digits as wide as the space allows, filled with a
+/// gradient and lifted by a soft shadow, so they read on any colour. The digits roll as they change. They don't
+/// follow Dynamic Type – they already fill the width; VoiceOver reads `accessibilityText`.
+struct SessionHeroDigits: View {
+    let text: String
+    /// The longest text this clock shows during the step (e.g. "10:00") – keeps the size steady while it counts.
+    var template: String = ""
+    var colors: [Color] = [.white]
+    /// A coloured halo around the digits.
+    var glow: Color = .clear
+    var countsDown = true
+    var maxSize: CGFloat = 320
+    var accessibilityText: String = ""
+
+    var body: some View {
+        GeometryReader { geo in
+            let characters = CGFloat(max(3, max(text.count, template.count)))
+            // A rounded heavy digit is about 0.62 of the type size wide.
+            let byWidth = geo.size.width / (characters * 0.62)
+            let size = max(24, min(maxSize, geo.size.height * 0.92, byWidth))
+            Text(verbatim: text)
+                .font(.system(size: size, weight: .heavy, design: .rounded).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.2)
+                .foregroundStyle(LinearGradient(colors: colors.isEmpty ? [.white] : colors, startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.32), radius: 14, y: 6)
+                .shadow(color: glow.opacity(0.5), radius: 26)
+                .contentTransition(.numericText(countsDown: countsDown))
+                .animation(.snappy(duration: 0.35), value: text)
+                .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: accessibilityText.isEmpty ? text : accessibilityText))
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// A quiet glass capsule with a symbol and a title – Skip, Start over, the steps – under the primary control.
+struct SessionCapsuleButton: View {
+    let title: String
+    let symbol: String
+    var tint: Color?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label { Text(verbatim: title) } icon: { Image(systemName: symbol) }
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .tint(tint)
+    }
+}
