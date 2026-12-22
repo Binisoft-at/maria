@@ -25,7 +25,7 @@ jobs:
     name: iPhone screenshots
     if: inputs.targets != 'watch'
     runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -47,7 +47,7 @@ jobs:
     name: Watch screenshots
     if: inputs.targets != 'iphone'
     runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
