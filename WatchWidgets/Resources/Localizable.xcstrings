@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Breathe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmen"
+          }
+        }
+      }
+    },
+    "Mindful Minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtsame Minuten"
+          }
+        }
+      }
+    },
+    "Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine"
+          }
+        }
+      }
+    },
+    "One tap to a quiet minute of breath." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tippen zu einer ruhigen Minute Atem."
+          }
+        }
+      }
+    },
+    "Today's minutes, your goal and your streak." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Minuten von heute, dein Ziel und deine Serie."
+          }
+        }
+      }
+    },
+    "Your streak and whether the morning is won." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Serie und ob der Morgen gewonnen ist."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

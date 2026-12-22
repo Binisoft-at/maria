@@ -1,0 +1,86 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Breathe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atmen"
+          }
+        }
+      }
+    },
+    "Mindful Minutes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtsame Minuten"
+          }
+        }
+      }
+    },
+    "Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine"
+          }
+        }
+      }
+    },
+    "Opens Maria's breathing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Atmung in Maria."
+          }
+        }
+      }
+    },
+    "Start Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine starten"
+          }
+        }
+      }
+    },
+    "Starts your morning routine in Maria." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet deine Morgenroutine in Maria."
+          }
+        }
+      }
+    },
+    "Today's minutes, your goal and your streak." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Minuten von heute, dein Ziel und deine Serie."
+          }
+        }
+      }
+    },
+    "Your streak and whether the morning is won – one tap starts it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Serie und ob der Morgen gewonnen ist – ein Tippen startet sie."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

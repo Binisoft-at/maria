@@ -9,6 +9,10 @@ on:
         description: "Embed the Apple Watch app in the iOS build"
         type: boolean
         default: true
+      include_widgets:
+        description: "Embed the widget extensions (widgets, Live Activity, Controls, complications)"
+        type: boolean
+        default: true
 
 concurrency:
   group: testflight-${{ github.ref }}
@@ -59,6 +63,7 @@ jobs:
       - name: Generate project
         env:
           INCLUDE_WATCH: ${{ github.event_name != 'workflow_dispatch' || inputs.include_watch }}
+          INCLUDE_WIDGETS: ${{ github.event_name != 'workflow_dispatch' || inputs.include_widgets }}
         run: scripts/ci/generate.sh
       - name: Archive & upload
         env:
