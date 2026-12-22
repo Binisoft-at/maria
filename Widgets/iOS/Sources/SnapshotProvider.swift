@@ -25,12 +25,12 @@ struct SnapshotProvider: TimelineProvider {
         completion(entry(snapshot, at: now))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (WidgetKit.Timeline<SnapshotEntry>) -> Void) {
         let now = Date()
         let snapshot = WidgetSnapshotStore.read() ?? WidgetSnapshot()
         snapshot.adoptLanguageInExtension()
         let entries = WidgetSchedule.dates(from: now, snapshot: snapshot).map { entry(snapshot, at: $0) }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        completion(WidgetKit.Timeline(entries: entries, policy: .atEnd))
     }
 
     private func entry(_ snapshot: WidgetSnapshot, at date: Date) -> SnapshotEntry {
