@@ -102,14 +102,24 @@ struct LibraryView: View {
             if results.isEmpty && !practices.isEmpty {
                 if search.isEmpty {
                     // Only filters are active: say so and offer the way out.
-                    ContentUnavailableView {
-                        Label { Text(verbatim: tr("Nothing matches these filters", "Nichts passt zu diesen Filtern")) } icon: { Image(systemName: "line.3.horizontal.decrease.circle") }
-                    } actions: {
+                    BuddyEmptyState(title: tr("Nothing matches these filters", "Nichts passt zu diesen Filtern"),
+                                    message: tr("You can clear the filters and choose again.", "Du kannst die Filter zurücksetzen und neu wählen."),
+                                    pose: .explaining) {
                         Button(String(localized: "Clear filters")) { clearFilters() }
-                            .buttonStyle(.glassProminent)
+                            .buttonStyle(.primaryAction)
                     }
                 } else {
-                    ContentUnavailableView.search(text: search)
+                    BuddyEmptyState(title: tr("No results for “\(search)”", "Keine Treffer für „\(search)“"),
+                                    message: tr("Try another word – or pick a session that suits you today.",
+                                                "Versuch ein anderes Wort – oder wähle eine Sitzung, die heute zu dir passt."),
+                                    pose: .explaining) {
+                        // Back to the shelves: every session, nothing typed.
+                        Button(tr("Choose a session", "Sitzung auswählen")) {
+                            searchText = ""
+                            search = ""
+                        }
+                        .buttonStyle(.primaryAction)
+                    }
                 }
             }
         }
@@ -140,52 +150,45 @@ struct LibraryView: View {
 
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    if let name = app.libraryCollectionFilter {
-                        FilterChip(title: name, symbol: "xmark.circle.fill", isOn: true, tint: Palette.dusk.middle) {
-                            app.libraryCollectionFilter = nil
-                        }
-                    }
-                    FilterChip(title: String(localized: "Favorites"), symbol: "heart", isOn: favoritesOnly, tint: .pink) { favoritesOnly.toggle() }
-                    Menu {
-                        Picker("Length", selection: $bucket) {
-                            ForEach(DurationBucket.allCases) { Text($0.title).tag($0) }
-                        }
-                    } label: {
-                        Label(bucket == .any ? String(localized: "Length") : bucket.title, systemImage: "clock")
-                            .font(.subheadline)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
-                            .foregroundStyle(bucket == .any ? Color.primary : Color.white)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(bucket == .any ? .regular.interactive() : .regular.tint(.teal).interactive(), in: .capsule)
-                    if !allTags.isEmpty {
-                        Menu {
-                            Button("All tags") { tag = nil }
-                            ForEach(allTags, id: \.self) { t in Button("#\(t)") { tag = t } }
-                        } label: {
-                            Label(tag.map { "#\($0)" } ?? String(localized: "Tags"), systemImage: "number")
-                                .font(.subheadline)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .foregroundStyle(tag == nil ? Color.primary : Color.white)
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(tag == nil ? .regular.interactive() : .regular.tint(.indigo).interactive(), in: .capsule)
-                    }
-                    ForEach(availableKinds) { kind in
-                        FilterChip(title: kind.pluralTitle, symbol: kind.symbol, isOn: kinds.contains(kind), tint: kind.tint) {
-                            if kinds.contains(kind) { kinds.remove(kind) } else { kinds.insert(kind) }
-                            Haptics.play(.selection)
-                        }
+            HStack(spacing: Gap.xs) {
+                if let name = app.libraryCollectionFilter {
+                    FilterChip(title: name, symbol: "xmark.circle.fill", isOn: true, tint: Palette.dusk.middle) {
+                        app.libraryCollectionFilter = nil
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 8)
+                FilterChip(title: String(localized: "Favorites"), symbol: "heart", isOn: favoritesOnly, tint: .pink) { favoritesOnly.toggle() }
+                Menu {
+                    Picker("Length", selection: $bucket) {
+                        ForEach(DurationBucket.allCases) { Text($0.title).tag($0) }
+                    }
+                } label: {
+                    MenuChipLabel(title: bucket == .any ? String(localized: "Length") : bucket.title, symbol: "clock", isOn: bucket != .any)
+                }
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .accessibilityAddTraits(bucket != .any ? .isSelected : [])
+                if !allTags.isEmpty {
+                    Menu {
+                        Button("All tags") { tag = nil }
+                        ForEach(allTags, id: \.self) { t in Button("#\(t)") { tag = t } }
+                    } label: {
+                        MenuChipLabel(title: tag.map { "#\($0)" } ?? String(localized: "Tags"), symbol: "number", isOn: tag != nil)
+                    }
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .accessibilityAddTraits(tag != nil ? .isSelected : [])
+                }
+                ForEach(availableKinds) { kind in
+                    FilterChip(title: kind.pluralTitle, symbol: kind.symbol, isOn: kinds.contains(kind), tint: kind.tint) {
+                        if kinds.contains(kind) { kinds.remove(kind) } else { kinds.insert(kind) }
+                        Haptics.play(.selection)
+                    }
+                }
             }
+            .padding(.horizontal, Gap.page)
+            .padding(.vertical, Gap.xxs)
         }
+        .background(Tone.background)
     }
 
     // MARK: Browse
@@ -269,7 +272,7 @@ struct LibraryView: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
-        .background(alignment: .top) { AmbientAura(palette: .dusk, height: 360) }
+        .pageBackground()
     }
 
     /// "For hard moments": the anchors, a swipe away – "See all" opens "How are you right now?".
@@ -279,7 +282,7 @@ struct LibraryView: View {
         if !visible.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(title: tr("For hard moments", "Für schwere Momente"),
-                              subtitle: tr("Pick what’s going on – Maria plays what helps", "Wähl, was los ist – Maria spielt, was hilft"),
+                              subtitle: tr("Pick what’s going on – Maria suggests what may fit", "Wähl, was los ist – Maria schlägt vor, was passen könnte"),
                               actionTitle: String(localized: "See all")) {
                     app.libraryPath.append(LibraryRoute.anchors)
                 }
@@ -312,7 +315,10 @@ struct LibraryView: View {
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: 14) {
                         if !group.title.isEmpty {
-                            Text(group.title).font(.displayTitle2)
+                            Text(group.title)
+                                .font(.title2.weight(.semibold))
+                                .foregroundStyle(Tone.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
                         }
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 14)], spacing: 14) {
                             ForEach(group.items) { practice in
@@ -331,6 +337,7 @@ struct LibraryView: View {
             .padding(.top, 8)
             .padding(.bottom, 120)
         }
+        .pageBackground()
     }
 
     private var collectionShelf: some View {
@@ -345,13 +352,15 @@ struct LibraryView: View {
                             HStack(spacing: 8) {
                                 Image(systemName: collection.symbol)
                                 Text(collection.name).font(.subheadline.weight(.semibold))
-                                Text("\(collection.practiceList.count)").font(.caption).foregroundStyle(.secondary)
+                                Text("\(collection.practiceList.count)").font(.caption).foregroundStyle(Tone.textSecondary)
                             }
+                            .foregroundStyle(Tone.onSubtle)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
+                            .background(Capsule().fill(Tone.subtleSurface))
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .glassEffect(.regular.tint(collection.palette.middle.opacity(0.25)).interactive(), in: .capsule)
                         .contextMenu {
                             Button(role: .destructive) {
                                 LibraryService.remove(collection, in: context)
@@ -405,10 +414,13 @@ struct LibraryView: View {
                             .tint(practice.palette.middle)
                         }
                         .contextMenu { PracticeContextMenu(practice: practice) }
+                        .listRowBackground(Tone.surface)
                     }
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .pageBackground()
         .selectionMode(isSelecting)
     }
 
@@ -537,12 +549,14 @@ struct PracticeKindView: View {
             .padding(.top, 8)
             .padding(.bottom, 120)
         }
+        .pageBackground()
         .navigationTitle(kind.pluralTitle)
         .overlay {
             if items.isEmpty {
-                ContentUnavailableView {
-                    Label { Text(verbatim: tr("Nothing here yet", "Hier ist noch nichts")) } icon: { Image(systemName: kind.symbol) }
-                }
+                BuddyEmptyState(title: tr("Nothing here yet", "Hier ist noch nichts"),
+                                message: tr("When you add or restore practices of this kind, they appear here.",
+                                            "Wenn du Übungen dieser Art hinzufügst oder wiederherstellst, erscheinen sie hier."),
+                                pose: .explaining)
             }
         }
     }
@@ -557,61 +571,92 @@ struct SearchView: View {
     /// The field; `query` follows it once typing pauses.
     @State private var text = ""
     @State private var query = ""
+    /// How many journal entries match `query` – counted by the store, so "no results" never hides journal hits.
+    @State private var journalHits: JournalHits?
+    /// Screenshot runs prefill the field once (Debug only).
+    @State private var didPrefill = false
+
+    private struct JournalHits: Equatable {
+        var query: String
+        var count: Int
+    }
 
     var body: some View {
+        let rituals: [RitualMatch] = query.isEmpty ? [] : matchingRituals
+        let matchingPractices: [Practice] = query.isEmpty ? [] : practices.filter { $0.matches(search: query) }
+        let matchingSituations: [Situation] = query.isEmpty ? [] : situations.filter {
+            !$0.isHidden && ($0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query))
+        }
+        // Shown once the journal count for this very query is in – no flash while it is counted.
+        let noResults = !query.isEmpty && rituals.isEmpty && matchingPractices.isEmpty && matchingSituations.isEmpty
+            && journalHits == JournalHits(query: query, count: 0)
         List {
             if query.isEmpty {
                 Section("Try") {
                     ForEach([String(localized: "sleep"), String(localized: "break"), String(localized: "breath"), String(localized: "anger"), String(localized: "morning"), String(localized: "prayer")], id: \.self) { s in
                         Button { text = s } label: { Label(s.capitalized, systemImage: "magnifyingglass") }
+                            .listRowBackground(Tone.surface)
                     }
                 }
             } else {
-                let rituals = matchingRituals
                 if !rituals.isEmpty {
                     Section {
                         ForEach(rituals) { ritual in
                             Button { app.startRoutine(context: context, id: ritual.id) } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: ritual.symbol)
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(Tone.accentText)
                                         .frame(width: 28)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(verbatim: ritual.title).foregroundStyle(.primary)
-                                        Text(verbatim: ritual.detail).font(.caption).foregroundStyle(.secondary)
+                                        Text(verbatim: ritual.title).foregroundStyle(Tone.textPrimary)
+                                        Text(verbatim: ritual.detail).font(.caption).foregroundStyle(Tone.textSecondary)
                                     }
                                     Spacer(minLength: 4)
                                     Image(systemName: "play.circle.fill")
                                         .font(.title3)
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(Tone.accentText)
                                         .accessibilityHidden(true)
                                 }
                             }
                             .accessibilityHint(Text(verbatim: tr("Starts it", "Startet es")))
+                            .listRowBackground(Tone.surface)
                         }
                     } header: {
                         Text(verbatim: tr("Rituals", "Rituale"))
                     }
                 }
-                let matchingPractices = practices.filter { $0.matches(search: query) }
                 if !matchingPractices.isEmpty {
                     Section("Practices") {
                         ForEach(matchingPractices) { p in
                             NavigationLink(value: p) { PracticeRow(practice: p) }
                                 .contextMenu { PracticeContextMenu(practice: p) }
+                                .listRowBackground(Tone.surface)
                         }
                     }
                 }
-                let matchingSituations = situations.filter { !$0.isHidden && ($0.title.localizedCaseInsensitiveContains(query) || $0.detail.localizedCaseInsensitiveContains(query)) }
                 if !matchingSituations.isEmpty {
                     Section("Anchors") {
                         ForEach(matchingSituations) { s in
-                            NavigationLink(value: s) { Label(s.title, systemImage: s.symbol) }
+                            NavigationLink(value: s) { Label(s.title, systemImage: s.symbol).foregroundStyle(Tone.textPrimary) }
+                                .listRowBackground(Tone.surface)
                         }
                     }
                 }
                 // The journal is searched by the store (newest 20), not by loading every session.
                 JournalMatches(query: query)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .pageBackground()
+        .overlay {
+            if noResults {
+                BuddyEmptyState(title: tr("No results for “\(query)”", "Keine Treffer für „\(query)“"),
+                                message: tr("Try another word – or pick a session that suits you today.",
+                                            "Versuch ein anderes Wort – oder wähle eine Sitzung, die heute zu dir passt."),
+                                pose: .explaining) {
+                    Button(tr("Choose a session", "Sitzung auswählen")) { app.tab = .library }
+                        .buttonStyle(.primaryAction)
+                }
             }
         }
         .navigationTitle("Search")
@@ -623,6 +668,24 @@ struct SearchView: View {
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             if query != trimmed { query = trimmed }
         }
+        .task(id: query) {
+            guard !query.isEmpty else { return }
+            let q = query
+            let descriptor = FetchDescriptor<SessionLog>(
+                predicate: #Predicate<SessionLog> { $0.title.localizedStandardContains(q) || $0.note.localizedStandardContains(q) })
+            let count = (try? context.fetchCount(descriptor)) ?? 0
+            journalHits = JournalHits(query: q, count: count)
+        }
+        #if DEBUG
+        .onAppear {
+            // Screenshot runs: `-MariaSearchQuery <text>` opens the search with that text typed.
+            guard !didPrefill else { return }
+            didPrefill = true
+            if let prefill = UserDefaults.standard.string(forKey: "MariaSearchQuery"), !prefill.isEmpty {
+                text = prefill
+            }
+        }
+        #endif
         .navigationDestination(for: Practice.self) { PracticeDetailView(practice: $0) }
         .navigationDestination(for: Situation.self) { SituationDetailView(situation: $0) }
     }
@@ -673,11 +736,36 @@ private struct JournalMatches: View {
         if !logs.isEmpty {
             Section("Journal") {
                 ForEach(logs) { log in
-                    Button { app.sheet = .logEntry(log) } label: { LogRow(log: log) }
+                    // Tone text: the row's primary text in textPrimary, its `.secondary` lines derive from it.
+                    Button { app.sheet = .logEntry(log) } label: { LogRow(log: log).foregroundStyle(Tone.textPrimary) }
                         .buttonStyle(.plain)
+                        .listRowBackground(Tone.surface)
                 }
             }
         }
+    }
+}
+
+/// The label of a filter menu in the filter bar, drawn like a filter chip: a solid capsule, the action colour once a
+/// value is chosen. Chosen also shows as a check mark and the value in words – never the colour alone.
+private struct MenuChipLabel: View {
+    let title: String
+    let symbol: String
+    let isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: isOn ? "checkmark" : symbol)
+            Text(verbatim: title)
+        }
+        .font(.subheadline.weight(isOn ? .semibold : .regular))
+        .foregroundStyle(isOn ? Tone.actionForeground : Tone.onSubtle)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Capsule().fill(isOn ? Tone.actionFill : Tone.subtleSurface))
+        // 44 pt to tap, though the capsule looks slimmer.
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
     }
 }
 

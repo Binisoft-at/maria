@@ -30,21 +30,7 @@ struct BreatheSetupView: View {
                     breathHero
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
                         ForEach(BreathPattern.presets) { preset in
-                            Button {
-                                lastPattern = preset.pattern.notation
-                                Haptics.play(.selection)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Image(systemName: preset.symbol).font(.title3)
-                                    Text(preset.name).font(.displayTitle3)
-                                    Text(preset.purpose).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                    Text(preset.pattern.summary).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-                                .padding(14)
-                            }
-                            .buttonStyle(.plain)
-                            .glassEffect(pattern == preset.pattern ? .regular.tint(Palette.ocean.middle.opacity(0.35)).interactive() : .regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            presetTile(preset, isSelected: pattern == preset.pattern)
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
@@ -60,22 +46,24 @@ struct BreatheSetupView: View {
                             Button("Use", action: useCustomPattern)
                                 .disabled(BreathPattern(string: customText) == nil)
                         }
-                        Picker("Version", selection: $quick.animation(.snappy)) {
+                        Picker("Version", selection: $quick.animation(Pace.ui)) {
                             Text("Quick").tag(true)
                             Text("Guided").tag(false)
                         }
                         .pickerStyle(.segmented)
                         Text(quick ? BreathingOptions.Mode.quick.detail : String(localized: "Arrive, breathe, settle – with a short opening and closing."))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Tone.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Stepper(value: $cycles, in: 1...200) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(cycles) cycles")
                                     .font(.headline.monospacedDigit())
+                                    .foregroundStyle(Tone.textPrimary)
                                     .contentTransition(.numericText())
                                 Text("Breathing \(TimeCode.short(Double(cycles) * pattern.cycleDuration)) · in total \(TimeCode.short(spec.duration))")
                                     .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Tone.textSecondary)
                             }
                         }
                         Picker("Background", selection: $soundscapeRaw) {
@@ -83,12 +71,13 @@ struct BreatheSetupView: View {
                         }
                         BreathVoiceControl()
                     }
-                    .padding(18)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .surfaceCard()
                 }
                 .padding(20)
             }
             .scrollIndicators(.hidden)
+            .pageBackground()
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif
@@ -97,12 +86,9 @@ struct BreatheSetupView: View {
                     Label { Text(verbatim: tr("Start · \(TimeCode.short(spec.duration))", "Starten · \(TimeCode.short(spec.duration))")) } icon: {
                         Image(systemName: "play.fill")
                     }
-                        .font(.headline)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
                 }
-                .buttonStyle(.glassProminent)
-                .tint(Palette.ocean.middle)
+                .buttonStyle(.primaryAction)
                 .keyboardShortcut(.defaultAction)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
@@ -121,6 +107,45 @@ struct BreatheSetupView: View {
                 }
             }
         }
+    }
+
+    /// One rhythm to pick: a calm card; the chosen one has an outline in the action colour and a check mark
+    /// (and is announced as selected) – never the colour alone.
+    private func presetTile(_ preset: NamedBreathPattern, isSelected: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
+        return Button {
+            lastPattern = preset.pattern.notation
+            Haptics.play(.selection)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .top) {
+                    Image(systemName: preset.symbol)
+                        .font(.title3)
+                        .foregroundStyle(Tone.accentText)
+                    Spacer(minLength: Gap.xxs)
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(Tone.actionFill)
+                            .accessibilityHidden(true)
+                    }
+                }
+                Text(preset.name).font(.headline).foregroundStyle(Tone.textPrimary)
+                Text(preset.purpose).font(.caption).foregroundStyle(Tone.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(preset.pattern.summary).font(.caption2.monospacedDigit()).foregroundStyle(Tone.textSecondary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
+            .surfaceCard(padding: Gap.m)
+            .overlay {
+                shape
+                    .strokeBorder(Tone.actionFill, lineWidth: 2)
+                    .opacity(isSelected ? 1 : 0)
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func useCustomPattern() {
@@ -142,7 +167,7 @@ struct BreatheSetupView: View {
                 BreathPreview(pattern: pattern)
                     .frame(height: 190)
                 Text(presetName)
-                    .displayFont(28)
+                    .font(.title2.weight(.semibold))
                     .contentTransition(.opacity)
                 Text(pattern.summary)
                     .font(.footnote.weight(.medium).monospacedDigit())
@@ -151,10 +176,10 @@ struct BreatheSetupView: View {
             .foregroundStyle(.white)
             .padding(.vertical, 22)
         }
-        .frame(height: 320)
-        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .frame(minHeight: 320)
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .shadow(color: Palette.ocean.top.opacity(0.25), radius: 20, y: 10)
-        .animation(.easeInOut(duration: 0.35), value: pattern)
+        .animation(Pace.ui, value: pattern)
         .accessibilityElement(children: .combine)
     }
 
@@ -191,7 +216,7 @@ struct BreathPreview: View {
             BreathOrb(scale: state.orbScale, palette: .ocean, size: 180)
                 .overlay {
                     Text(state.phase.title)
-                        .font(.display(20, weight: .medium))
+                        .font(.title3.weight(.medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(.white)
@@ -221,12 +246,17 @@ struct TimerSetupView: View {
                             .font(.system(size: 72, weight: .thin, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
-                        Text("minutes").foregroundStyle(.secondary)
+                        Text("minutes").foregroundStyle(Tone.textSecondary)
                         Slider(value: $minutes, in: 1...90, step: 1)
-                        // Six chips don't fit an iPhone SE or mini row: scroll there instead of squeezing the numbers.
+                        // Six chips rarely fit one iPhone row: two rows of three there, a scroll row only as the last
+                        // resort – never squeezed numbers.
                         ViewThatFits(in: .horizontal) {
-                            minuteChips
-                            ScrollView(.horizontal, showsIndicators: false) { minuteChips }
+                            minuteChips(Self.chipMinutes)
+                            VStack(spacing: Gap.xs) {
+                                minuteChips(Array(Self.chipMinutes.prefix(3)))
+                                minuteChips(Array(Self.chipMinutes.suffix(3)))
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) { minuteChips(Self.chipMinutes) }
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -255,6 +285,8 @@ struct TimerSetupView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .navigationTitle("Silent Timer")
             .inlineNavigationTitle()
             .toolbar {
@@ -264,11 +296,13 @@ struct TimerSetupView: View {
         }
     }
 
-    private var minuteChips: some View {
+    private static let chipMinutes = [5, 10, 15, 20, 30, 45]
+
+    private func minuteChips(_ values: [Int]) -> some View {
         HStack {
-            ForEach([5, 10, 15, 20, 30, 45], id: \.self) { m in
-                Button("\(m)") { withAnimation { minutes = Double(m) } }
-                    .buttonStyle(.glass)
+            ForEach(values, id: \.self) { m in
+                Button("\(m)") { withAnimation(Pace.ui) { minutes = Double(m) } }
+                    .buttonStyle(.secondaryAction)
             }
         }
     }

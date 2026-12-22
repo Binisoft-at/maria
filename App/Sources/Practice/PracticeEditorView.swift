@@ -24,6 +24,24 @@ struct PracticeEditorView: View {
     @State private var originalTags: String
     @State private var originalCollections: Set<String>
     @State private var confirmDiscard = false
+    /// A save is under way or done – a second tap on Save must not save (or insert) twice.
+    @State private var isSaving = false
+    /// The last save didn't reach the store: the sheet stays open with the entry and offers to try again.
+    @State private var saveFailed = false
+    /// Whether the failed save was "Save & play" – trying again does the same.
+    @State private var retryPlays = false
+    /// The new practice once it is in the context – a second attempt reuses it instead of inserting another.
+    @State private var draft: Practice?
+    /// What the practice looked like before the first attempt wrote to it, so Discard after a failed save
+    /// really leaves it as it was.
+    @State private var undo: SaveUndo?
+
+    private struct SaveUndo {
+        let spec: PracticeSpec
+        let priority: Int
+        let userEdited: Bool
+        let collections: [PracticeCollection]?
+    }
 
     init(practice: Practice?, initialKind: PracticeKind) {
         self.practice = practice
@@ -192,7 +210,7 @@ struct PracticeEditorView: View {
                             #if os(iOS)
                             .keyboardType(.numbersAndPunctuation)
                             #endif
-                            .foregroundStyle(TimeCode.parse(newCueTimeText) == nil ? Color.orange : Color.primary)
+                            .foregroundStyle(TimeCode.parse(newCueTimeText) == nil ? Tone.warningText : Tone.textPrimary)
                         TextField("Reminder to speak", text: $newCueText)
                         Button {
                             // An unreadable time no longer silently becomes 1:00 – the button waits for a valid one.
@@ -245,21 +263,26 @@ struct PracticeEditorView: View {
                 EditorWarnings(spec: spec)
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
+            .safeAreaInset(edge: .bottom) {
+                if saveFailed { saveFailedNote }
+            }
             .navigationTitle(practice == nil ? "New \(spec.kind.title)" : "Edit")
             .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
-                        if hasChanges { confirmDiscard = true } else { dismiss() }
+                        if hasChanges || saveFailed { confirmDiscard = true } else { dismiss() }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(spec.title.trimmingCharacters(in: .whitespaces).isEmpty || spec.segments.isEmpty)
+                        .disabled(!canSave)
                 }
                 ToolbarItem(placement: .secondaryAction) {
                     Button { save(thenPlay: true) } label: { Label("Save & play", systemImage: "play") }
-                        .disabled(spec.title.trimmingCharacters(in: .whitespaces).isEmpty || spec.segments.isEmpty)
+                        .disabled(!canSave)
                 }
             }
             .sheet(item: $editingSegment) { segment in
@@ -271,13 +294,48 @@ struct PracticeEditorView: View {
                     spec.segments.removeAll { $0.id == segment.id }
                 }
             }
-            // A swipe down must not silently throw away an edited practice.
-            .interactiveDismissDisabled(hasChanges)
+            // A swipe down must not silently throw away an edited practice (or one whose save failed).
+            .interactiveDismissDisabled(hasChanges || saveFailed || isSaving)
             .confirmationDialog(tr("Discard your changes?", "Änderungen verwerfen?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button(tr("Discard changes", "Änderungen verwerfen"), role: .destructive) { dismiss() }
+                Button(tr("Discard changes", "Änderungen verwerfen"), role: .destructive) {
+                    undoFailedSave()
+                    dismiss()
+                }
                 Button(tr("Keep editing", "Weiter bearbeiten"), role: .cancel) {}
             }
         }
+    }
+
+    private var canSave: Bool {
+        !isSaving && !spec.title.trimmingCharacters(in: .whitespaces).isEmpty && !spec.segments.isEmpty
+    }
+
+    /// Shown under the form when the store refused the save: what happened, that nothing is lost, and the retry.
+    private var saveFailedNote: some View {
+        VStack(alignment: .leading, spacing: Gap.s) {
+            Label {
+                Text(verbatim: tr("Saving didn't work. Your entry is still here.", "Das Speichern hat nicht geklappt. Deine Eingabe ist noch da."))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Tone.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Tone.errorText)
+            }
+            Button {
+                save(thenPlay: retryPlays)
+            } label: {
+                Text(verbatim: tr("Save again", "Erneut speichern"))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.primaryAction)
+            .disabled(!canSave)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surfaceCard(padding: Gap.m)
+        .padding(.horizontal, Gap.page)
+        .padding(.bottom, Gap.xs)
+        .transition(.opacity)
     }
 
     private var currentSpec: PracticeSpec {
@@ -322,6 +380,21 @@ struct PracticeEditorView: View {
         }
     }
 
+    /// Discard after a failed save: take back what that attempt wrote into the context (nothing reached the store).
+    private func undoFailedSave() {
+        if let draft {
+            context.delete(draft)
+            self.draft = nil
+        }
+        if let practice, let undo {
+            practice.apply(undo.spec)
+            practice.priority = undo.priority
+            practice.userEdited = undo.userEdited
+            practice.collections = undo.collections
+            self.undo = nil
+        }
+    }
+
     private func addSegment(_ kind: SegmentKind) {
         var segment = Segment(kind: kind, title: kind.title, duration: kind == .activity ? 300 : 60)
         if kind == .breathe { segment.breath = .coherent }
@@ -331,20 +404,42 @@ struct PracticeEditorView: View {
     }
 
     private func save(thenPlay: Bool = false) {
+        // One save at a time; after a successful one the sheet is on its way out.
+        guard !isSaving else { return }
+        isSaving = true
         let final = currentSpec
         let target: Practice
         if let practice {
+            if undo == nil {
+                undo = SaveUndo(spec: practice.spec, priority: practice.priority, userEdited: practice.userEdited, collections: practice.collections)
+            }
             practice.apply(final)
             practice.priority = final.priority
             practice.userEdited = true
             target = practice
+        } else if let draft {
+            // A failed attempt already inserted it: update that one.
+            draft.apply(final)
+            draft.priority = final.priority
+            target = draft
         } else {
             target = Practice(spec: final, source: .custom)
             context.insert(target)
+            draft = target
         }
         let hidden = (target.collections ?? []).filter(\.isHidden)
         target.collections = collections.filter { !$0.isHidden && selectedCollections.contains($0.name) } + hidden
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            // Keep the sheet and everything typed; say so in words and offer the retry.
+            retryPlays = thenPlay
+            withAnimation(Pace.ui) { saveFailed = true }
+            isSaving = false
+            AccessibilityNotification.Announcement(tr("Saving didn't work. Your entry is still here.", "Das Speichern hat nicht geklappt. Deine Eingabe ist noch da.")).post()
+            return
+        }
+        saveFailed = false
         app.show(practice == nil ? String(localized: "Created “\(final.title)”") : String(localized: "Saved"))
         dismiss()
         if thenPlay {
@@ -421,7 +516,7 @@ struct SegmentEditorView: View {
                         Spacer()
                         Text("≈ \(Int(spokenEstimate.rounded())) s spoken")
                             .font(.caption)
-                            .foregroundStyle(spokenEstimate > segment.duration ? Color.orange : Color.secondary)
+                            .foregroundStyle(spokenEstimate > segment.duration ? Tone.warningText : Tone.textSecondary)
                     }
                     TextField("On-screen caption (not spoken)", text: $segment.caption, axis: .vertical)
                         .lineLimit(1...4)
@@ -441,7 +536,7 @@ struct SegmentEditorView: View {
                                         segment.breath = preset.pattern
                                         breathText = preset.pattern.notation
                                     }
-                                    .buttonStyle(.glass)
+                                    .buttonStyle(.secondaryAction)
                                 }
                             }
                         }
@@ -480,6 +575,8 @@ struct SegmentEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .navigationTitle(segment.title.isEmpty ? String(localized: "Segment") : segment.title)
             .inlineNavigationTitle()
             .interactiveDismissDisabled(segment != original)
@@ -516,6 +613,8 @@ struct CollectionEditorView: View {
                 Section("Symbol") { SymbolPicker(symbol: $symbol) }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .navigationTitle("New Collection")
             .inlineNavigationTitle()
             .toolbar {
@@ -550,7 +649,7 @@ private struct EditorWarnings: View {
         if !warnings.isEmpty {
             Section("Check") {
                 ForEach(warnings, id: \.message) { w in
-                    Label(w.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                    Label(w.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Tone.warningText)
                 }
             }
         }
