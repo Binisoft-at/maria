@@ -122,18 +122,22 @@ final class PlayerModel: Identifiable {
     /// A breathing practice (its kind, or a breathing part) – the end dialog adds what to do when dizzy.
     var isBreathingPractice: Bool { baseSpec.kind == .breathing || hasBreathing }
     /// Fast exhales or long holds (kapalabhati, Wim Hof-like breathing): the arrival shows a safety line above Start.
-    var needsSafetyLine: Bool { Self.needsSafetyLine(baseSpec) }
+    var needsSafetyLine: Bool { Self.safetyLineNeeded(for: baseSpec) }
+    /// The practice's own safety notes (who should skip it) – "Read safety notes" on the arrival opens them.
+    var safetyNotes: [PracticeNote] { baseSpec.notes.filter { Self.isSafetyNote($0) } }
+
+    /// A note titled "Safety" / "Sicherheit" (also "Safety and research").
+    static func isSafetyNote(_ note: PracticeNote) -> Bool {
+        let title = note.title.lowercased()
+        return title.contains("safety") || title.contains("sicherheit")
+    }
 
     /// A breathing practice with a safety note ("Safety" / "Sicherheit" – the seed gives kapalabhati one), or a breath
     /// pattern with long holds (15 s or more) or very fast breaths (a whole cycle under 2.5 s).
-    static func needsSafetyLine(_ spec: PracticeSpec) -> Bool {
+    static func safetyLineNeeded(for spec: PracticeSpec) -> Bool {
         let breathe = spec.segments.filter { $0.kind == .breathe }
         guard spec.kind == .breathing || !breathe.isEmpty else { return false }
-        let hasSafetyNote = spec.notes.contains { note in
-            let title = note.title.lowercased()
-            return title.contains("safety") || title.contains("sicherheit")
-        }
-        if hasSafetyNote { return true }
+        if spec.notes.contains(where: { isSafetyNote($0) }) { return true }
         return breathe.contains { segment in
             guard let pattern = segment.breath else { return false }
             let longHold = max(pattern.holdIn, pattern.holdOut) >= 15
@@ -794,7 +798,15 @@ final class PlayerModel: Identifiable {
             log.note = note
         }
         guard LibraryService.retrySave(in: context) else { return false }
-        if log == nil, let startedAt { log = pendingLog(startedAt: startedAt) }
+        if log == nil, let startedAt, let found = pendingLog(startedAt: startedAt) {
+            // Found only now: what was chosen and typed in the meantime goes into it too.
+            log = found
+            if found.moodAfter != moodAfter || found.note != note {
+                found.moodAfter = moodAfter
+                found.note = note
+                try? context.save()
+            }
+        }
         saveFailed = false
         didLog = true
         SharedSummary.update(context: context)

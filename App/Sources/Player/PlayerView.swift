@@ -14,6 +14,7 @@ struct PlayerView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var showEndConfirm = false
+    @State private var showSafetyNotes = false
     @State private var dragOffset: CGFloat = 0
     @State private var chromeVisible = true
     @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
@@ -83,6 +84,9 @@ struct PlayerView: View {
             Button(role: .cancel) {} label: { Text(verbatim: tr("Back to the session", "Zurück zur Sitzung")) }
         } message: {
             Text(verbatim: endMessage)
+        }
+        .sheet(isPresented: $showSafetyNotes) {
+            PlayerSafetyNotes(notes: player.safetyNotes)
         }
         .background(keyboardShortcuts)
         #if os(iOS)
@@ -394,21 +398,29 @@ struct PlayerView: View {
     }
 
     /// Before fast exhales or long holds (kapalabhati, Wim Hof-like breathing): one compact line above Start – no
-    /// extra confirmation. The full notes stay on the practice's page.
+    /// extra confirmation. Before Start, the practice's own safety notes are one tap away (not once the countdown
+    /// runs: the session would start under them).
     @ViewBuilder
     private var safetyLine: some View {
         if player.needsSafetyLine {
-            Label {
-                Text(verbatim: tr("Sit or lie down – never in water or while driving. If you feel dizzy or unwell, stop and breathe normally.",
-                                  "Im Sitzen oder Liegen – nie im Wasser oder am Steuer. Wird dir schwindelig oder unwohl: aufhören und normal atmen."))
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "exclamationmark.shield")
+            VStack(spacing: 8) {
+                Label {
+                    Text(verbatim: tr("Sit or lie down – never in water or while driving. If you feel dizzy or unwell, stop and breathe normally.",
+                                      "Im Sitzen oder Liegen – nie im Wasser oder am Steuer. Wird dir schwindelig oder unwohl: aufhören und normal atmen."))
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "exclamationmark.shield")
+                }
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(.center)
+                .opacity(0.9)
+                if player.phase == .ready && !player.safetyNotes.isEmpty {
+                    SessionCapsuleButton(title: tr("Read safety notes", "Hinweise lesen"), symbol: "doc.text") {
+                        showSafetyNotes = true
+                    }
+                }
             }
-            .font(.footnote.weight(.medium))
-            .multilineTextAlignment(.center)
             .frame(maxWidth: 460)
-            .opacity(0.9)
         }
     }
 
@@ -647,6 +659,57 @@ private struct EyesClosedView: View {
     }
 }
 
+// MARK: - Safety notes
+
+/// The practice's safety notes, opened from the line above Start – to read, not to hear.
+private struct PlayerSafetyNotes: View {
+    let notes: [PracticeNote]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Gap.m) {
+                    ForEach(notes) { note in
+                        VStack(alignment: .leading, spacing: Gap.xs) {
+                            Text(verbatim: note.title)
+                                .font(.headline)
+                                .foregroundStyle(Tone.textPrimary)
+                                .accessibilityAddTraits(.isHeader)
+                            Text(verbatim: note.text)
+                                .font(.body)
+                                .foregroundStyle(Tone.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .surfaceCard()
+                    }
+                }
+                .padding(Gap.page)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+            }
+            .pageBackground()
+            .navigationTitle(Text(verbatim: tr("Safety notes", "Sicherheitshinweise")))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { dismiss() } label: { Text(verbatim: tr("Done", "Fertig")) }
+                }
+            }
+        }
+        // Like the session underneath (and the routine's steps sheet): dark.
+        .environment(\.colorScheme, .dark)
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #else
+        .frame(minWidth: 420, minHeight: 360)
+        #endif
+    }
+}
+
 // MARK: - Completion
 
 /// After a session: the celebration and Done first, then streak, the confirmation (only once the journal entry is
@@ -801,7 +864,7 @@ struct CompletionView: View {
                             Text("That’s okay – rest isn’t a performance task.")
                         }
                     }
-                    .font(.subheadline).italic()
+                    .font(.subheadline.italic())
                     .multilineTextAlignment(.center)
                     .opacity(0.85)
                 }
