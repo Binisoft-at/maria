@@ -64,8 +64,8 @@ struct PrayerListView: View {
                         pendingDelete = offsets.first.map { prayers[$0] }
                     }
                 } footer: {
-                    Text(verbatim: tr("Each prayer keeps its own history. Synced with your Mac and sent to your watch.",
-                                      "Jedes Gebet hat seinen eigenen Verlauf. Mit dem Mac synchronisiert und an die Watch geschickt."))
+                    Text(verbatim: tr("Each prayer has its own streak. Synced with your Mac and sent to your watch.",
+                                      "Jedes Gebet hat seine eigene Serie. Mit dem Mac synchronisiert und an die Watch geschickt."))
                 }
             }
             Section {

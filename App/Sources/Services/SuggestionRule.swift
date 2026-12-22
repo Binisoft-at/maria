@@ -8,8 +8,12 @@ import MariaCore
 /// search and anchors stay unfiltered – opening them is already a deliberate choice. Nothing here is stored: the rule
 /// is computed from the practice and the goals in UserDefaults.
 enum SuggestionRule {
-    /// The prayer goal is chosen (onboarding or Settings).
-    static var prayerChosen: Bool { UserGoal.saved.contains(.prayer) }
+    /// Prayer is chosen: the prayer goal (onboarding or Settings), or the person keeps their own prayer list.
+    static var prayerChosen: Bool {
+        if UserGoal.saved.contains(.prayer) { return true }
+        guard let data = UserDefaults.standard.data(forKey: RoutineStore.prayersKey) else { return false }
+        return !(RoutineStore.decodeList(data) ?? []).isEmpty
+    }
 
     /// Faith content: a prayer, or a practice tagged with a religious tradition (see `SpiritualContent`).
     static func isSpiritual(_ practice: Practice) -> Bool {

@@ -359,12 +359,11 @@ final class WatchRoutineModel: Identifiable {
 
     var audioItem: AudioItem? { audioItems.indices.contains(audioIndex) ? audioItems[audioIndex] : nil }
 
-    /// Your record for this step (plank, cold, longest hold), 0 when there is none yet.
+    /// Your record for this step (plank, cold), 0 when there is none yet. Breath holds have no record to beat.
     var best: TimeInterval {
         switch step?.effect {
         case .plank?: return bests.plank
         case .cold?: return bests.cold
-        case .wimHof?: return bests.hold
         default: return 0
         }
     }
@@ -934,10 +933,10 @@ final class WatchRoutineModel: Identifiable {
             if let text = cue.text { line = text }
             let isGoal = target > 0 && cue.at == Double(target)
             if cue.finishes {
-                // Ends even after the watch was asleep – your hands are wet. A bowl you hear with the voice off too;
-                // with sound on it is the end you hear (a tap, no success tone on top), with sound off the haptic is.
+                // Ends even after the watch was asleep – your hands are wet. A bowl you hear with the voice off too,
+                // and a full haptic you feel under the shower: a step that ends by itself must never be missed.
                 audio.ring(.soft)
-                stepEndHaptic(afterBowl: true)
+                stepEndHaptic()
                 finishStep(.done, seconds: TimeInterval(target), automatic: true, saying: cue.text.map { [$0] } ?? [])
                 return
             }

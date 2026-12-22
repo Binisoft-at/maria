@@ -460,7 +460,7 @@ private struct RoutineBreathingStage: View {
                                   accessibilityText: tr("Holding \(TimeCode.clock(model.blockElapsed))", "Halten \(TimeCode.clock(model.blockElapsed))"))
                 word(tr("Breathe out – and hold. Tap Breathe when you need air.", "Ausatmen – und halten. Tipp auf Atmen, wenn du Luft brauchst."))
                 // The way out is the big button – said plainly, in small type.
-                Label { Text(verbatim: tr("Unwell? Tap Breathe and breathe normally.", "Unwohl? Tipp auf Atmen und atme normal.")) } icon: {
+                Label { Text(verbatim: tr("Unwell? Stop and breathe normally – ✕ ends the routine.", "Unwohl? Hör auf und atme normal – mit ✕ beendest du die Routine.")) } icon: {
                     Image(systemName: "exclamationmark.shield")
                 }
                 .font(.footnote)

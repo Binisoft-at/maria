@@ -96,7 +96,7 @@ public enum SessionCoach {
             return SessionAdvice(
                 headline: tr("Be gentle with yourself", "Sei sanft mit dir"),
                 detail: tr("You can stop here. If you like: two short inhales, one long exhale – in a month-long study this lifted mood (Balban et al., 2023).",
-                           "Du kannst hier aufhören. Wenn du magst: Zwei kurze Atemzüge ein, ein langer aus – in einer Studie hob das über einen Monat die Stimmung (Balban et al., 2023)."),
+                           "Du kannst hier aufhören. Wenn du magst: zweimal kurz einatmen, einmal lang ausatmen – in einer Studie hob das über einen Monat die Stimmung (Balban et al., 2023)."),
                 practiceID: "cyclic-sighing"
             )
         }

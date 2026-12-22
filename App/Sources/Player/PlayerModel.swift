@@ -266,11 +266,11 @@ final class PlayerModel: Identifiable {
     }
 
     /// Seconds of the countdown: the setting – at least five while the arrival mood is asked on it, and before fast
-    /// exhales or long holds (the safety line needs a moment to be read, also with the countdown switched off).
+    /// exhales or long holds (the safety line needs a moment to be read). Switched off stays off: the owner's choice.
     private var countdownLength: Int {
         let setting = max(0, Prefs.int(Prefs.countdown))
-        if needsSafetyLine { return max(setting, 5) }
         guard setting > 0 else { return 0 }
+        if needsSafetyLine { return max(setting, 5) }
         return Prefs.bool(Prefs.moodCheckIn) ? max(setting, 5) : setting
     }
 

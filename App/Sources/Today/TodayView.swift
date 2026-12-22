@@ -124,7 +124,7 @@ struct TodayView: View {
                 Button {
                     app.play(spec: QuickSpecs.oneMinuteBreath, context: context)
                 } label: {
-                    Text(verbatim: tr("Continue", "Weiter"))
+                    Text(verbatim: tr("Breathe for a minute", "Eine Minute atmen"))
                 }
                 .buttonStyle(.primaryAction)
                 .accessibilityHint(Text(verbatim: tr("Starts one minute of breathing", "Startet eine Minute Atmen")))

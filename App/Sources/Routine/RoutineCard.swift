@@ -150,8 +150,7 @@ struct RoutineCard: View {
         }
         switch step.kind {
         case .audio:
-            return tr("“\(step.displayTitle)”: there is no complete audio for this content yet.",
-                      "„\(step.displayTitle)“: Für diesen Inhalt liegt noch kein vollständiges Audio vor.")
+            return tr("“\(step.displayTitle)” has no recordings yet", "„\(step.displayTitle)“ hat noch keine Aufnahmen")
         case .prayer:
             return tr("“\(step.displayTitle)” has no text yet", "„\(step.displayTitle)“ hat noch keinen Text")
         default:
@@ -162,7 +161,7 @@ struct RoutineCard: View {
     private func headline(doneToday: Bool, running: Bool) -> String {
         if running { return tr("In progress", "Läuft gerade") }
         if doneToday { return tr("Morning done.", "Morgen erledigt.") }
-        return tr("Ready when you are.", "Bereit, wenn du es bist.")
+        return tr("Ready when you are.", "Bereit, wann immer du magst.")
     }
 
     private func subtitle(steps: [RoutineStep], routine: Routine) -> String {

@@ -331,7 +331,7 @@ struct SettingsForm: View {
         } header: {
             Text(verbatim: "Maria")
         } footer: {
-            Text(verbatim: tr("You can turn the buddy’s hints down at any time.", "Du kannst die Buddy-Hinweise jederzeit leiser stellen."))
+            Text(verbatim: tr("You can turn Maria’s hints down at any time.", "Du kannst Marias Hinweise jederzeit leiser stellen."))
         }
     }
 

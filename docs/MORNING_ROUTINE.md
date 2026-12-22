@@ -55,7 +55,8 @@ Arten (Abhaken, Timer, Challenge, Wim-Hof-Atmung, Gebet, Audio & Affirmationen).
 - Apple Watch: bekommt die Routine und die Audio-Dateien (ohne Hintergrundmusik) vom iPhone über WatchConnectivity.
 - Jeder Durchlauf wird eine Sitzung im Journal (Art `routine`, `practiceExternalID` `routine.morning`) – daraus die
   tägliche Serie auf allen Geräten. Thalia zählt sie als `kind-routine`, aber nicht als achtsame Minuten.
-- Rekorde (Plank, Kälte, Luft anhalten) kommen aus einer lokalen Liste der Durchläufe (`routine-runs.json`) – ohne Puls.
+- Rekorde (Plank, Kälte) kommen aus einer lokalen Liste der Durchläufe (`routine-runs.json`) – ohne Puls. Beim Luftanhalten
+  zeigt die Zusammenfassung den längsten Wert ohne Rekord oder Pokal: Atemanhalten ist kein Wettkampf (Sicherheit).
 - Pulswerte bleiben auf dem Gerät und werden nie gespeichert (App Review 5.1.3): auf der Watch live gemessen, auf dem
   iPhone nach dem Durchlauf aus Apple Health gelesen.
 

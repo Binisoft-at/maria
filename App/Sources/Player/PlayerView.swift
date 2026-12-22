@@ -422,7 +422,7 @@ struct PlayerView: View {
                 .multilineTextAlignment(.center)
                 .opacity(0.9)
                 if player.phase == .ready && !player.safetyNotes.isEmpty {
-                    SessionCapsuleButton(title: tr("Read safety notes", "Hinweise lesen"), symbol: "doc.text") {
+                    SessionCapsuleButton(title: tr("Read safety notes", "Sicherheitshinweise lesen"), symbol: "doc.text") {
                         showSafetyNotes = true
                     }
                 }

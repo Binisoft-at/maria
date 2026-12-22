@@ -417,7 +417,7 @@ struct WatchRoutineView: View {
             return tr("Goal \(TimeCode.clock(Double(model.target)))", "Ziel \(TimeCode.clock(Double(model.target)))")
         case .breathing:
             // Before the breathing: where it is safe, and what to do when you feel dizzy – two short lines.
-            return tr("Seated · never in water\nDizzy? Breathe normally.", "Sitzend · nie im Wasser\nSchwindel? Normal atmen.")
+            return tr("Sit or lie down · no water, no driving\nDizzy? Breathe normally.", "Sitzen oder liegen · nie im Wasser, nie am Steuer\nSchwindel? Normal atmen.")
         case .check, .prayer, .audio:
             return ""
         }
@@ -585,26 +585,18 @@ struct WatchRoutineView: View {
         Binding(get: { Double(model.rounds) }, set: { model.setRounds(Int($0.rounded())) })
     }
 
-    /// Your record for the plank or the cold. The longest breath hold is a plain value – never a record to beat.
+    /// Your record for the plank or the cold. Breath holds have none (`best` is 0 there) – never a record to beat.
     @ViewBuilder
     private var record: some View {
         if model.best > 0 {
-            if model.mode == .breathing {
-                Text(verbatim: tr("Longest hold \(TimeCode.clock(model.best))", "Längstes Halten \(TimeCode.clock(model.best))"))
-                    .font(.caption2)
-                    .opacity(0.8)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            } else {
-                Label {
-                    Text(verbatim: tr("Record \(TimeCode.clock(model.best))", "Rekord \(TimeCode.clock(model.best))"))
-                } icon: {
-                    Image(systemName: "trophy.fill")
-                }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.yellow)
-                .lineLimit(1)
+            Label {
+                Text(verbatim: tr("Record \(TimeCode.clock(model.best))", "Rekord \(TimeCode.clock(model.best))"))
+            } icon: {
+                Image(systemName: "trophy.fill")
             }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.yellow)
+            .lineLimit(1)
         }
     }
 

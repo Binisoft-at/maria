@@ -135,16 +135,18 @@ final class NotificationService: NSObject {
         return prayers
     }
 
-    /// Title and body of a reminder: generic for a prayer, otherwise the practice – "… is ready when you are."
+    /// Title and body of a reminder. For a prayer the practice's name stays off the lock screen: the person's own
+    /// reminder title if they typed one, else a generic one. Otherwise the practice – "… is ready when you are."
     static func reminderText(_ reminder: ReminderPlan) -> (title: String, body: String) {
         if reminder.isPrivate {
-            return (tr("Time for your moment", "Zeit für deinen Moment"), tr("A few minutes for yourself.", "Ein paar Minuten für dich."))
+            let title = reminder.title.isEmpty ? tr("Time for your moment", "Zeit für deinen Moment") : reminder.title
+            return (title, tr("A few minutes for yourself.", "Ein paar Minuten für dich."))
         }
         let practiceTitle = reminder.practiceTitle
         let title = reminder.title.isEmpty ? (practiceTitle.isEmpty ? String(localized: "Time for a pause") : practiceTitle) : reminder.title
         let body = practiceTitle.isEmpty
             ? String(localized: "A few minutes for yourself.")
-            : tr("\(practiceTitle) is ready when you are.", "\(practiceTitle) ist bereit, wenn du es bist.")
+            : tr("\(practiceTitle) is ready when you are.", "\(practiceTitle) wartet auf dich.")
         return (title, body)
     }
 

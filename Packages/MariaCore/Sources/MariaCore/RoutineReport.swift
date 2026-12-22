@@ -275,7 +275,7 @@ public enum RoutineReport {
             if step.seconds >= 110 {
                 detail += tr(" With \(clock) you made the recommended two minutes.", " Mit \(clock) hast du die empfohlenen zwei Minuten geschafft.")
             }
-            return RoutineFact(id: "soft-teeth", symbol: "mouth.fill", title: tr("Fresh mouth", "Mund frisch"),
+            return RoutineFact(id: "soft-teeth", symbol: "mouth.fill", title: tr("Fresh mouth", "Frischer Mund"),
                                detail: detail, source: "Chang 2020 · Eur J Prev Cardiol")
         case .plank:
             let target = step.target ?? 0

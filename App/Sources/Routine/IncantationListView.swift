@@ -83,8 +83,8 @@ struct IncantationListView: View {
                         pendingDelete = offsets.first.map { incantations[$0] }
                     }
                 } footer: {
-                    Text(verbatim: tr("Each one keeps its own history. The recordings stay on this device and go to your watch.",
-                                      "Jede hat ihren eigenen Verlauf. Die Aufnahmen bleiben auf diesem Gerät und gehen an deine Watch."))
+                    Text(verbatim: tr("Each one has its own streak. The recordings stay on this device and go to your watch.",
+                                      "Jede hat ihre eigene Serie. Die Aufnahmen bleiben auf diesem Gerät und gehen an deine Watch."))
                 }
             }
             Section {

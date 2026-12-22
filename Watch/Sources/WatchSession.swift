@@ -359,6 +359,15 @@ extension WatchSessionModel {
     func retrySave() {
         guard saveFailed else { return }
         if LibraryService.retrySave(in: context) {
+            // The entry from the failed first save is now stored: find it again, so mood and note attach to it.
+            if log == nil {
+                let start = startedAt
+                let externalID = spec.id
+                var descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate<SessionLog> { $0.startedAt == start && $0.practiceExternalID == externalID })
+                descriptor.fetchLimit = 1
+                log = (try? context.fetch(descriptor))?.first
+            }
+            hasLog = log != nil
             saveFailed = false
             savedOnRetry = true
             WKInterfaceDevice.current().play(.click)
