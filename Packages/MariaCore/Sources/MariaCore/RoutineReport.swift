@@ -100,10 +100,12 @@ public struct RoutineRun: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// Personal bests across earlier runs.
+/// Personal bests across earlier runs – plank and cold only.
 public struct RoutineBests: Codable, Equatable, Sendable {
     public var plank: TimeInterval
     public var cold: TimeInterval
+    /// Stays 0 when worked out from runs: holding the breath longer is never a goal, so no screen (iPhone or watch,
+    /// running or summary) can show a breath-hold record. The property stays so existing callers keep compiling.
     public var hold: TimeInterval
 
     public init(plank: TimeInterval = 0, cold: TimeInterval = 0, hold: TimeInterval = 0) {
@@ -119,8 +121,7 @@ public struct RoutineBests: Codable, Equatable, Sendable {
                 switch step.effect {
                 case .plank: best.plank = max(best.plank, step.seconds)
                 case .cold: best.cold = max(best.cold, step.seconds)
-                case .wimHof: best.hold = max(best.hold, step.holds.max() ?? 0)
-                default: break
+                default: break // a breath hold is no record (see `hold`)
                 }
             }
         }

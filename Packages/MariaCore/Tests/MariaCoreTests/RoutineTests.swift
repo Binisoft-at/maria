@@ -466,7 +466,7 @@ final class RoutineTests: XCTestCase {
         let best = RoutineBests.from([run, other])
         XCTAssertEqual(best.plank, 330)
         XCTAssertEqual(best.cold, 150)
-        XCTAssertEqual(best.hold, 95)
+        XCTAssertEqual(best.hold, 0, "no breath-hold record – the longest hold is a plain value, never a best to beat")
     }
 
     // MARK: Journal and Thalia
