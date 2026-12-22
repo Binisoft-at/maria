@@ -10,7 +10,7 @@ struct BreathVoiceControl: View {
     @AppStorage(Prefs.breathVoiceCycles) private var cycles = 3
 
     var body: some View {
-        Toggle(isOn: $everyBreath.animation(.snappy)) {
+        Toggle(isOn: $everyBreath.animation(Pace.ui)) {
             Text(verbatim: tr("Voice through every breath", "Stimme durch alle Atemzüge"))
                 .font(font)
         }

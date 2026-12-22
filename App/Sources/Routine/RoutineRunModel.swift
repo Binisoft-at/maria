@@ -258,6 +258,8 @@ final class RoutineRunModel: Identifiable {
     @ObservationIgnored private var pausedByInterruption = false
     /// Screenshot runs stay silent.
     @ObservationIgnored private var muted = false
+    /// The run rang a bell or chime of its own – only then does an early end ring one.
+    @ObservationIgnored private var rangBell = false
 
     init(routine: Routine, voice: VoiceService, context: ModelContext) {
         self.routine = routine
@@ -808,21 +810,21 @@ final class RoutineRunModel: Identifiable {
         switch cue.signal {
         case .tick:
             Haptics.play(.selection)
-            bells.chime(.hold)
+            chime(.hold)
         case .announce:
             Haptics.play(.medium)
             if let text = cue.text { speakGuidance(text) }
-            if !speaks { bells.chime(.hold) }
+            if !speaks { chime(.hold) }
         case .count:
             Haptics.play(.medium)
             if speaks, let text = cue.text {
                 speakCount(text)
             } else {
-                bells.chime(.inhale)
+                chime(.inhale)
             }
         case .finish:
             Haptics.play(.success)
-            bells.ring(.strike)
+            ring(.strike)
             if let text = cue.text { speakGuidance(text) }
         case .beyond:
             Haptics.play(.medium)
@@ -838,20 +840,20 @@ final class RoutineRunModel: Identifiable {
         switch haptic {
         case .tick:
             Haptics.play(.selection)
-            bells.chime(.hold)
+            chime(.hold)
         case .inhale:
             Haptics.play(.soft)
-            if chimes { bells.chime(.inhale) }
+            if chimes { chime(.inhale) }
         case .exhale:
             Haptics.play(.light)
-            if chimes { bells.chime(.exhale) }
+            if chimes { chime(.exhale) }
         case .hold:
             Haptics.play(.selection)
         case .milestone:
             Haptics.play(.medium)
         case .success:
             Haptics.play(.success)
-            bells.ring(.strike)
+            ring(.strike)
         case .fire:
             Haptics.play(.warning)
         }
@@ -928,7 +930,7 @@ final class RoutineRunModel: Identifiable {
     private func countdownBeat(go: Bool) {
         Haptics.play(go ? .medium : .selection)
         guard !muted else { return }
-        bells.chime(go ? .inhale : .hold)
+        chime(go ? .inhale : .hold)
     }
 
     /// Timer length – before the start and during the countdown.
@@ -1206,7 +1208,7 @@ final class RoutineRunModel: Identifiable {
         Haptics.play(.success)
         // A timer or challenge that reached its goal by itself already rang its bell and said it.
         if !(natural && step.hasTarget) && !muted {
-            bells.ring(.soft)
+            ring(.soft)
             if step.kind != .prayer && step.kind != .audio {
                 guidanceQueue.removeAll()
                 speakGuidance(RoutineSpeech.done)
@@ -1366,14 +1368,28 @@ final class RoutineRunModel: Identifiable {
         isPaused = false
         phase = .finished
         if reachedEnd {
-            bells.ring(.closing)
+            ring(.closing)
             guidanceQueue.removeAll()
             speakGuidance(RoutineSpeech.closing(routine))
         } else {
             contentSpeaking = false
             voice.stop()
-            bells.ring(.soft)
+            // Ended early: a soft bell only when the run had bells or chimes of its own – otherwise the silence
+            // stays (the summary already shows that it ended).
+            if rangBell { ring(.soft) }
         }
+    }
+
+    /// Every bell of the run goes through here, so an early end knows whether the run had any.
+    private func ring(_ sound: BellSound) {
+        rangBell = true
+        bells.ring(sound)
+    }
+
+    /// Every chime of the run (ticks, counts, breath chimes) goes through here as well.
+    private func chime(_ sound: BellPlayer.Chime) {
+        rangBell = true
+        bells.chime(sound)
     }
 
     /// Closing the routine: everything stops at once.
@@ -1518,16 +1534,16 @@ final class RoutineRunModel: Identifiable {
                 partStage = muted ? .timed : .speaking
             } else {
                 // Learned by heart: a bell marks it, then it's your turn.
-                bells.ring(.strike)
+                ring(.strike)
                 Haptics.play(.medium)
                 partStage = .timed
             }
         case .text:
-            if postureChanged { bells.ring(.soft) }
+            if postureChanged { ring(.soft) }
             Haptics.play(.light)
             partStage = .manual
         case .sounds:
-            bells.ring(postureChanged || i == 0 ? .strike : .soft)
+            ring(postureChanged || i == 0 ? .strike : .soft)
             Haptics.play(.medium)
             partStage = .timed
         }

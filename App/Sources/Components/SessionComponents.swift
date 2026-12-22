@@ -42,10 +42,10 @@ struct SessionScaledFont: ViewModifier {
 }
 
 extension View {
-    /// Maria's serif display type on session screens, scaling with Dynamic Type.
+    /// Display type on session screens – the system font (buddy design v1.0), scaling with Dynamic Type.
     func sessionDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle = .title, weight: Font.Weight = .semibold,
                         italic: Bool = false, maxScale: CGFloat = 1.5) -> some View {
-        modifier(SessionScaledFont(size: size, relativeTo: style, weight: weight, design: .serif,
+        modifier(SessionScaledFont(size: size, relativeTo: style, weight: weight, design: .default,
                                    maxScale: maxScale, monospacedDigits: false, italic: italic))
     }
 
@@ -152,7 +152,8 @@ struct SessionEndButton: View {
             Label { Text(verbatim: title) } icon: { Image(systemName: "stop.fill") }
                 .font(.footnote.weight(.semibold))
                 .padding(.horizontal, 12)
-                .padding(.vertical, 5)
+                // With the glass padding about 44 pt high – the way out is easy to hit.
+                .padding(.vertical, 9)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
@@ -259,7 +260,7 @@ struct SessionNote: View {
                     Text(verbatim: actionTitle)
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.vertical, 9)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.capsule)
@@ -267,7 +268,7 @@ struct SessionNote: View {
         }
         .padding(.leading, 14)
         .padding(.trailing, actionTitle == nil ? 14 : 8)
-        .padding(.vertical, 9)
+        .padding(.vertical, actionTitle == nil ? 9 : 4)
         .frame(maxWidth: 520)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .accessibilityElement(children: .contain)
@@ -276,7 +277,9 @@ struct SessionNote: View {
 
 // MARK: - Summaries
 
-/// The top of a summary: a ring that fills, a symbol, the headline and one line under it.
+/// The top of a summary: a ring that fills, a symbol, the headline and one line under it. The ring fills once, in
+/// 0.6 s without delay or bounce (buddy design v1.0: a confirmed result is acknowledged in under 0.9 s); static under
+/// Reduce Motion.
 struct SessionCelebration: View {
     let symbol: String
     /// 0 … 1 – how far the ring fills.
@@ -297,7 +300,6 @@ struct SessionCelebration: View {
                 Image(systemName: symbol)
                     .font(.system(size: 34, weight: .light))
                     .symbolRenderingMode(.hierarchical)
-                    .symbolEffect(.bounce, value: ring)
             }
             .frame(width: 96, height: 96)
             .accessibilityHidden(true)
@@ -307,7 +309,7 @@ struct SessionCelebration: View {
                 .minimumScaleFactor(0.7)
             if let subtitle {
                 subtitle
-                    .font(.system(.headline, design: .serif))
+                    .font(.headline)
                     .multilineTextAlignment(.center)
                     .opacity(0.85)
             }
@@ -318,7 +320,7 @@ struct SessionCelebration: View {
             if reduceMotion {
                 ring = target
             } else {
-                withAnimation(.easeInOut(duration: 1.4).delay(0.2)) { ring = target }
+                withAnimation(.timingCurve(0.2, 0, 0, 1, duration: Pace.gesture)) { ring = target }
             }
         }
     }
@@ -440,7 +442,7 @@ struct SessionCapsuleButton: View {
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.vertical, 9)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)

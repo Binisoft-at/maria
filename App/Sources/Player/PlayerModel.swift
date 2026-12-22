@@ -52,8 +52,10 @@ final class PlayerModel: Identifiable {
     var captionsOn: Bool { didSet { UserDefaults.standard.set(captionsOn, forKey: Prefs.captions) } }
     private(set) var startedAt: Date?
     private(set) var completed = false
-    /// True when the finished session was written to the journal.
+    /// True once the finished session is really saved in the journal (the save was confirmed).
     private(set) var didLog = false
+    /// The journal entry could not be saved: it stays in the store with mood and note, "Save again" retries.
+    private(set) var saveFailed = false
     /// How long the finished session really took – what the journal and Health get.
     private(set) var sessionTime: TimeInterval = 0
 
@@ -117,6 +119,40 @@ final class PlayerModel: Identifiable {
     var effectiveStyle: VoiceStyle { styleOverride ?? baseSpec.style }
     var isActive: Bool { phase == .playing || phase == .paused }
     var hasBreathing: Bool { spec.segments.contains { $0.kind == .breathe } }
+    /// A breathing practice (its kind, or a breathing part) – the end dialog adds what to do when dizzy.
+    var isBreathingPractice: Bool { baseSpec.kind == .breathing || hasBreathing }
+    /// Fast exhales or long holds (kapalabhati, Wim Hof-like breathing): the arrival shows a safety line above Start.
+    var needsSafetyLine: Bool { Self.safetyLineNeeded(for: baseSpec) }
+    /// The practice's own safety notes (who should skip it) – "Read safety notes" on the arrival opens them.
+    var safetyNotes: [PracticeNote] { baseSpec.notes.filter { Self.isSafetyNote($0) } }
+
+    /// A note titled "Safety" / "Sicherheit" (also "Safety and research").
+    static func isSafetyNote(_ note: PracticeNote) -> Bool {
+        let title = note.title.lowercased()
+        return title.contains("safety") || title.contains("sicherheit")
+    }
+
+    /// A breathing practice with a safety note ("Safety" / "Sicherheit" – the seed gives kapalabhati one), or a breath
+    /// pattern with long holds (15 s or more) or very fast breaths (a whole cycle under 2.5 s).
+    static func safetyLineNeeded(for spec: PracticeSpec) -> Bool {
+        let breathe = spec.segments.filter { $0.kind == .breathe }
+        guard spec.kind == .breathing || !breathe.isEmpty else { return false }
+        if spec.notes.contains(where: { isSafetyNote($0) }) { return true }
+        return breathe.contains { segment in
+            guard let pattern = segment.breath else { return false }
+            let longHold = max(pattern.holdIn, pattern.holdOut) >= 15
+            let fast = pattern.cycleDuration > 0 && pattern.cycleDuration < 2.5
+            return longHold || fast
+        }
+    }
+
+    /// The session rings bells of its own (start, end or interval bells) – only then does an early end ring one.
+    private var hasBells: Bool {
+        timeline.events.contains { event in
+            if case .bell = event.kind { return true }
+            return false
+        }
+    }
     /// The breathing orb and activity countdowns are meant to be watched – the screen stays on for them.
     private var keepsScreenOn: Bool { spec.segments.contains { $0.kind == .breathe || $0.kind == .activity } }
 
@@ -229,9 +265,11 @@ final class PlayerModel: Identifiable {
         begin()
     }
 
-    /// Seconds of the countdown: the setting – at least five while the arrival mood is asked on it.
+    /// Seconds of the countdown: the setting – at least five while the arrival mood is asked on it, and before fast
+    /// exhales or long holds (the safety line needs a moment to be read, also with the countdown switched off).
     private var countdownLength: Int {
         let setting = max(0, Prefs.int(Prefs.countdown))
+        if needsSafetyLine { return max(setting, 5) }
         guard setting > 0 else { return 0 }
         return Prefs.bool(Prefs.moodCheckIn) ? max(setting, 5) : setting
     }
@@ -292,6 +330,7 @@ final class PlayerModel: Identifiable {
         generation += 1
         log = nil
         didLog = false
+        saveFailed = false
         startedAt = Date()
         accumulated = 0
         clockStart = Date()
@@ -651,7 +690,9 @@ final class PlayerModel: Identifiable {
         let wasRunning = startedAt != nil
         phase = .finished
         voice.stop()
-        if !completed { bells.ring(.soft) }
+        // Ended early: a soft bell only when the session rings bells itself – otherwise the silence stays (the
+        // screen already shows that it ended).
+        if !completed && hasBells { bells.ring(.soft) }
         if let ambientRef = ambientEngine {
             let finishedGeneration = generation
             Task { @MainActor [weak self] in
@@ -668,8 +709,15 @@ final class PlayerModel: Identifiable {
         if completed { Haptics.play(.success) }
         removeObservers()
         if shouldLog, wasRunning, played >= 30, let startedAt {
-            didLog = true
-            log = LibraryService.logSession(spec: baseSpec, practice: practice, startedAt: startedAt, duration: played, completed: completed, moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: .maria, in: context)
+            // "Saved" only after the save is confirmed. A failed save keeps the entry in the store (with what is
+            // typed next) for "Save again".
+            if let saved = LibraryService.recordSession(spec: baseSpec, practice: practice, startedAt: startedAt, duration: played, completed: completed, moodBefore: moodBefore, moodAfter: moodAfter, note: note, source: .maria, in: context) {
+                log = saved
+                didLog = true
+            } else {
+                log = pendingLog(startedAt: startedAt)
+                saveFailed = true
+            }
             #if os(iOS)
             let end = startedAt.addingTimeInterval(played)
             Task { await HealthService.shared.saveMindfulSession(start: startedAt, end: end) }
@@ -708,7 +756,12 @@ final class PlayerModel: Identifiable {
             try? await Task.sleep(nanoseconds: 800_000_000)
             guard !Task.isCancelled, let self else { return }
             self.saveTask = nil
-            try? self.context.save()
+            if self.saveFailed {
+                // Still waiting after a failed save: this save is a retry too – the screen follows when it works.
+                self.retrySave()
+            } else {
+                try? self.context.save()
+            }
         }
     }
 
@@ -733,6 +786,41 @@ final class PlayerModel: Identifiable {
     }
 
     var loggedEntry: SessionLog? { log }
+
+    /// "Save again" after a failed save. True once the journal entry (with mood and note) is really stored.
+    @discardableResult
+    func retrySave() -> Bool {
+        guard saveFailed else { return didLog }
+        saveTask?.cancel()
+        saveTask = nil
+        if let log {
+            log.moodAfter = moodAfter
+            log.note = note
+        }
+        guard LibraryService.retrySave(in: context) else { return false }
+        if log == nil, let startedAt, let found = pendingLog(startedAt: startedAt) {
+            // Found only now: what was chosen and typed in the meantime goes into it too.
+            log = found
+            if found.moodAfter != moodAfter || found.note != note {
+                found.moodAfter = moodAfter
+                found.note = note
+                try? context.save()
+            }
+        }
+        saveFailed = false
+        didLog = true
+        SharedSummary.update(context: context)
+        return true
+    }
+
+    /// The entry of this run, saved or still waiting in the context after a failed save.
+    private func pendingLog(startedAt: Date) -> SessionLog? {
+        let start = startedAt
+        let externalID = baseSpec.id
+        var descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate<SessionLog> { $0.startedAt == start && $0.practiceExternalID == externalID })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first
+    }
 
     #if DEBUG
     /// Screenshot mode only: show the completion screen of a full session.
@@ -761,6 +849,7 @@ final class PlayerModel: Identifiable {
         saveLogNow()
         log = nil
         didLog = false
+        saveFailed = false
         moodBefore = 0
         moodAfter = 0
         note = ""

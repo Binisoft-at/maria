@@ -6,9 +6,9 @@ import HealthKit
 #endif
 
 /// After the routine: the celebration and Done first (Done stays in reach at the bottom), then what you did (hard
-/// facts), how you feel and a note, your pulse if the watch measured it, and – folded away – the steps and what it
-/// probably did for body and mind (soft facts with their studies). Only mood and note reach the journal (iCloud); the
-/// pulse is read from Apple Health for this screen and never stored.
+/// facts), how you feel and a note, your pulse if the watch measured it, and – folded away – the steps and what
+/// research says about such steps (soft facts with their studies – averages, not a promise about you). Only mood and
+/// note reach the journal (iCloud); the pulse is read from Apple Health for this screen and never stored.
 struct RoutineSummaryView: View {
     @Bindable var model: RoutineRunModel
     let run: RoutineRun
@@ -50,7 +50,7 @@ struct RoutineSummaryView: View {
                         stepsCard
                     }
                     if !soft.isEmpty {
-                        SessionDisclosure(title: tr("What it did for you", "Was es dir gebracht hat")) {
+                        SessionDisclosure(title: tr("What research says", "Was die Forschung dazu sagt")) {
                             VStack(spacing: 12) {
                                 ForEach(soft) { fact in
                                     softCard(fact)
@@ -110,7 +110,8 @@ struct RoutineSummaryView: View {
 
     // MARK: Hard facts
 
-    /// A new best, worked out from the numbers (not from the fact's wording).
+    /// A new best, worked out from the numbers (not from the fact's wording). Plank and cold only – a breath hold is
+    /// never a contest, it stays a plain value.
     private func isRecord(_ fact: RoutineFact) -> Bool {
         let best = model.previousBest
         switch fact.id {
@@ -120,9 +121,6 @@ struct RoutineSummaryView: View {
         case "plank":
             guard let seconds = run.done(.plank)?.seconds else { return false }
             return best.plank > 0 && seconds > best.plank
-        case "hold":
-            guard let hold = run.done(.wimHof)?.holds.max() else { return false }
-            return best.hold > 0 && hold > best.hold
         default:
             return false
         }
@@ -145,10 +143,17 @@ struct RoutineSummaryView: View {
                         .font(.caption)
                         .opacity(0.75)
                     if !fact.detail.isEmpty {
-                        Label { Text(verbatim: fact.detail) } icon: { Image(systemName: newBest ? "trophy.fill" : "trophy") }
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(newBest ? Color(hue: 0.13, saturation: 0.7, brightness: 1) : .white.opacity(0.7))
-                            .labelStyle(.titleAndIcon)
+                        if Self.hasTrophy(fact) {
+                            Label { Text(verbatim: fact.detail) } icon: { Image(systemName: newBest ? "trophy.fill" : "trophy") }
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(newBest ? Color(hue: 0.13, saturation: 0.7, brightness: 1) : .white.opacity(0.7))
+                                .labelStyle(.titleAndIcon)
+                        } else {
+                            // The breath hold (and anything else without a record): its detail as plain text.
+                            Text(verbatim: fact.detail)
+                                .font(.caption2.weight(.semibold))
+                                .opacity(0.7)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
@@ -157,6 +162,11 @@ struct RoutineSummaryView: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    /// Records with a trophy: the plank and the cold shower – not the breath hold.
+    private static func hasTrophy(_ fact: RoutineFact) -> Bool {
+        fact.id == "plank" || fact.id == "cold"
     }
 
     private func tint(for id: String) -> Color {
@@ -312,7 +322,7 @@ struct RoutineSummaryView: View {
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(.white.opacity(0.14)))
                 Text(verbatim: fact.title)
-                    .font(.system(.headline, design: .serif))
+                    .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 6)
             }
@@ -339,7 +349,7 @@ struct RoutineSummaryView: View {
         VStack(spacing: 12) {
             if moodCheckIn {
                 Text(verbatim: tr("How do you feel now?", "Wie fühlst du dich jetzt?"))
-                    .font(.system(.title3, design: .serif))
+                    .font(.title3)
                 MoodPicker(mood: $model.moodAfter)
             }
             TextField(text: $model.note, prompt: Text(verbatim: tr("A note for your journal", "Eine Notiz für dein Tagebuch")).foregroundStyle(.white.opacity(0.5)), axis: .vertical) {
