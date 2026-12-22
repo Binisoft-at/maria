@@ -58,6 +58,7 @@ struct ImportView: View {
             }
             .padding(20)
         }
+        .pageBackground()
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         #endif
@@ -100,38 +101,45 @@ struct ImportView: View {
                 }
                 .padding(.vertical, 4)
             }
-            Text("What should the AI create?").font(.subheadline.weight(.semibold))
+            Text("What should the AI create?").font(.subheadline.weight(.semibold)).foregroundStyle(Tone.textPrimary)
             TextEditor(text: $goal)
                 .frame(minHeight: 110)
                 .scrollContentBackground(.hidden)
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(0.08)))
+                .background(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Tone.surfaceRaised))
             Picker("Spoken language", selection: $language) {
                 Text("English").tag("English")
                 Text("German").tag("German")
             }
             .pickerStyle(.segmented)
-            HStack(spacing: 10) {
-                Button {
-                    Clipboard.copy(prompt)
-                    copied = true
-                    Haptics.play(.success)
-                } label: {
-                    Label(copied ? "Copied" : "Copy prompt", systemImage: copied ? "checkmark" : "doc.on.doc")
-                }
-                .buttonStyle(.glassProminent)
-                .tint(Palette.lavender.middle)
-                ShareLink(item: prompt) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                .buttonStyle(.glass)
+            // Side by side while they fit; stacked at large text sizes.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { askActions }
+                VStack(alignment: .leading, spacing: 10) { askActions }
             }
             Text("Tip: attach your PDF or notes (like the Ultra-Rest protocol) in the AI chat together with the prompt.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tone.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surfaceCard()
+    }
+
+    @ViewBuilder
+    private var askActions: some View {
+        Button {
+            Clipboard.copy(prompt)
+            copied = true
+            Haptics.play(.success)
+        } label: {
+            Label(copied ? "Copied" : "Copy prompt", systemImage: copied ? "checkmark" : "doc.on.doc")
+        }
+        .buttonStyle(.primaryAction)
+        ShareLink(item: prompt) {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.secondaryAction)
     }
 
     // MARK: Step 2
@@ -139,39 +147,51 @@ struct ImportView: View {
     private var pasteCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             stepTitle(2, "Bring the answer back", "Paste the CSV or choose the file.")
-            HStack(spacing: 10) {
-                PasteButton(payloadType: String.self) { strings in
-                    if let text = strings.first { csvText = text }
-                }
-                .buttonBorderShape(.capsule)
-                Button { showFileImporter = true } label: {
-                    Label("Choose file…", systemImage: "folder")
-                }
-                .buttonStyle(.glass)
-                if !csvText.isEmpty {
-                    Button("Clear", role: .destructive) { csvText = "" }
-                        .buttonStyle(.glass)
-                }
+            // Side by side while they fit; stacked on narrow screens and at large text sizes.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { pasteActions }
+                VStack(alignment: .leading, spacing: 10) { pasteActions }
             }
             TextEditor(text: $csvText)
                 .font(.system(.caption, design: .monospaced))
                 .frame(minHeight: 140)
                 .scrollContentBackground(.hidden)
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(0.08)))
+                .background(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Tone.surfaceRaised))
                 .autocorrectionDisabled()
             if let loadError {
                 Label { Text(verbatim: loadError) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Tone.errorText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ShareLink(item: LazyCSV(name: "maria-example") { AIPrompt.exampleCSV.trimmingCharacters(in: .whitespacesAndNewlines) + "\n" }, preview: SharePreview("Maria example CSV")) {
                 Label("Example file", systemImage: "doc.text")
                     .font(.caption)
+                    .foregroundStyle(Tone.accentText)
+                    .frame(minHeight: 44)
             }
         }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surfaceCard()
+    }
+
+    @ViewBuilder
+    private var pasteActions: some View {
+        PasteButton(payloadType: String.self) { strings in
+            if let text = strings.first { csvText = text }
+        }
+        .buttonBorderShape(.capsule)
+        Button { showFileImporter = true } label: {
+            Label("Choose file…", systemImage: "folder")
+        }
+        .buttonStyle(.secondaryAction)
+        if !csvText.isEmpty {
+            Button(role: .destructive) { csvText = "" } label: {
+                Text("Clear").foregroundStyle(Tone.errorText)
+            }
+            .buttonStyle(.secondaryAction)
+        }
     }
 
     // MARK: Step 3
@@ -193,13 +213,17 @@ struct ImportView: View {
                         .frame(width: 36, height: 36)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(practice.palette.gradient))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(practice.title).font(.subheadline.weight(.semibold))
+                        Text(practice.title).font(.subheadline.weight(.semibold)).foregroundStyle(Tone.textPrimary)
                         Text("\(TimeCode.short(practice.duration)) · \(practice.segments.count) parts · \(practice.cues.count) cues · \(practice.style.title)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(Tone.textSecondary)
                     }
                     Spacer()
                     if LibraryService.practice(externalID: practice.id, in: context) != nil {
-                        Text("Update").font(.caption2.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(Color.orange.opacity(0.2)))
+                        Text("Update")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(Tone.warningText)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Capsule().fill(Tone.subtleSurface))
                     }
                 }
             }
@@ -211,7 +235,7 @@ struct ImportView: View {
                                 Text(issue.line > 0 ? String(localized: "Line \(issue.line): \(issue.message)") : issue.message).font(.caption)
                             } icon: {
                                 Image(systemName: issue.severity == .error ? "xmark.octagon.fill" : "info.circle")
-                                    .foregroundStyle(issue.severity == .error ? Color.red : Color.orange)
+                                    .foregroundStyle(issue.severity == .error ? Tone.errorText : Tone.warningText)
                             }
                         }
                     }
@@ -226,37 +250,38 @@ struct ImportView: View {
             } label: {
                 Label("Import into Maria", systemImage: "square.and.arrow.down")
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.primaryAction)
             .disabled(bundle.isEmpty)
         }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surfaceCard()
     }
 
     private func stepTitle(_ number: Int, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(number)")
                 .font(.headline)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                .foregroundStyle(Tone.onSubtle)
+                .frame(minWidth: 30, minHeight: 30)
+                .background(Circle().fill(Tone.subtleSurface))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.displayTitle2)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                Text(title).font(.title3.weight(.semibold)).foregroundStyle(Tone.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle).font(.subheadline).foregroundStyle(Tone.textSecondary)
             }
         }
     }
 
     private func countTile(_ value: Int, _ label: LocalizedStringKey, _ symbol: String) -> some View {
         VStack(spacing: 2) {
-            Image(systemName: symbol).font(.caption)
-            Text("\(value)").font(.headline.monospacedDigit())
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Image(systemName: symbol).font(.caption).foregroundStyle(Tone.textSecondary)
+            Text("\(value)").font(.headline.monospacedDigit()).foregroundStyle(Tone.textPrimary)
+            Text(label).font(.caption2).foregroundStyle(Tone.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.secondary.opacity(value > 0 ? 0.12 : 0.05)))
+        .background(RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(Tone.surfaceRaised))
     }
 
     // MARK: Actions

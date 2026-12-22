@@ -16,14 +16,16 @@ struct AnchorsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Anchors").eyebrowStyle().foregroundStyle(.secondary)
+                    Text("Anchors").eyebrowStyle().foregroundStyle(Tone.textSecondary)
                     Text("How are you\nright now?")
-                        .displayFont(36)
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(Tone.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Pick what’s going on. Maria plays what helps – calm or motivating, in the voice you like.")
-                        .font(.system(.body, design: .serif))
-                        .foregroundStyle(.secondary)
+                    Text(verbatim: tr("Pick what’s going on. Maria suggests what may fit – calm or motivating, in the voice you like.",
+                                      "Wähl, was gerade los ist. Maria schlägt vor, was passen könnte – ruhig oder motivierend, in der Stimme, die du magst."))
+                        .font(.body)
+                        .foregroundStyle(Tone.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.top, 4)
@@ -52,12 +54,18 @@ struct AnchorsView: View {
                     Button { app.sheet = .newSituation } label: {
                         VStack(spacing: 10) {
                             Image(systemName: "plus").font(.title2.weight(.light))
-                            Text("New anchor").font(.displayTitle3)
+                            Text("New anchor").font(.headline)
                         }
+                        .foregroundStyle(Tone.accentText)
                         .frame(maxWidth: .infinity, minHeight: 200)
+                        .background(RoundedRectangle(cornerRadius: Corner.card, style: .continuous).fill(Tone.surface))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
+                                .strokeBorder(Tone.controlBorder, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
                     }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .buttonStyle(PressableCardStyle())
                 }
                 generateCard
             }
@@ -66,7 +74,7 @@ struct AnchorsView: View {
         }
         .scrollIndicators(.hidden)
         .scrollRevealedTitle(String(localized: "Anchors"), after: 150)
-        .background(alignment: .top) { AmbientAura(palette: .ember, height: 380) }
+        .pageBackground()
         .navigationTitle("Anchors")
         .inlineNavigationTitle()
         .modifier(AnchorDestinations(isOn: !embedded))
@@ -95,18 +103,19 @@ struct AnchorsView: View {
     private var generateCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Let an AI write anchors for your situations", systemImage: "sparkles")
-                .font(.displayTitle3)
+                .font(.headline)
+                .foregroundStyle(Tone.textPrimary)
             Text("List what tends to throw you off. Maria builds a prompt; your AI answers with a CSV containing a calm and a motivational version for each situation.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Tone.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button { app.sheet = .aiPrompt(.situations) } label: {
                 Label("Create with AI", systemImage: "wand.and.stars")
             }
-            .buttonStyle(.glassProminent)
-            .tint(Palette.ember.middle)
+            .buttonStyle(.secondaryAction)
         }
-        .padding(20)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surfaceCard()
     }
 
     private func play(_ practice: Practice, in situation: Situation, style: VoiceStyle?) {
@@ -139,7 +148,7 @@ struct SituationCard: View {
         let count = situation.practiceList.count
         VStack(alignment: .leading, spacing: 6) {
             Text(situation.title)
-                .displayFont(20)
+                .font(.headline.weight(.semibold))
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
                 .minimumScaleFactor(0.85)
@@ -166,10 +175,10 @@ struct SituationCard: View {
                 LinearGradient(colors: [.black.opacity(0), .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
         .background {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
+            RoundedRectangle(cornerRadius: Corner.card, style: .continuous)
                 .fill(situation.palette.bottom)
                 .shadow(color: situation.palette.top.opacity(0.22), radius: 12, y: 7)
         }
@@ -195,19 +204,25 @@ struct SituationDetailView: View {
                             .font(.title3)
                             .frame(width: 44, height: 44)
                             .glassEffect(.clear, in: .circle)
-                        Text(situation.title).displayFont(32).fixedSize(horizontal: false, vertical: true)
+                        Text(situation.title)
+                            .font(.title.weight(.bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                         if !situation.detail.isEmpty {
-                            Text(situation.detail).font(.system(.headline, design: .serif)).opacity(0.88)
+                            Text(situation.detail)
+                                .font(.headline)
+                                .opacity(0.88)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .foregroundStyle(.white)
                     .padding(24)
                 }
                 .frame(minHeight: 280)
-                .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Corner.card, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Tone").font(.headline)
+                    Text("Tone").font(.headline).foregroundStyle(Tone.textPrimary)
                     Picker("Tone", selection: $style) {
                         Text("As written").tag(VoiceStyle?.none)
                         Text("Calm").tag(VoiceStyle?.some(.calm))
@@ -217,7 +232,7 @@ struct SituationDetailView: View {
                     .pickerStyle(.segmented)
                 }
 
-                SectionHeader(title: String(localized: "What helps"), subtitle: String(localized: "Shortest first"))
+                SectionHeader(title: tr("What may help", "Was helfen kann"), subtitle: String(localized: "Shortest first"))
                 ForEach(situation.practiceList) { practice in
                     HStack {
                         NavigationLink(value: practice) {
@@ -229,25 +244,31 @@ struct SituationDetailView: View {
                             situation.lastUsedAt = Date()
                             app.play(practice, context: context, style: style ?? situation.style, contextTitle: situation.title)
                         } label: {
-                            Image(systemName: "play.fill").frame(width: 40, height: 40)
+                            Image(systemName: "play.fill")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Tone.actionForeground)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(Tone.actionFill))
+                                .contentShape(Circle())
                         }
                         .accessibilityLabel(Text(verbatim: tr("Start \(practice.title)", "\(practice.title) starten")))
-                        .buttonStyle(.glassProminent)
-                        .buttonBorderShape(.circle)
-                        .tint(practice.palette.middle)
+                        .buttonStyle(.plain)
                     }
-                    .padding(12)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .surfaceCard(padding: Gap.s)
                 }
                 if situation.practiceList.isEmpty {
-                    EmptyHint(symbol: "lifepreserver", title: "No practices linked", message: "Edit this anchor to link practices, or generate them with an AI.", actionTitle: "Edit") {
-                        app.sheet = .editSituation(situation)
+                    BuddyEmptyState(title: tr("No practices linked", "Keine Übungen verknüpft"),
+                                    message: tr("Edit this anchor to link practices.", "Bearbeite diesen Anker, um Übungen zu verknüpfen."),
+                                    pose: .explaining) {
+                        Button(String(localized: "Edit")) { app.sheet = .editSituation(situation) }
+                            .buttonStyle(.primaryAction)
                     }
                 }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 120)
         }
+        .pageBackground()
         .navigationTitle(situation.title)
         .inlineNavigationTitle()
         .toolbar {
@@ -309,13 +330,15 @@ struct SituationEditorView: View {
                         } label: {
                             HStack {
                                 Image(systemName: linked.contains(practice.uuid) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(linked.contains(practice.uuid) ? Color.accentColor : Color.secondary)
-                                Text(practice.title).foregroundStyle(.primary)
+                                    .foregroundStyle(linked.contains(practice.uuid) ? Tone.accentText : Tone.textSecondary)
+                                Text(practice.title).foregroundStyle(Tone.textPrimary)
                                 Spacer()
-                                Text(practice.durationText).font(.caption).foregroundStyle(.secondary)
+                                Text(practice.durationText).font(.caption).foregroundStyle(Tone.textSecondary)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityAddTraits(linked.contains(practice.uuid) ? .isSelected : [])
                     }
                 }
                 Section {
@@ -325,6 +348,8 @@ struct SituationEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .pageBackground()
             .searchable(text: $practiceSearch, prompt: Text(verbatim: tr("Find practices", "Übungen suchen")))
             .navigationTitle(situation == nil ? "New Anchor" : "Edit Anchor")
             .inlineNavigationTitle()
