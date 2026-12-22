@@ -72,7 +72,7 @@ private struct HomeGalleryPage: View {
                 GalleryTile(width: small, height: small) {
                     RitualWidgetView(snapshot: idle, date: date, family: .systemSmall)
                 } surface: {
-                    WidgetInk.surface
+                    WidgetCalmSurface()
                 }
             }
             GalleryTile(width: medium, height: small) {

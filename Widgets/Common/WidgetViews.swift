@@ -276,6 +276,7 @@ struct WidgetRitualRow: View {
 struct BreatheInviteView: View {
     let family: WidgetFamily
     var accented = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         switch family {
@@ -321,10 +322,10 @@ struct BreatheInviteView: View {
                     .padding(.top, 2)
                 Text(verbatim: tr("Tap to begin", "Tippen zum Beginnen"))
                     .font(.caption)
-                    .foregroundStyle(accented ? Color.primary.opacity(0.85) : WidgetInk.inkSecondary)
+                    .foregroundStyle(accented ? Color.primary.opacity(0.85) : WidgetInk.calmInkSecondary(colorScheme))
                     .padding(.top, 3)
             }
-            .foregroundStyle(accented ? Color.primary : WidgetInk.ink)
+            .foregroundStyle(accented ? Color.primary : WidgetInk.calmInk(colorScheme))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }

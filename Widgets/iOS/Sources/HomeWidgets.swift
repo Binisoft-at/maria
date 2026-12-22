@@ -42,7 +42,7 @@ struct RitualWidgetEntryView: View {
                     Color.clear
                 } else if entry.snapshot.morning == nil {
                     // The breathing invitation: the calm surface of buddy design v1.0.
-                    WidgetInk.surface
+                    WidgetCalmSurface()
                 } else {
                     WidgetSunrise()
                 }

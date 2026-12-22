@@ -1,6 +1,5 @@
 #if os(iOS)
 import SwiftUI
-import UIKit
 import WidgetKit
 import MariaCore
 
@@ -24,20 +23,12 @@ enum WidgetInk {
     /// Live Activity background (the night before the sunrise).
     static var activityBackground: Color { color(0x1D1A35) }
 
-    // The calm surface and text of buddy design v1.0 (copies of the app's `Tone` – the extension has no Shared/Theme),
-    // light and dark with the system: the idle widget sits on them.
-    static var surface: Color { adaptive(light: 0xFFFFFF, dark: 0x1B2438) }
-    static var ink: Color { adaptive(light: 0x17213B, dark: 0xF5F7FC) }
-    static var inkSecondary: Color { adaptive(light: 0x526078, dark: 0xB8C2D6) }
-
-    /// A colour that follows light and dark.
-    static func adaptive(light: UInt32, dark: UInt32) -> Color {
-        Color(uiColor: UIColor { traits in
-            let hex = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
-        })
-    }
+    // The calm surface and text of buddy design v1.0 (copies of the app's `Tone` – the extension has no Shared/Theme)
+    // for the colour scheme the view is drawn in: WidgetKit renders light and dark separately and sets `colorScheme`
+    // for each, so the views read it from the environment. The idle widget sits on them.
+    static func calmSurface(_ scheme: ColorScheme) -> Color { color(scheme == .dark ? 0x1B2438 : 0xFFFFFF) }
+    static func calmInk(_ scheme: ColorScheme) -> Color { color(scheme == .dark ? 0xF5F7FC : 0x17213B) }
+    static func calmInkSecondary(_ scheme: ColorScheme) -> Color { color(scheme == .dark ? 0xB8C2D6 : 0x526078) }
 
     static var flame: LinearGradient {
         LinearGradient(colors: [color(0xFFE29A), color(0xFF7A3D)], startPoint: .top, endPoint: .bottom)
@@ -100,6 +91,15 @@ struct WidgetPaletteSurface: View {
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
             LinearGradient(colors: [.black.opacity(0.32), .black.opacity(0.05)], startPoint: .top, endPoint: .bottom)
         }
+    }
+}
+
+/// The calm surface of buddy design v1.0 (behind the breathing invitation), light or dark with the system.
+struct WidgetCalmSurface: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        WidgetInk.calmSurface(colorScheme)
     }
 }
 
