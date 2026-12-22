@@ -17,6 +17,8 @@ struct RoutineView: View {
     @Bindable var model: RoutineRunModel
     @Environment(AppModel.self) private var app
     @State private var showEndConfirm = false
+    /// Read on the tap: no step done and under 30 seconds – nothing could be saved, so the dialog only offers to end.
+    @State private var endIsShort = false
     @State private var shownVoiceNote: String?
     @State private var leftOutNoteShown = false
 
@@ -44,8 +46,12 @@ struct RoutineView: View {
         .animation(.easeInOut(duration: 0.6), value: model.phase)
         .animation(.snappy, value: model.undoOffer?.id)
         .confirmationDialog(Text(verbatim: model.routine.endQuestion), isPresented: $showEndConfirm, titleVisibility: .visible) {
-            Button { model.finish(save: true) } label: { Text(verbatim: tr("End and save", "Beenden und speichern")) }
-            Button(role: .destructive) { app.closeRoutine() } label: { Text(verbatim: tr("End without saving", "Beenden ohne Speichern")) }
+            if endIsShort {
+                Button(role: .destructive) { app.closeRoutine() } label: { Text(verbatim: tr("End", "Beenden")) }
+            } else {
+                Button { model.finish(save: true) } label: { Text(verbatim: tr("End and save", "Beenden und speichern")) }
+                Button(role: .destructive) { app.closeRoutine() } label: { Text(verbatim: tr("End without saving", "Beenden ohne Speichern")) }
+            }
             Button(role: .cancel) {} label: { Text(verbatim: backTitle) }
         } message: {
             Text(verbatim: endMessage)
@@ -92,15 +98,12 @@ struct RoutineView: View {
         return tr("Back to the routine", "Zurück zur Routine")
     }
 
-    /// Ending early: with no step done and under 30 seconds nothing could be saved, so it ends at once – no question
-    /// in between. Otherwise the dialog offers to save or discard. Read on the tap, not tied to the clock.
+    /// Ending early always asks first – the owner's rule: X never ends a routine without a second question. With no
+    /// step done and under 30 seconds nothing could be saved, so the dialog only offers to end. Read on the tap.
     private func requestEnd() {
         let done = model.results.filter(\.isDone).count
-        if done == 0 && model.activeSecondsNow < 30 {
-            app.closeRoutine()
-        } else {
-            showEndConfirm = true
-        }
+        endIsShort = done == 0 && model.activeSecondsNow < 30
+        showEndConfirm = true
     }
 
     /// Read when the dialog opens – not tied to the once-a-second clock, so the screen doesn't redraw with it. No
@@ -108,7 +111,9 @@ struct RoutineView: View {
     private var endMessage: String {
         let done = model.results.filter(\.isDone).count
         let saved: String
-        if model.routine.isPrayer {
+        if endIsShort {
+            saved = tr("Under 30 seconds nothing is saved.", "Unter 30 Sekunden wird nichts gespeichert.")
+        } else if model.routine.isPrayer {
             saved = tr("Saved, the prayer appears in your journal.", "Gespeichert erscheint das Gebet in deinem Tagebuch.")
         } else if model.routine.isIncantation {
             saved = tr("Saved, it appears in your journal.", "Gespeichert erscheint sie in deinem Tagebuch.")

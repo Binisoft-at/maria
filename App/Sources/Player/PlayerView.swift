@@ -14,6 +14,8 @@ struct PlayerView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var showEndConfirm = false
+    /// Read on the tap: under 30 seconds nothing could be saved, so the dialog only offers to end.
+    @State private var endIsShort = false
     @State private var showSafetyNotes = false
     @State private var dragOffset: CGFloat = 0
     @State private var chromeVisible = true
@@ -79,8 +81,14 @@ struct PlayerView: View {
             else { player.registerInteraction() }
         }
         .confirmationDialog("End this session?", isPresented: $showEndConfirm, titleVisibility: .visible) {
-            Button("End and save to journal") { player.finish(completed: false) }
-            Button("End without saving", role: .destructive) { app.closePlayer(discard: true) }
+            if endIsShort {
+                Button(role: .destructive) { app.closePlayer(discard: true) } label: {
+                    Text(verbatim: tr("End session", "Sitzung beenden"))
+                }
+            } else {
+                Button("End and save to journal") { player.finish(completed: false) }
+                Button("End without saving", role: .destructive) { app.closePlayer(discard: true) }
+            }
             Button(role: .cancel) {} label: { Text(verbatim: tr("Back to the session", "Zurück zur Sitzung")) }
         } message: {
             Text(verbatim: endMessage)
@@ -97,19 +105,18 @@ struct PlayerView: View {
 
     // MARK: Ending
 
-    /// Ending early: under 30 seconds nothing could be saved, so it ends at once – no question in between. Later the
-    /// dialog offers to save or discard.
+    /// Ending early always asks first (a stray tap must never end a session). Under 30 seconds nothing could be
+    /// saved, so the dialog only offers to end; later it offers to save or discard.
     private func requestEnd() {
-        if player.listenedTime < 30 {
-            app.closePlayer(discard: true)
-        } else {
-            showEndConfirm = true
-        }
+        endIsShort = player.listenedTime < 30
+        showEndConfirm = true
     }
 
     /// Read when the dialog opens. No streak talk; a breathing practice adds what to do when dizzy.
     private var endMessage: String {
-        let saved = tr("Saved sessions appear in your journal.", "Gespeicherte Sitzungen erscheinen in deinem Tagebuch.")
+        let saved = endIsShort
+            ? tr("Under 30 seconds nothing is saved.", "Unter 30 Sekunden wird nichts gespeichert.")
+            : tr("Saved sessions appear in your journal.", "Gespeicherte Sitzungen erscheinen in deinem Tagebuch.")
         guard player.isBreathingPractice else { return saved }
         return saved + " " + tr("If you feel dizzy, stop and breathe normally.", "Wenn dir schwindelig ist: aufhören und normal atmen.")
     }

@@ -654,7 +654,7 @@ struct SearchView: View {
                                 message: tr("Try another word – or pick a session that suits you today.",
                                             "Versuch ein anderes Wort – oder wähle eine Sitzung, die heute zu dir passt."),
                                 pose: .explaining) {
-                    Button(tr("Choose a session", "Sitzung auswählen")) { app.tab = .library }
+                    Button(tr("Choose a session", "Sitzung auswählen")) { app.openLibrary() }
                         .buttonStyle(.primaryAction)
                 }
             }

@@ -300,7 +300,7 @@ struct RoutineTimerChoices: View {
     private func chips(_ choices: [Int]) -> some View {
         ForEach(choices, id: \.self) { seconds in
             FilterChip(title: TimeCode.short(Double(seconds)), symbol: nil, isOn: model.chosenTarget == seconds,
-                       tint: step.vividPalette.accent) {
+                       tint: step.vividPalette.accent, vivid: true) {
                 model.selectTarget(seconds)
             }
         }
