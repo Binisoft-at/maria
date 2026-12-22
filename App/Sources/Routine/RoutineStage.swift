@@ -504,7 +504,7 @@ private struct RoutineBreathCount: View {
                 if let breath {
                     SessionHeroDigits(text: "\(breath.number)", template: "00", colors: palette.digits, glow: palette.accent,
                                       countsDown: false, accessibilityText: "\(breath.number) / \(breaths)")
-                    Text(verbatim: "\(breath.phase.title) · /\(breaths)")
+                    Text(verbatim: tr("\(breath.phase.title) · of \(breaths)", "\(breath.phase.title) · von \(breaths)"))
                         .sessionDisplay(24, relativeTo: .title2, weight: .regular)
                         .contentTransition(.opacity)
                         .accessibilityHidden(true)
