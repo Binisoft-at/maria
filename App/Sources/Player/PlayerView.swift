@@ -2,52 +2,52 @@ import SwiftUI
 import SwiftData
 import MariaCore
 
+/// The session screen. Every start runs at once: a short arrival countdown (with an optional mood row) leads straight
+/// into the session – nothing to confirm first. Layout follows the shared session grammar (`SessionComponents`):
+/// minimize · title · options on top, the main element in the middle, one primary control with a glass group, End.
+///
+/// Performance: this view reads only what changes rarely (phase, part, line, chrome). The clock, the progress bar, the
+/// breathing orb and eyes-closed mode are leaf views – they redraw once a second (or inside their own TimelineView)
+/// without re-rendering the screen around them.
 struct PlayerView: View {
     @Bindable var player: PlayerModel
     @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var showEndConfirm = false
     @State private var dragOffset: CGFloat = 0
     @State private var chromeVisible = true
     @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
 
-    /// Controls are always visible except while a session is playing undisturbed.
-    private var chromeShown: Bool { chromeVisible || player.phase != .playing }
+    /// Controls are always visible except while a session is playing undisturbed (and always with VoiceOver).
+    private var chromeShown: Bool { chromeVisible || player.phase != .playing || voiceOver }
 
     var body: some View {
-        let spec = player.spec
-        let palette = spec.palette
+        let palette = player.spec.palette
         ZStack {
-            PracticeArt(seed: spec.id, palette: palette, motif: spec.artMotif, animated: player.phase == .playing, showsOrb: false)
-                .ignoresSafeArea()
-            LinearGradient(
-                stops: [
-                    .init(color: .black.opacity(0.42), location: 0),
-                    .init(color: .black.opacity(0.08), location: 0.35),
-                    .init(color: .black.opacity(0.12), location: 0.6),
-                    .init(color: .black.opacity(0.55), location: 1),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            Color.black
-                .opacity(player.eyesClosed ? 0.95 : (player.phase == .playing && !chromeVisible ? 0.22 : 0))
-                .ignoresSafeArea()
-                .animation(.easeInOut(duration: 1.4), value: player.eyesClosed)
-                .animation(.easeInOut(duration: 1.4), value: chromeVisible)
+            PlayerBackdrop(player: player, palette: palette, dimmed: player.phase == .playing && !chromeVisible)
 
             if player.eyesClosed {
-                eyesClosedOverlay(palette)
+                EyesClosedView(player: player, palette: palette)
+                    .transition(.opacity)
+            } else if player.phase == .finished {
+                VStack(spacing: 0) {
+                    topBar
+                        .padding(.horizontal, 20)
+                        .padding(.top, 10)
+                    CompletionView(player: player)
+                }
+                .transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     topBar
                         .opacity(chromeShown ? 1 : 0)
                         .allowsHitTesting(chromeShown)
-                    Spacer(minLength: 16)
+                    Spacer(minLength: 12)
                     center(palette)
-                    Spacer(minLength: 16)
+                    Spacer(minLength: 12)
                     bottom(palette)
                 }
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 24)
                 .padding(.top, 10)
                 .padding(.bottom, 14)
                 .transition(.opacity)
@@ -55,6 +55,7 @@ struct PlayerView: View {
         }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
         .offset(y: max(0, dragOffset))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
@@ -63,7 +64,8 @@ struct PlayerView: View {
             Haptics.play(.light)
         }
         .onTapGesture { player.registerInteraction() }
-        .gesture(swipeGesture)
+        // The summary scrolls: there the swipe gesture stays out of the way.
+        .gesture(swipeGesture, including: player.phase == .finished ? .subviews : .all)
         .task(id: player.interactionCount) {
             withAnimation(.easeOut(duration: 0.35)) { chromeVisible = true }
             try? await Task.sleep(nanoseconds: 6_000_000_000)
@@ -91,55 +93,49 @@ struct PlayerView: View {
 
     // MARK: Top bar
 
+    private func leadingAction() {
+        if player.isActive { app.minimizePlayer() } else { app.closePlayer() }
+    }
+
     private var topBar: some View {
-        HStack {
-            Button {
-                if player.isActive { app.minimizePlayer() } else { app.closePlayer() }
-            } label: {
-                Image(systemName: player.isActive ? "chevron.down" : "xmark")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
+        SessionTopBar(
+            leadingSymbol: player.isActive ? "chevron.down" : "xmark",
+            leadingLabel: player.isActive ? String(localized: "Minimize") : String(localized: "Close"),
+            leadingAction: { leadingAction() },
+            center: {
+                SessionTitle(eyebrow: player.contextTitle ?? "", title: player.isActive ? player.spec.title : "")
+            },
+            trailing: {
+                if player.phase != .finished { optionsMenu }
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel(player.isActive ? "Minimize" : "Close")
-            Spacer()
-            VStack(spacing: 2) {
-                if let contextTitle = player.contextTitle {
-                    Text(contextTitle).eyebrowStyle().opacity(0.75).lineLimit(1)
-                }
-                Text(player.isActive ? player.spec.title : "")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+        )
+    }
+
+    private var optionsMenu: some View {
+        Menu {
+            Picker("Voice", selection: Binding(get: { player.voiceChoice }, set: { player.setVoice($0) })) {
+                ForEach(VoiceChoice.allCases) { Text(app.voice.displayName(for: $0)).tag($0) }
             }
-            Spacer()
-            Menu {
-                Picker("Voice", selection: Binding(get: { player.voiceChoice }, set: { player.setVoice($0) })) {
-                    ForEach(VoiceChoice.allCases) { Text(app.voice.displayName(for: $0)).tag($0) }
-                }
-                Picker("Style", selection: Binding(get: { player.styleOverride }, set: { player.setStyle($0) })) {
-                    Text("Default (\(player.baseSpec.style.title))").tag(VoiceStyle?.none)
-                    ForEach(VoiceStyle.allCases) { Label($0.title, systemImage: $0.symbol).tag(VoiceStyle?.some($0)) }
-                }
-                Picker("Background", selection: Binding(get: { player.soundscape }, set: { player.setSoundscape($0) })) {
-                    ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                }
-                Divider()
-                Toggle(isOn: $player.captionsOn) { Label("Show spoken words", systemImage: "captions.bubble") }
+            Picker("Style", selection: Binding(get: { player.styleOverride }, set: { player.setStyle($0) })) {
+                Text("Default (\(player.baseSpec.style.title))").tag(VoiceStyle?.none)
+                ForEach(VoiceStyle.allCases) { Label($0.title, systemImage: $0.symbol).tag(VoiceStyle?.some($0)) }
+            }
+            Picker("Background", selection: Binding(get: { player.soundscape }, set: { player.setSoundscape($0) })) {
+                ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+            }
+            Divider()
+            Toggle(isOn: $player.captionsOn) { Label("Show spoken words", systemImage: "captions.bubble") }
+            if player.isActive {
                 Button { withAnimation { player.eyesClosed = true } } label: { Label("Eyes-closed mode", systemImage: "moon") }
-                if player.isActive {
-                    Divider()
-                    Button(role: .destructive) { showEndConfirm = true } label: { Label("End session", systemImage: "stop.fill") }
-                }
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.headline)
-                    .frame(width: 44, height: 44)
+                Divider()
+                Button(role: .destructive) { showEndConfirm = true } label: { Label("End session", systemImage: "stop.fill") }
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .accessibilityLabel("Session options")
+        } label: {
+            SessionMenuLabel(symbol: "slider.horizontal.3")
         }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(Text("Session options"))
     }
 
     // MARK: Center
@@ -147,136 +143,137 @@ struct PlayerView: View {
     @ViewBuilder
     private func center(_ palette: Palette) -> some View {
         switch player.phase {
-        case .ready:
-            readyPanel(palette)
-        case .preparing:
-            VStack(spacing: 22) {
-                ZStack {
-                    Circle().stroke(.white.opacity(0.18), lineWidth: 3)
-                    Circle().trim(from: 0, to: player.prepareProgress)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.easeInOut, value: player.prepareProgress)
-                    Image(systemName: "waveform").font(.title)
-                        .symbolEffect(.variableColor.iterative, options: .repeating)
-                }
-                .frame(width: 110, height: 110)
-                Text("Preparing \(app.voice.displayName(for: player.voiceChoice))’s voice")
-                    .font(.display(26, weight: .regular))
-                    .multilineTextAlignment(.center)
-                Text("Only the first time – then it works offline.")
-                    .font(.subheadline)
-                    .opacity(0.75)
-                Button {
-                    player.startWithoutWaiting()
-                } label: {
-                    Label { Text(verbatim: tr("Start now", "Jetzt starten")) } icon: { Image(systemName: "play.fill") }
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .padding(.top, 6)
-                Text(verbatim: tr("Lines that aren’t ready yet use the Apple voice.", "Noch nicht fertige Sätze spricht die Apple-Stimme."))
-                    .font(.caption)
-                    .multilineTextAlignment(.center)
-                    .opacity(0.6)
-            }
-        case .countdown(let n):
-            VStack(spacing: 14) {
-                Text("Settle in")
-                    .font(.display(24, weight: .regular))
-                    .opacity(0.8)
-                Text("\(n)")
-                    .font(.display(120, weight: .light))
-                    .contentTransition(.numericText(countsDown: true))
-                    .animation(.snappy, value: n)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { player.skipCountdown() }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint(Text(verbatim: tr("Starts the session now", "Startet die Sitzung sofort")))
+        case .ready, .preparing, .countdown:
+            arrival(palette)
         case .playing, .paused:
             activeCenter(palette)
         case .finished:
-            CompletionView(player: player)
+            EmptyView()
         }
     }
 
-    private func readyPanel(_ palette: Palette) -> some View {
-        VStack(spacing: 26) {
-            VStack(spacing: 10) {
-                Text(player.spec.kind.title).eyebrowStyle().opacity(0.8)
-                Text(player.spec.title)
-                    .font(.display(40))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(player.spec.subtitle.isEmpty ? TimeCode.short(player.duration) : player.spec.subtitle)
-                    .font(.headline)
-                    .opacity(0.8)
-            }
-            if moodCheckIn {
-                VStack(spacing: 12) {
-                    Text("How are you arriving?")
-                        .font(.system(.title3, design: .serif))
-                    MoodPicker(mood: $player.moodBefore)
-                }
-                .padding(.vertical, 18)
-                .padding(.horizontal, 22)
-                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            }
-            GlassEffectContainer(spacing: 10) {
-                HStack(spacing: 10) {
-                    Menu {
-                        Picker("Voice", selection: Binding(get: { player.voiceChoice }, set: { player.setVoice($0) })) {
-                            ForEach(VoiceChoice.allCases) { Text(app.voice.displayName(for: $0)).tag($0) }
-                        }
-                    } label: {
-                        Label(app.voice.displayName(for: player.voiceChoice), systemImage: "waveform")
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 14).padding(.vertical, 10)
-                    }
-                    .glassEffect(.clear.interactive(), in: .capsule)
-                    Menu {
-                        Picker("Background", selection: Binding(get: { player.soundscape }, set: { player.setSoundscape($0) })) {
-                            ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                        }
-                    } label: {
-                        Label(player.soundscape.title, systemImage: player.soundscape.symbol)
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 14).padding(.vertical, 10)
-                    }
-                    .glassEffect(.clear.interactive(), in: .capsule)
-                }
-            }
-            if player.needsVoicePreparation {
-                Label("The voice is generated once (needs internet).", systemImage: "arrow.down.circle")
-                    .font(.caption).opacity(0.75)
-            }
-            Button {
-                player.begin()
-            } label: {
-                Label("Begin", systemImage: "play.fill")
-                    .font(.title3.weight(.semibold))
-                    .padding(.horizontal, 36)
-                    .padding(.vertical, 10)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(palette.middle)
-            .keyboardShortcut(.defaultAction)
-            if let note = player.prepareNote {
-                Text(note).font(.caption).opacity(0.75).multilineTextAlignment(.center)
-            }
+    /// The arrival moment: what is starting, the countdown (or the voice being prepared), and – if wanted – a mood
+    /// row. Nothing here has to be answered: the session starts when the countdown ends.
+    private func arrival(_ palette: Palette) -> some View {
+        ViewThatFits(in: .vertical) {
+            arrivalContent(compact: false)
+            arrivalContent(compact: true)
         }
         .frame(maxWidth: 520)
+    }
+
+    private func arrivalContent(compact: Bool) -> some View {
+        VStack(spacing: compact ? 14 : 22) {
+            VStack(spacing: 8) {
+                if !compact {
+                    Text(player.spec.kind.title).eyebrowStyle().opacity(0.8)
+                }
+                Text(player.spec.title)
+                    .sessionDisplay(compact ? 26 : 34, relativeTo: .largeTitle)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(compact ? 1 : 3)
+                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !compact {
+                    Text(player.spec.subtitle.isEmpty ? TimeCode.short(player.duration) : player.spec.subtitle)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .opacity(0.8)
+                }
+            }
+            switch player.phase {
+            case .countdown(let n):
+                SessionCountdownView(label: String(localized: "Settle in"), value: n) { player.skipCountdown() }
+            case .preparing:
+                preparing(compact: compact)
+            default:
+                EmptyView()
+            }
+            if moodCheckIn {
+                VStack(spacing: 10) {
+                    Text("How are you arriving?")
+                        .font(.system(.headline, design: .serif))
+                    MoodPicker(mood: $player.moodBefore, compact: true)
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 18)
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            if !compact {
+                arrivalChoices
+            }
+            if let note = player.prepareNote {
+                Text(note)
+                    .font(.caption)
+                    .opacity(0.75)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private func preparing(compact: Bool) -> some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.18), lineWidth: 3)
+                Circle().trim(from: 0, to: player.prepareProgress)
+                    .stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.easeInOut, value: player.prepareProgress)
+                Image(systemName: "waveform").font(.title)
+                    .symbolEffect(.variableColor.iterative, options: .repeating)
+            }
+            .frame(width: compact ? 64 : 96, height: compact ? 64 : 96)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Preparing \(app.voice.displayName(for: player.voiceChoice))’s voice"))
+            .accessibilityValue(Text(verbatim: "\(Int(player.prepareProgress * 100)) %"))
+            Text("Preparing \(app.voice.displayName(for: player.voiceChoice))’s voice")
+                .sessionDisplay(22, relativeTo: .title2, weight: .regular)
+                .multilineTextAlignment(.center)
+                .accessibilityHidden(true)
+            if !compact {
+                Text("Only the first time – then it works offline.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .opacity(0.75)
+            }
+        }
+    }
+
+    /// Voice and soundscape for this session – optional, also in the options menu.
+    private var arrivalChoices: some View {
+        GlassEffectContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                Menu {
+                    Picker("Voice", selection: Binding(get: { player.voiceChoice }, set: { player.setVoice($0) })) {
+                        ForEach(VoiceChoice.allCases) { Text(app.voice.displayName(for: $0)).tag($0) }
+                    }
+                } label: {
+                    Label(app.voice.displayName(for: player.voiceChoice), systemImage: "waveform")
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(1)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                }
+                .glassEffect(.clear.interactive(), in: .capsule)
+                Menu {
+                    Picker("Background", selection: Binding(get: { player.soundscape }, set: { player.setSoundscape($0) })) {
+                        ForEach(Soundscape.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+                    }
+                } label: {
+                    Label(player.soundscape.title, systemImage: player.soundscape.symbol)
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(1)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                }
+                .glassEffect(.clear.interactive(), in: .capsule)
+            }
+        }
     }
 
     @ViewBuilder
     private func activeCenter(_ palette: Palette) -> some View {
         let segment = player.currentSegment
         let total = player.spec.segments.count
-        VStack(spacing: 22) {
+        VStack(spacing: 20) {
             if total > 1, let segment {
                 Text("Part \(player.segmentIndex + 1) of \(total)  ·  \(segment.title.isEmpty ? segment.kind.title : segment.title)")
                     .eyebrowStyle()
@@ -284,59 +281,50 @@ struct PlayerView: View {
                     .lineLimit(1)
                     .contentTransition(.opacity)
             }
-            if let breath = player.breath {
-                BreathOrb(scale: breath.orbScale, palette: palette, size: 300)
-                    .overlay {
-                        VStack(spacing: 6) {
-                            Text(breath.phase.title)
-                                .font(.display(30))
-                                .contentTransition(.opacity)
-                                .animation(.easeInOut(duration: 0.4), value: breath.phase)
-                            Text("\(Int(ceil(breath.remaining)))")
-                                .font(.timer(22))
-                                .opacity(0.75)
-                                .contentTransition(.numericText(countsDown: true))
-                        }
-                    }
+            if segment?.kind == .breathe {
+                PlayerBreathOrb(player: player, palette: palette)
                     .onTapGesture { player.togglePlay() }
             } else if segment?.kind == .activity {
                 VStack(spacing: 10) {
-                    Text(TimeCode.clock(player.segmentRemaining))
-                        .font(.timer(96, weight: .thin))
-                        .contentTransition(.numericText(countsDown: true))
+                    PlayerSegmentClock(player: player)
+                        .sessionTimer(96, relativeTo: .largeTitle, weight: .thin, maxScale: 1.1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     if let caption = segment?.caption, !caption.isEmpty {
                         Text(caption)
-                            .font(.display(22, weight: .regular))
+                            .sessionDisplay(22, relativeTo: .title3, weight: .regular)
                             .multilineTextAlignment(.center)
                             .opacity(0.85)
                     }
                 }
                 .onTapGesture { player.togglePlay() }
             } else {
-                VStack(spacing: 20) {
+                VStack(spacing: 18) {
                     Text(segment?.title ?? "")
-                        .font(.display(38))
+                        .sessionDisplay(34, relativeTo: .largeTitle)
                         .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .minimumScaleFactor(0.7)
                         .contentTransition(.opacity)
                     if player.captionsOn && !player.currentLine.isEmpty {
                         Text(player.currentLine)
-                            .font(.display(22, weight: .regular))
-                            .italic()
+                            .sessionDisplay(21, relativeTo: .title3, weight: .regular, italic: true)
                             .multilineTextAlignment(.center)
                             .lineSpacing(4)
                             .opacity(0.88)
                             .frame(maxWidth: 560)
+                            .minimumScaleFactor(0.8)
                             .id(player.currentLine)
                             .transition(.opacity.combined(with: .offset(y: 8)))
                     } else if let caption = segment?.caption, !caption.isEmpty {
                         Text(caption)
-                            .font(.display(20, weight: .regular))
+                            .sessionDisplay(19, relativeTo: .body, weight: .regular)
                             .multilineTextAlignment(.center)
                             .opacity(0.75)
                             .frame(maxWidth: 520)
                     }
-                    Text(TimeCode.clock(player.segmentRemaining))
-                        .font(.timer(17, weight: .medium))
+                    PlayerSegmentClock(player: player)
+                        .sessionTimer(17, relativeTo: .subheadline, weight: .medium)
                         .opacity(0.6)
                 }
                 .animation(.easeInOut(duration: 0.8), value: player.currentLine)
@@ -355,86 +343,54 @@ struct PlayerView: View {
 
     @ViewBuilder
     private func bottom(_ palette: Palette) -> some View {
-        if player.isActive {
-            VStack(spacing: 18) {
-                VStack(spacing: 8) {
-                    TimelineBar(segments: player.spec.segments, palette: palette, currentIndex: player.segmentIndex, progress: player.segmentProgress, height: 4) { index in
-                        player.jump(to: index)
-                    }
-                    HStack {
-                        Text(TimeCode.clock(player.elapsed))
-                        Spacer()
-                        Text("−" + TimeCode.clock(player.remaining))
-                    }
-                    .font(.timer(12, weight: .medium))
-                    .opacity(0.7)
+        switch player.phase {
+        case .ready:
+            SessionPrimaryButton(title: tr("Start", "Starten"), symbol: "play.fill", tint: palette.middle) { player.begin() }
+        case .preparing:
+            VStack(spacing: 10) {
+                SessionPrimaryButton(title: tr("Start now", "Jetzt starten"), symbol: "play.fill", tint: palette.middle) {
+                    player.startWithoutWaiting()
                 }
-                .frame(maxWidth: 620)
-                .opacity(chromeShown ? 1 : 0.35)
-                GlassEffectContainer(spacing: 26) {
-                    HStack(spacing: 30) {
-                        Button { player.skipBack() } label: {
-                            Image(systemName: "backward.end.fill").font(.title3).frame(width: 56, height: 56)
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .accessibilityLabel("Previous part")
-                        Button { player.togglePlay() } label: {
-                            Image(systemName: player.phase == .playing ? "pause.fill" : "play.fill")
-                                .font(.title)
-                                .frame(width: 80, height: 80)
-                                .contentTransition(.symbolEffect(.replace))
-                        }
-                        .buttonStyle(.glassProminent)
-                        .buttonBorderShape(.circle)
-                        .tint(palette.middle)
-                        .accessibilityLabel(player.phase == .playing ? "Pause" : "Play")
-                        Button { player.skipForward() } label: {
-                            Image(systemName: "forward.end.fill").font(.title3).frame(width: 56, height: 56)
-                        }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.circle)
-                        .accessibilityLabel("Next part")
-                    }
-                }
-                .opacity(chromeShown ? 1 : 0)
-                .allowsHitTesting(chromeShown)
-                // Ending early is always one tap away: then save to the journal or discard.
-                Button { showEndConfirm = true } label: {
-                    Label("End session", systemImage: "stop.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.capsule)
-                .opacity(chromeShown ? 1 : 0)
-                .allowsHitTesting(chromeShown)
+                Text(verbatim: tr("Lines that aren’t ready yet use the Apple voice.", "Noch nicht fertige Sätze spricht die Apple-Stimme."))
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+                    .opacity(0.6)
             }
-            .simultaneousGesture(LongPressGesture(minimumDuration: 1.2).onEnded { _ in showEndConfirm = true })
+        case .countdown:
+            SessionPrimaryButton(title: tr("Start now", "Jetzt starten"), symbol: "play.fill", tint: palette.middle) {
+                player.skipCountdown()
+            }
+        case .playing, .paused:
+            activeControls(palette)
+        case .finished:
+            EmptyView()
         }
     }
 
-    // MARK: Eyes closed
-
-    private func eyesClosedOverlay(_ palette: Palette) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let scale = player.breath?.orbScale ?? (0.75 + 0.1 * sin(t * 2 * .pi / 8))
-            VStack(spacing: 18) {
-                Circle()
-                    .fill(palette.bottom.opacity(0.35))
-                    .frame(width: 70, height: 70)
-                    .scaleEffect(scale)
-                Text(player.currentSegment?.title ?? "")
-                    .font(.system(.footnote, design: .serif))
-                    .foregroundStyle(.white.opacity(0.35))
-                Text("−" + TimeCode.clock(player.remaining))
-                    .font(.timer(12))
-                    .foregroundStyle(.white.opacity(0.25))
+    private func activeControls(_ palette: Palette) -> some View {
+        VStack(spacing: 18) {
+            PlayerProgress(player: player, palette: palette)
+                .frame(maxWidth: 620)
+                .opacity(chromeShown ? 1 : 0.35)
+            SessionControlGroup {
+                SessionIconButton(symbol: "backward.end.fill", label: String(localized: "Previous part"), diameter: 56, font: .title3) {
+                    player.skipBack()
+                }
+            } primary: {
+                PlayPauseButton(isPlaying: player.phase == .playing, tint: palette.middle) { player.togglePlay() }
+            } trailing: {
+                SessionIconButton(symbol: "forward.end.fill", label: String(localized: "Next part"), diameter: 56, font: .title3) {
+                    player.skipForward()
+                }
             }
+            .opacity(chromeShown ? 1 : 0)
+            .allowsHitTesting(chromeShown)
+            // Ending early is always one tap away: then save to the journal or discard.
+            SessionEndButton(title: String(localized: "End session")) { showEndConfirm = true }
+                .opacity(chromeShown ? 1 : 0)
+                .allowsHitTesting(chromeShown)
         }
-        .onTapGesture { withAnimation { player.registerInteraction() } }
+        .simultaneousGesture(LongPressGesture(minimumDuration: 1.2).onEnded { _ in showEndConfirm = true })
     }
 
     // MARK: Gestures & keys
@@ -451,9 +407,7 @@ struct PlayerView: View {
                 let dx = value.translation.width
                 let dy = value.translation.height
                 if abs(dy) > abs(dx) {
-                    if dy > 140 {
-                        if player.isActive { app.minimizePlayer() } else { app.closePlayer() }
-                    }
+                    if dy > 140 { leadingAction() }
                 } else if player.isActive {
                     if dx < -60 { player.skipForward(); Haptics.play(.light) }
                     if dx > 60 { player.skipBack(); Haptics.play(.light) }
@@ -461,7 +415,17 @@ struct PlayerView: View {
             }
     }
 
-    /// Hidden buttons that provide keyboard shortcuts (space, arrows, escape) on Mac and iPad.
+    /// Return starts what is waiting (the countdown, a voice still preparing).
+    private func primaryAction() {
+        switch player.phase {
+        case .ready: player.begin()
+        case .preparing: player.startWithoutWaiting()
+        case .countdown: player.skipCountdown()
+        default: break
+        }
+    }
+
+    /// Hidden buttons that provide keyboard shortcuts (space, arrows, return, escape) on Mac and iPad.
     /// Not on the completion screen: there space and arrows belong to the journal note.
     private var keyboardShortcuts: some View {
         ZStack {
@@ -470,17 +434,181 @@ struct PlayerView: View {
                 Button("") { player.skipForward() }.keyboardShortcut(.rightArrow, modifiers: [])
                 Button("") { player.skipBack() }.keyboardShortcut(.leftArrow, modifiers: [])
             }
-            Button("") { if player.isActive { app.minimizePlayer() } else { app.closePlayer() } }.keyboardShortcut(.escape, modifiers: [])
+            if !player.isActive && player.phase != .finished {
+                Button("") { primaryAction() }.keyboardShortcut(.defaultAction)
+            }
+            Button("") { leadingAction() }.keyboardShortcut(.escape, modifiers: [])
         }
         .opacity(0)
         .accessibilityHidden(true)
     }
 }
 
+// MARK: - Leaf views
+
+/// The practice's landscape with its shade. The drift stops while paused or with eyes closed.
+private struct PlayerBackdrop: View {
+    let player: PlayerModel
+    let palette: Palette
+    let dimmed: Bool
+
+    var body: some View {
+        let spec = player.spec
+        ZStack {
+            PracticeArt(seed: spec.id, palette: palette, motif: spec.artMotif, animated: true, showsOrb: false,
+                        paused: player.phase != .playing || player.eyesClosed)
+                .ignoresSafeArea()
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.42), location: 0),
+                    .init(color: .black.opacity(0.08), location: 0.35),
+                    .init(color: .black.opacity(0.12), location: 0.6),
+                    .init(color: .black.opacity(0.55), location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            Color.black
+                .opacity(player.eyesClosed ? 0.95 : (player.phase == .finished ? 0.25 : (dimmed ? 0.22 : 0)))
+                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 1.4), value: player.eyesClosed)
+                .animation(.easeInOut(duration: 1.4), value: dimmed)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The big round play/pause control – the primary control while a session runs.
+private struct PlayPauseButton: View {
+    let isPlaying: Bool
+    let tint: Color
+    let action: () -> Void
+    @ScaledMetric(relativeTo: .title) private var unit: CGFloat = 1
+
+    var body: some View {
+        let size = 80 * min(1.25, max(1, unit))
+        Button(action: action) {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(.title)
+                .frame(width: size, height: size)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.circle)
+        .tint(tint)
+        .accessibilityLabel(isPlaying ? Text("Pause") : Text("Play"))
+    }
+}
+
+/// The current part's remaining time – redraws once a second on its own.
+private struct PlayerSegmentClock: View {
+    let player: PlayerModel
+
+    var body: some View {
+        Text(verbatim: TimeCode.clock(player.segmentRemaining))
+            .contentTransition(.numericText(countsDown: true))
+    }
+}
+
+/// The parts bar with elapsed and remaining time. The bar glides between the once-a-second updates.
+private struct PlayerProgress: View {
+    let player: PlayerModel
+    let palette: Palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 8) {
+            TimelineBar(segments: player.spec.segments, palette: palette, currentIndex: player.segmentIndex, progress: player.segmentProgress, height: 4) { index in
+                player.jump(to: index)
+            }
+            .animation(player.phase == .playing && !reduceMotion ? .linear(duration: 1) : nil, value: player.elapsed)
+            HStack {
+                Text(verbatim: TimeCode.clock(player.elapsed))
+                Spacer()
+                Text(verbatim: "−" + TimeCode.clock(player.remaining))
+            }
+            .font(.timer(12, weight: .medium))
+            .opacity(0.7)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "\(TimeCode.clock(player.elapsed)) / \(TimeCode.clock(player.duration))"))
+        }
+    }
+}
+
+/// The breathing orb: its own 30 fps timeline while playing, still while paused.
+private struct PlayerBreathOrb: View {
+    let player: PlayerModel
+    let palette: Palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        // Read so a jump while paused redraws the orb at its new place.
+        let _ = player.second
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: player.phase != .playing)) { context in
+            let state = player.breathState(at: context.date)
+            let raw = state?.orbScale ?? 0.6
+            // With Reduce Motion the orb still guides the breath, with a smaller swing.
+            let scale = reduceMotion ? 0.72 + (raw - 0.72) * 0.4 : raw
+            BreathOrb(scale: scale, palette: palette, size: 300)
+                .overlay {
+                    if let state {
+                        VStack(spacing: 6) {
+                            Text(state.phase.title)
+                                .sessionDisplay(30, relativeTo: .title, maxScale: 1.3)
+                            Text(verbatim: "\(Int(ceil(state.remaining)))")
+                                .sessionTimer(22, relativeTo: .title2, weight: .regular)
+                                .opacity(0.75)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+        }
+    }
+}
+
+/// Eyes-closed mode: a dim, slow pulse (the breath if there is one) – a tap brings the controls back.
+private struct EyesClosedView: View {
+    let player: PlayerModel
+    let palette: Palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let breathing = player.currentSegment?.kind == .breathe
+        TimelineView(.animation(minimumInterval: 1.0 / 10.0, paused: player.phase != .playing || (reduceMotion && !breathing))) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let scale = player.breathState(at: context.date)?.orbScale ?? (reduceMotion ? 0.8 : 0.75 + 0.1 * sin(t * 2 * .pi / 8))
+            VStack(spacing: 18) {
+                Circle()
+                    .fill(palette.bottom.opacity(0.35))
+                    .frame(width: 70, height: 70)
+                    .scaleEffect(scale)
+                Text(player.currentSegment?.title ?? "")
+                    .font(.system(.footnote, design: .serif))
+                    .foregroundStyle(.white.opacity(0.35))
+                Text(verbatim: "−" + TimeCode.clock(player.remaining))
+                    .font(.timer(12))
+                    .foregroundStyle(.white.opacity(0.25))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation { player.registerInteraction() } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Eyes-closed mode"))
+        .accessibilityValue(Text(verbatim: player.currentSegment?.title ?? ""))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text(verbatim: tr("Shows the controls again", "Zeigt die Steuerung wieder")))
+        .accessibilityAction { withAnimation { player.registerInteraction() } }
+    }
+}
+
+// MARK: - Completion
+
+/// After a session: the celebration and Done first, then streak, mood and note below.
 struct CompletionView: View {
     @Bindable var player: PlayerModel
     @Environment(AppModel.self) private var app
-    @State private var ring: Double = 0
+    @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
     @FocusState private var noteFocused: Bool
 
     /// Return ends the note (the keyboard would otherwise stay up over "Done" – a multi-line field has no other way out).
@@ -499,81 +627,93 @@ struct CompletionView: View {
     }
 
     var body: some View {
-        VStack(spacing: 24) {
-            if !noteFocused {
-                ZStack {
-                    Circle().stroke(.white.opacity(0.18), lineWidth: 4)
-                    Circle()
-                        .trim(from: 0, to: ring)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: player.completed ? "checkmark" : "leaf")
-                        .font(.system(size: 34, weight: .light))
-                        .symbolEffect(.bounce, value: ring)
-                }
-                .frame(width: 96, height: 96)
-                .onAppear { withAnimation(.easeInOut(duration: 1.4).delay(0.2)) { ring = player.completed ? 1 : max(0.1, player.progress) } }
-            }
-            VStack(spacing: 8) {
-                Text(player.completed ? "Well done." : (player.didLog ? "Session saved." : "Session ended."))
-                    .font(.display(42))
-                Text(player.didLog || player.completed
-                     ? "\(TimeCode.short(player.sessionTime)) of \(player.spec.title)"
-                     : "Shorter than 30 seconds – not added to your journal.")
-                    .font(.system(.headline, design: .serif))
-                    .opacity(0.85)
-                    .multilineTextAlignment(.center)
-            }
-            if player.didLog {
-                if !noteFocused {
-                    // Its own view: typing the note doesn't recount the whole journal for the streak.
+        ScrollView {
+            VStack(spacing: 22) {
+                SessionCelebration(
+                    symbol: player.completed ? "checkmark" : "leaf",
+                    fill: player.completed ? 1 : max(0.1, player.progress),
+                    title: Text(player.completed ? "Well done." : (player.didLog ? "Session saved." : "Session ended.")),
+                    subtitle: Text(player.didLog || player.completed
+                                   ? "\(TimeCode.short(player.sessionTime)) of \(player.spec.title)"
+                                   : "Shorter than 30 seconds – not added to your journal.")
+                )
+                .padding(.top, 16)
+                if player.didLog {
+                    // Its own view: typing the note doesn't recount the journal for the streak.
                     CompletionStats()
+                    reflection
                 }
-                VStack(spacing: 12) {
-                    Text("How do you feel now?").font(.system(.title3, design: .serif))
-                    MoodPicker(mood: $player.moodAfter)
-                    if player.moodBefore > 0 && player.moodAfter > 0 {
-                        let delta = player.moodAfter - player.moodBefore
-                        Text(delta > 0 ? "Lighter than when you arrived." : delta == 0 ? "Steady." : "That’s okay – rest isn’t a performance task.")
-                            .font(.system(.subheadline, design: .serif)).italic()
-                            .opacity(0.85)
-                    }
-                    TextField("A note for your journal", text: noteBinding, axis: .vertical)
-                        .textFieldStyle(.plain)
-                        .lineLimit(1...4)
-                        .focused($noteFocused)
-                        .submitLabel(.done)
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.12)))
-                }
-                .padding(18)
-                .frame(maxWidth: 440)
-                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             }
-            HStack(spacing: 14) {
+            .padding(.horizontal, 22)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            SessionActionBar {
                 Button {
                     app.closePlayer()
                 } label: {
-                    Text("Done").font(.headline).padding(.horizontal, 28).padding(.vertical, 8)
+                    Text("Done")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(player.spec.palette.middle)
                 .keyboardShortcut(.defaultAction)
                 Button {
-                    player.prepareAgain()
+                    player.again()
                 } label: {
-                    Label("Again", systemImage: "arrow.counterclockwise").padding(.vertical, 8)
+                    Label { Text(verbatim: tr("Again", "Nochmal")) } icon: { Image(systemName: "arrow.counterclockwise") }
+                        .lineLimit(1)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 6)
                 }
                 .buttonStyle(.glass)
             }
+            .frame(maxWidth: 560)
         }
-        .animation(.easeInOut(duration: 0.25), value: noteFocused)
+    }
+
+    /// Mood after (only with the mood check-in on) and a note for the journal.
+    private var reflection: some View {
+        VStack(spacing: 12) {
+            if moodCheckIn {
+                Text("How do you feel now?").font(.system(.title3, design: .serif))
+                MoodPicker(mood: $player.moodAfter)
+                if player.moodBefore > 0 && player.moodAfter > 0 {
+                    let delta = player.moodAfter - player.moodBefore
+                    Text(delta > 0 ? "Lighter than when you arrived." : delta == 0 ? "Steady." : "That’s okay – rest isn’t a performance task.")
+                        .font(.system(.subheadline, design: .serif)).italic()
+                        .multilineTextAlignment(.center)
+                        .opacity(0.85)
+                }
+            }
+            TextField("A note for your journal", text: noteBinding, axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(1...4)
+                .focused($noteFocused)
+                .submitLabel(.done)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.12)))
+        }
+        .padding(18)
+        .frame(maxWidth: 440)
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
-/// Streak and today's minutes after a saved session.
+/// Streak and today's minutes after a saved session. Reads only the recent journal, not every entry ever made.
 private struct CompletionStats: View {
-    @Query(sort: \SessionLog.startedAt, order: .reverse) private var logs: [SessionLog]
+    @Query private var logs: [SessionLog]
+
+    init() {
+        let since = Calendar.current.date(byAdding: .day, value: -730, to: Date()) ?? .distantPast
+        _logs = Query(filter: #Predicate<SessionLog> { $0.startedAt >= since }, sort: \SessionLog.startedAt, order: .reverse)
+    }
 
     var body: some View {
         let streak = Insights.currentStreak(days: Set(logs.map(\.startedAt)))
@@ -597,5 +737,6 @@ private struct CompletionStats: View {
             Text(label).font(.caption).opacity(0.75)
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }

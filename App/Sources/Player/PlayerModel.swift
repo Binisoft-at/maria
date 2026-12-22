@@ -3,6 +3,9 @@ import AVFoundation
 import Observation
 import SwiftData
 import MariaCore
+#if os(iOS)
+import UIKit
+#endif
 
 /// Runs one session: clock, timeline events, voice, bells, ambience, breathing state, logging.
 @MainActor
@@ -26,10 +29,13 @@ final class PlayerModel: Identifiable {
     var phase: Phase = .ready
     var prepareProgress: Double = 0
     var prepareNote: String?
+    /// Seconds into the session in whole seconds – views that show the clock redraw once a second, not on every
+    /// tick. The engine works with `position`; the orb reads `breathState(at:)` inside a TimelineView.
     private(set) var elapsed: TimeInterval = 0
     private(set) var segmentIndex: Int = 0
     private(set) var currentLine: String = ""
-    private(set) var breath: BreathState?
+    /// The breathing state the engine last acted on (haptics, chimes, cues). Not observed – it changes all the time.
+    @ObservationIgnored private(set) var breath: BreathState?
     private(set) var styleOverride: VoiceStyle?
     private(set) var voiceChoice: VoiceChoice
     private(set) var soundscape: Soundscape
@@ -48,19 +54,25 @@ final class PlayerModel: Identifiable {
 
     @ObservationIgnored let voice: VoiceService
     @ObservationIgnored private let context: ModelContext
-    @ObservationIgnored private let ambient = AmbientEngine()
+    /// Made when the session starts playing, not on the tap that opens the player (audio engine set-up).
+    @ObservationIgnored private var ambientEngine: AmbientEngine?
     @ObservationIgnored private let bells = BellPlayer()
     @ObservationIgnored private let nowPlaying = NowPlaying()
     @ObservationIgnored private var ticker: Timer?
     @ObservationIgnored private var clockStart: Date?
     @ObservationIgnored private var accumulated: TimeInterval = 0
+    /// The precise position – what the engine works with (`elapsed` is its whole seconds).
+    @ObservationIgnored private var position: TimeInterval = 0
+    /// "Dim after 25 s" – read once per session, not on every tick.
+    @ObservationIgnored private var autoDim = false
+    /// The app is in the background (screen locked): the clock needs no ticks, only the next event does.
+    @ObservationIgnored private var inBackground = false
     @ObservationIgnored private var nextEventIndex = 0
     @ObservationIgnored private var lastBreathPhase: BreathPhase?
     @ObservationIgnored private var lastBreathKey = ""
     @ObservationIgnored private var runTask: Task<Void, Never>?
     @ObservationIgnored private var lastInteraction = Date()
     @ObservationIgnored private let explicitVoiceID: String?
-    @ObservationIgnored private var lastNowPlayingUpdate: TimeInterval = -10
     @ObservationIgnored private var log: SessionLog?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -91,6 +103,8 @@ final class PlayerModel: Identifiable {
     var spec: PracticeSpec { timeline.spec }
     var duration: TimeInterval { timeline.duration }
     var remaining: TimeInterval { max(0, duration - elapsed) }
+    /// Whole seconds into the session – changes once a second (the mini player and clocks read this or `remaining`).
+    var second: Int { Int(elapsed) }
     var progress: Double { duration > 0 ? min(1, elapsed / duration) : 0 }
     var currentSegment: Segment? { spec.segments.indices.contains(segmentIndex) ? spec.segments[segmentIndex] : nil }
     var segmentRemaining: TimeInterval { timeline.segmentRemaining(at: elapsed) }
@@ -103,6 +117,25 @@ final class PlayerModel: Identifiable {
 
     /// Time actually spent in the session so far (see `listenedBefore`).
     var listenedTime: TimeInterval { listenedBefore + (listeningSince.map { Date().timeIntervalSince($0) } ?? 0) }
+
+    /// The precise position at `date` – for views that animate inside a TimelineView (the breathing orb).
+    func playhead(at date: Date) -> TimeInterval {
+        guard let clockStart else { return position }
+        return min(duration, accumulated + max(0, date.timeIntervalSince(clockStart)))
+    }
+
+    /// The breathing state at `date` (nil outside breathing) – the orb's size, phase and count.
+    func breathState(at date: Date) -> BreathState? {
+        timeline.breath(at: playhead(at: date)).map { $0.pattern.state(at: $0.elapsed) }
+    }
+
+    /// The soundscape engine, made on first use.
+    private var ambient: AmbientEngine {
+        if let engine = ambientEngine { return engine }
+        let engine = AmbientEngine()
+        ambientEngine = engine
+        return engine
+    }
 
     var resolvedVoiceID: String? {
         if voiceChoice == .primary, let explicit = explicitVoiceID, voice.usesElevenLabs { return explicit }
@@ -154,16 +187,48 @@ final class PlayerModel: Identifiable {
 
     // MARK: Lifecycle
 
-    /// Prepares voice clips (if needed), counts down and starts.
+    /// Starts at once: prepares voice clips (only the first time, with "Start now"), counts down and plays.
+    /// The countdown is the arrival moment – the mood before is asked there, never as a gate.
+    /// During the countdown it means "start now".
     func begin() {
+        if case .countdown = phase {
+            skipCountdown()
+            return
+        }
         guard phase == .ready || phase == .finished else { return }
         runTask?.cancel()
+        runTask = nil
+        let needsVoice = needsVoicePreparation
+        let count = countdownLength
+        if needsVoice {
+            phase = .preparing
+            prepareProgress = 0
+            prepareNote = nil
+        } else if count > 0 {
+            phase = .countdown(count)
+        } else {
+            startPlayback()
+            return
+        }
         runTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            await self.prepareVoice()
+            if needsVoice { await self.prepareVoice() }
             if Task.isCancelled { return }
             await self.countDownAndStart()
         }
+    }
+
+    /// "Again" after a finished session: a fresh start right away.
+    func again() {
+        prepareAgain()
+        begin()
+    }
+
+    /// Seconds of the countdown: the setting – at least five while the arrival mood is asked on it.
+    private var countdownLength: Int {
+        let setting = max(0, Prefs.int(Prefs.countdown))
+        guard setting > 0 else { return 0 }
+        return Prefs.bool(Prefs.moodCheckIn) ? max(setting, 5) : setting
     }
 
     /// While the voice is still being generated: start right away. Lines that aren't ready yet use the Apple voice;
@@ -188,7 +253,7 @@ final class PlayerModel: Identifiable {
     private func countDownAndStart() async {
         // Closed before this ran: never start a session behind a closed player.
         if Task.isCancelled { return }
-        let countdown = Prefs.int(Prefs.countdown)
+        let countdown = countdownLength
         if countdown > 0 {
             for n in stride(from: countdown, through: 1, by: -1) {
                 phase = .countdown(n)
@@ -228,12 +293,20 @@ final class PlayerModel: Identifiable {
         listenedBefore = 0
         listeningSince = Date()
         sessionTime = 0
+        position = 0
         elapsed = 0
         nextEventIndex = 0
         completed = false
         lastInteraction = Date()
-        // A second run ("Again") starts with a fresh lock-screen entry and breathing cues.
-        lastNowPlayingUpdate = -10
+        autoDim = Prefs.bool(Prefs.autoDim)
+        // The flag is only kept up to date while the observers run: a run that ended while locked must not leave
+        // "Again" ticking for events only (the clock would stand still on screen).
+        #if os(iOS)
+        inBackground = UIApplication.shared.applicationState == .background
+        #else
+        inBackground = false
+        #endif
+        // A second run ("Again") starts with fresh breathing cues.
         lastBreathKey = ""
         pausedByInterruption = false
         ambient.volume = Float(Prefs.double(Prefs.ambientVolume))
@@ -258,18 +331,8 @@ final class PlayerModel: Identifiable {
                 self.seek(to: time)
             }
         ))
-        startTicker()
         tick()
-    }
-
-    private func startTicker() {
-        ticker?.invalidate()
-        // Scheduled on the main run loop, so it fires on the main thread – no Task per tick (20 a second).
-        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        ticker = timer
+        updateNowPlaying()
     }
 
     private var clockElapsed: TimeInterval {
@@ -277,21 +340,59 @@ final class PlayerModel: Identifiable {
         return accumulated + Date().timeIntervalSince(clockStart)
     }
 
+    /// Moves the session on to now and plans the next moment something happens.
     private func tick() {
+        advance()
+        scheduleTick()
+    }
+
+    /// No polling: the next tick is due at the next event (a line, a bell, a part), the next breathing phase
+    /// (haptic, chime, cue) or – while the screen can show it – the next whole second of the clock.
+    /// A silent ten-minute timer wakes ~600 times with the screen on and almost never while locked.
+    private func scheduleTick() {
+        ticker?.invalidate()
+        ticker = nil
+        guard phase == .playing, duration > 0 else { return }
+        let now = position
+        var due = duration
+        if !inBackground { due = min(due, now.rounded(.down) + 1) }
+        let events = timeline.events
+        if nextEventIndex < events.count { due = min(due, events[nextEventIndex].time) }
+        if let breath { due = min(due, now + breath.remaining) }
+        // A hair after the moment, so the event is due when the tick runs.
+        let delay = max(0.02, due - now + 0.004)
+        // Scheduled on the main run loop, so it fires on the main thread – no Task per tick.
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        timer.tolerance = 0.005
+        RunLoop.main.add(timer, forMode: .common)
+        ticker = timer
+    }
+
+    /// Whole seconds for the views.
+    private func publishClock() {
+        let whole = position.rounded(.down)
+        if whole != elapsed { elapsed = whole }
+    }
+
+    private func advance() {
         guard phase == .playing else { return }
         // Only segments of zero length (e.g. from an import): there is no end event – end instead of running forever.
         guard duration > 0 else {
             finish(completed: true)
             return
         }
-        elapsed = min(clockElapsed, duration)
+        position = min(clockElapsed, duration)
+        let now = position
+        publishClock()
         let events = timeline.events
-        while nextEventIndex < events.count, events[nextEventIndex].time <= elapsed + 0.001 {
+        while nextEventIndex < events.count, events[nextEventIndex].time <= now + 0.001 {
             let event = events[nextEventIndex]
             nextEventIndex += 1
             // Catching up after the app was suspended: skip bells and lines that are long past,
             // and of several due lines only speak the latest.
-            let stale = elapsed - event.time > 2.5
+            let stale = now - event.time > 2.5
             switch event.kind {
             case .bell:
                 if stale { continue }
@@ -299,7 +400,7 @@ final class PlayerModel: Identifiable {
                 if stale { continue }
                 if nextEventIndex < events.count,
                    events[nextEventIndex...].contains(where: { e in
-                       if case .speak = e.kind { return e.time <= self.elapsed } else { return false }
+                       if case .speak = e.kind { return e.time <= now } else { return false }
                    }) {
                     continue
                 }
@@ -309,18 +410,21 @@ final class PlayerModel: Identifiable {
             handle(event)
             if phase != .playing { return }
         }
-        if let index = timeline.segmentIndex(at: elapsed), index != segmentIndex {
+        if let index = timeline.segmentIndex(at: now), index != segmentIndex {
             segmentIndex = index
         }
         updateBreath()
-        if Prefs.bool(Prefs.autoDim), !eyesClosed, !hasBreathingNow, currentSegment?.kind != .activity,
+        if autoDim, !inBackground, !eyesClosed, !hasBreathingNow, currentSegment?.kind != .activity,
            Date().timeIntervalSince(lastInteraction) > 25 {
             eyesClosed = true
         }
-        if elapsed - lastNowPlayingUpdate > 5 {
-            lastNowPlayingUpdate = elapsed
-            nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: elapsed, playing: true)
-        }
+    }
+
+    /// The lock screen and Control Center extrapolate the time themselves – they only hear about changes
+    /// (start, a new part, pause, resume, a jump).
+    private func updateNowPlaying() {
+        guard isActive else { return }
+        nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: position, playing: phase == .playing)
     }
 
     private var hasBreathingNow: Bool { currentSegment?.kind == .breathe }
@@ -332,6 +436,7 @@ final class PlayerModel: Identifiable {
             segmentIndex = index
             currentLine = ""
             lastBreathPhase = nil
+            updateNowPlaying()
             // Workouts and other activities show a countdown – wake the screen for them.
             if spec.segments.indices.contains(index), spec.segments[index].kind == .activity {
                 registerInteraction()
@@ -349,12 +454,12 @@ final class PlayerModel: Identifiable {
         currentLine = SpeechScript.plainText(item.text)
         ambient.duck(true)
         voice.speak(item, voiceID: resolvedVoiceID, volume: Float(Prefs.double(Prefs.voiceVolume))) { [weak self] in
-            self?.ambient.duck(false)
+            self?.ambientEngine?.duck(false)
         }
     }
 
     private func updateBreath() {
-        guard let current = timeline.breath(at: elapsed) else {
+        guard let current = timeline.breath(at: position) else {
             if breath != nil { breath = nil }
             return
         }
@@ -384,7 +489,7 @@ final class PlayerModel: Identifiable {
                 return
             }
             voice.speak(breathItem(for: state.phase), voiceID: resolvedVoiceID, volume: Float(Prefs.double(Prefs.voiceVolume)) * 0.85) { [weak self] in
-                self?.ambient.duck(false)
+                self?.ambientEngine?.duck(false)
             }
         }
     }
@@ -413,6 +518,7 @@ final class PlayerModel: Identifiable {
     func pause() {
         guard phase == .playing else { return }
         accumulated = clockElapsed
+        position = min(accumulated, duration)
         clockStart = nil
         listenedBefore = listenedTime
         listeningSince = nil
@@ -421,9 +527,9 @@ final class PlayerModel: Identifiable {
         ticker?.invalidate()
         ticker = nil
         voice.pause()
-        ambient.pause()
+        ambientEngine?.pause()
         bells.pauseAll()
-        nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: elapsed, playing: false)
+        nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: position, playing: false)
     }
 
     func resume() {
@@ -432,37 +538,37 @@ final class PlayerModel: Identifiable {
         listeningSince = Date()
         phase = .playing
         AudioSessionManager.activate()
-        ambient.resume()
+        ambientEngine?.resume()
         voice.resume()
         bells.resumeAll()
-        lastNowPlayingUpdate = -10
-        startTicker()
+        tick()
+        updateNowPlaying()
     }
 
     func seek(to time: TimeInterval) {
         let target = max(0, min(time, duration - 0.5))
         voice.stop()
-        ambient.duck(false)
+        ambientEngine?.duck(false)
         accumulated = target
         if phase == .playing { clockStart = Date() }
-        elapsed = target
+        position = target
+        publishClock()
         nextEventIndex = timeline.firstEventIndex(atOrAfter: target)
         segmentIndex = timeline.segmentIndex(at: target) ?? 0
         currentLine = ""
         lastBreathKey = ""
-        lastNowPlayingUpdate = -10
         if phase == .paused {
             // tick() only runs while playing: show where the session now stands (cues and chimes wait for resume).
             breath = timeline.breath(at: target).map { $0.pattern.state(at: $0.elapsed) }
-            nowPlaying.update(title: spec.title, subtitle: currentSegment?.title ?? "", duration: duration, elapsed: target, playing: false)
         }
         tick()
+        updateNowPlaying()
     }
 
     func skipForward() {
         guard isActive else { return }
         registerInteraction()
-        if let next = timeline.nextSegmentStart(after: elapsed) {
+        if let next = timeline.nextSegmentStart(after: position) {
             seek(to: next)
         } else {
             finish(completed: true)
@@ -472,7 +578,7 @@ final class PlayerModel: Identifiable {
     func skipBack() {
         guard isActive else { return }
         registerInteraction()
-        seek(to: timeline.previousSegmentStart(before: elapsed))
+        seek(to: timeline.previousSegmentStart(before: position))
     }
 
     func jump(to index: Int) {
@@ -498,7 +604,7 @@ final class PlayerModel: Identifiable {
         if phase == .playing {
             ambient.start(kind)
         } else if phase == .paused {
-            ambient.setSoundscape(kind)
+            ambientEngine?.setSoundscape(kind)
         }
     }
 
@@ -514,7 +620,12 @@ final class PlayerModel: Identifiable {
         runTask?.cancel()
         ticker?.invalidate()
         ticker = nil
-        if clockStart != nil { elapsed = min(clockElapsed, duration) }
+        if clockStart != nil {
+            position = min(clockElapsed, duration)
+            accumulated = position
+            clockStart = nil
+        }
+        elapsed = position
         // Skipping ahead moves the position, not the clock: the journal and Health get the time really spent
         // (otherwise a Health entry could end in the future).
         let played = listenedTime
@@ -526,12 +637,13 @@ final class PlayerModel: Identifiable {
         phase = .finished
         voice.stop()
         if !completed { bells.ring(.soft) }
-        let ambientRef = ambient
-        let finishedGeneration = generation
-        Task { @MainActor [weak self] in
-            ambientRef.volume = 0
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            if self?.generation == finishedGeneration { ambientRef.stop() }
+        if let ambientRef = ambientEngine {
+            let finishedGeneration = generation
+            Task { @MainActor [weak self] in
+                ambientRef.volume = 0
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if self?.generation == finishedGeneration { ambientRef.stop() }
+            }
         }
         ScreenAwake.keepAwake(false)
         nowPlaying.deactivate()
@@ -557,9 +669,10 @@ final class PlayerModel: Identifiable {
         // Played (or started without waiting): what is still missing is made in the background.
         if generation > 0 { prefetchInBackground() }
         ticker?.invalidate()
+        ticker = nil
         voice.stop()
         bells.stopAll()
-        ambient.stop()
+        ambientEngine?.stop()
         AudioSessionManager.deactivate()
         saveLogNow()
     }
@@ -592,6 +705,7 @@ final class PlayerModel: Identifiable {
     /// Screenshot mode only: show the completion screen of a full session.
     func debugShowCompletion() {
         startedAt = Date().addingTimeInterval(-baseSpec.duration)
+        position = baseSpec.duration
         elapsed = baseSpec.duration
         listenedBefore = baseSpec.duration
         moodBefore = 2
@@ -599,9 +713,16 @@ final class PlayerModel: Identifiable {
         finish(completed: true)
         moodAfter = 4
     }
+
+    /// Screenshot mode only: hold the arrival countdown still.
+    func debugHoldCountdown(_ value: Int = 5) {
+        runTask?.cancel()
+        runTask = nil
+        phase = .countdown(value)
+    }
     #endif
 
-    /// "Again" after a finished session: back to the ready screen with a fresh check-in.
+    /// "Again" after a finished session: back to the start with a fresh check-in (`again()` starts right away).
     func prepareAgain() {
         guard phase == .finished else { return }
         saveLogNow()
@@ -610,6 +731,9 @@ final class PlayerModel: Identifiable {
         moodBefore = 0
         moodAfter = 0
         note = ""
+        position = 0
+        accumulated = 0
+        clockStart = nil
         elapsed = 0
         segmentIndex = 0
         currentLine = ""
@@ -637,6 +761,17 @@ final class PlayerModel: Identifiable {
                 if reasonRaw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
                     self?.pause()
                 }
+            }
+        })
+        // Locked: ticks only for events (the clock isn't seen). Back in front: catch up and tick the clock again.
+        observers.append(center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.inBackground = true }
+        })
+        observers.append(center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.inBackground = false
+                if self.phase == .playing { self.tick() }
             }
         })
         #endif

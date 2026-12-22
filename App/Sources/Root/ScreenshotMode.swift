@@ -55,7 +55,11 @@ enum ScreenshotMode {
         case "checkin-result":
             app.sheet = .checkInPreset(CheckInAnswers(energy: 5, pleasantness: 2, mind: [.racing, .worried], body: [.tense, .shallowBreath], need: .calm, minutes: 5))
         case "player-ready":
-            if let p = practice("ultra-rest-short") { app.play(p, context: context) }
+            // Every start runs at once now: hold the arrival countdown still for the shot.
+            if let p = practice("ultra-rest-short") {
+                app.play(p, context: context)
+                app.player?.debugHoldCountdown()
+            }
         case "player":
             if let p = practice("ultra-rest-short") {
                 app.play(p, context: context)

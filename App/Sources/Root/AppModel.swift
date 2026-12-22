@@ -128,31 +128,45 @@ final class AppModel {
 
     // MARK: Playing
 
-    func play(_ practice: Practice, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {
+    /// Starts a practice. Every start runs at once (`autoBegin`): the player opens on its short arrival countdown –
+    /// there is no extra "Begin" to tap.
+    func play(_ practice: Practice, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil, autoBegin: Bool = true) {
         // Breathing choices made on this device (quick mode, own cycles) apply wherever the practice starts.
-        play(spec: BreathingStore.apply(to: practice.spec), practice: practice, context: context, style: style, contextTitle: contextTitle)
+        play(spec: BreathingStore.apply(to: practice.spec), practice: practice, context: context, style: style, contextTitle: contextTitle, autoBegin: autoBegin)
     }
 
-    func play(spec: PracticeSpec, practice: Practice? = nil, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil) {
+    func play(spec: PracticeSpec, practice: Practice? = nil, context: ModelContext, style: VoiceStyle? = nil, contextTitle: String? = nil, autoBegin: Bool = true) {
         // Always stop the previous player – also while it is still preparing or counting down.
         if let current = player {
             current.tearDown(log: current.isActive)
         }
         // The routine's full-screen cover has to be gone before the player's can appear.
         let routineWasShown = isRoutinePresented
-        if routine != nil { closeRoutine(save: true) }
-        player = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
+        if let running = routine {
+            let wasRunning = running.phase == .running && running.hasStarted
+            closeRoutine(save: true)
+            if wasRunning && running.didLog {
+                // Ended, not lost: what was done is in the journal.
+                show(tr("“\(running.routine.displayTitle)” ended – saved to your journal.", "„\(running.routine.displayTitle)“ beendet – im Tagebuch gespeichert."))
+            }
+        }
+        let model = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
+        player = model
         Haptics.play(.medium)
         if sheet != nil || routineWasShown {
             // The player can't appear on top of an open sheet: close the sheet first.
             sheet = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
-                // Closed again in the meantime: never present an empty cover.
-                guard let self, self.player != nil else { return }
+                // Closed or replaced in the meantime: never present an empty cover or start a stale session.
+                guard let self, let current = self.player, current === model else { return }
                 self.isPlayerPresented = true
+                // Only from the start: begun in the meantime (Siri's "start right away"), a second begin() would
+                // skip the arrival countdown.
+                if autoBegin && model.phase == .ready { model.begin() }
             }
         } else {
             isPlayerPresented = true
+            if autoBegin { model.begin() }
         }
     }
 
@@ -185,7 +199,12 @@ final class AppModel {
         // The player's full-screen cover has to be gone before the routine's can appear.
         let playerWasShown = isPlayerPresented
         if let current = player {
-            current.tearDown(log: current.isActive)
+            let wasActive = current.isActive
+            current.tearDown(log: wasActive)
+            if wasActive && current.didLog {
+                // Ended, not lost: the session so far is in the journal.
+                show(tr("“\(current.spec.title)” ended – saved to your journal.", "„\(current.spec.title)“ beendet – im Tagebuch gespeichert."))
+            }
             isPlayerPresented = false
             player = nil
         }
@@ -212,13 +231,24 @@ final class AppModel {
     }
 
     /// Closes the routine. `save: true` first ends a running routine and keeps what was done.
-    func closeRoutine(save: Bool = false) {
+    /// `then` opens a sheet once the routine's screen is gone (e.g. "Add" on a prayer that has no text yet).
+    func closeRoutine(save: Bool = false, then route: SheetRoute? = nil) {
         if save, let routine, routine.phase == .running, routine.hasStarted {
             routine.finish(save: true)
         }
+        let wasShown = isRoutinePresented
         routine?.tearDown()
         isRoutinePresented = false
         routine = nil
+        guard let route else { return }
+        if wasShown {
+            // A sheet can't appear while the full-screen cover is still leaving.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                self?.present(route)
+            }
+        } else {
+            present(route)
+        }
     }
 
     /// The routine's screen slides away; the run goes on and a pill above the tab bar brings it back.
