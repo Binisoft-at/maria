@@ -37,6 +37,11 @@ final class WatchSessionModel: Identifiable {
     private(set) var moodAfter = 0
     /// The session went into the journal (30 s and longer), so mood and note can be added.
     private(set) var hasLog = false
+    /// Saving the journal entry didn't work – the summary says so and offers to save again (nothing is claimed as
+    /// kept until it is).
+    private(set) var saveFailed = false
+    /// Saved on a second try (the summary confirms it).
+    private(set) var savedOnRetry = false
     /// The voice is muted for this session (controls page).
     private(set) var isVoiceMuted = false
     /// Breath chimes (the watch setting, also switched from the controls page).
@@ -55,6 +60,8 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private var log: SessionLog?
     @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private var started = false
+    /// The closing bell has rung (the bowl, or its haptic with sound off) – the end needs no second signal.
+    @ObservationIgnored private var closingCued = false
     /// The clock runs (after the countdown).
     @ObservationIgnored private var running = false
     /// Always-On or the screen off: no tick just for the seconds on the clock.
@@ -94,6 +101,8 @@ final class WatchSessionModel: Identifiable {
         // onAppear can fire again (e.g. after the wrist is raised) – start only once.
         guard !started else { return }
         started = true
+        // Notifications wait in the list while the session runs.
+        WatchRunState.began(id)
         // Measuring the pulse runs a workout session, which also keeps Maria going with the wrist down;
         // without it (switched off or not allowed) the mindfulness runtime session does that.
         heart.onReading = { [weak self] bpm in self?.pulse = bpm }
@@ -298,6 +307,7 @@ final class WatchSessionModel: Identifiable {
         case .bell(let sound):
             WKInterfaceDevice.current().play(audio.isEnabled ? .click : .retry)
             audio.ring(sound)
+            if sound == .closing { closingCued = true }
         case .end:
             finish(completed: true)
         }
@@ -308,6 +318,7 @@ final class WatchSessionModel: Identifiable {
         // The exact time (the clock may not have ticked for a while – Always-On, wrist down).
         if running { elapsed = min(timeline.duration, isPaused ? accumulated : clockElapsed) }
         isFinished = true
+        WatchRunState.ended(id)
         timer?.invalidate()
         timer = nil
         runtime.stop()
@@ -324,10 +335,18 @@ final class WatchSessionModel: Identifiable {
         } else {
             audio.stop()
         }
-        WKInterfaceDevice.current().play(completed ? .success : .stop)
+        // One clear end, never two: a completed session had its closing bell – the bowl with sound on, a haptic with
+        // sound off – so no success tone stacks on top of it (only a bell skipped after sleep is made up for here).
+        if !completed {
+            WKInterfaceDevice.current().play(.stop)
+        } else if !closingCued {
+            WKInterfaceDevice.current().play(audio.isEnabled ? .click : .retry)
+        }
         if elapsed >= 30 {
-            log = LibraryService.logSession(spec: spec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed, moodBefore: 0, moodAfter: 0, note: "", source: .watch, in: context)
-            hasLog = true
+            log = LibraryService.recordSession(spec: spec, practice: practice, startedAt: startedAt, duration: elapsed, completed: completed,
+                                               moodBefore: 0, moodAfter: 0, note: "", source: .watch, in: context)
+            hasLog = log != nil
+            saveFailed = log == nil
             let start = startedAt
             let end = startedAt.addingTimeInterval(elapsed)
             Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
@@ -336,6 +355,18 @@ final class WatchSessionModel: Identifiable {
 }
 
 extension WatchSessionModel {
+    /// Saves the journal entry again after a failed save (the entry is still there, unsaved).
+    func retrySave() {
+        guard saveFailed else { return }
+        if LibraryService.retrySave(in: context) {
+            saveFailed = false
+            savedOnRetry = true
+            WKInterfaceDevice.current().play(.click)
+        } else {
+            WKInterfaceDevice.current().play(.failure)
+        }
+    }
+
     /// What the pulse and the mood suggest – research-based, see `SessionCoach`.
     var advice: SessionAdvice {
         SessionCoach.advice(heartRate: heartRate, moodAfter: moodAfter, activating: isActivating)
@@ -453,7 +484,10 @@ struct WatchSessionView: View {
             Button(role: .destructive) { model.finish(completed: false) } label: { Text(verbatim: tr("End", "Beenden")) }
             Button(role: .cancel) {} label: { Text(verbatim: tr("Keep going", "Weitermachen")) }
         } message: {
-            Text(verbatim: tr("The time so far is kept.", "Die Zeit bis jetzt bleibt gespeichert."))
+            // The journal keeps sessions from 30 seconds on – say so before ending, not after.
+            Text(verbatim: model.elapsed < 30
+                 ? tr("Under 30 seconds nothing is saved.", "Unter 30 Sekunden wird nichts gespeichert.")
+                 : tr("The time so far is kept.", "Die Zeit bis jetzt bleibt gespeichert."))
         }
     }
 
@@ -649,12 +683,26 @@ struct WatchQuickLogView: View {
     @AppStorage("watch.log.kind") private var kind: PracticeKind = .meditation
     @AppStorage("watch.log.source") private var source: LogSource = .freestyle
     @State private var mood = 0
+    /// The entry couldn't be saved: the form stays (locked, so the retry saves what you see) and says so.
+    @State private var saveFailed = false
+    @State private var pendingStart: Date?
     @FocusState private var crownOnMinutes: Bool
 
     var body: some View {
         // Save stays in view at the bottom; the rest scrolls above it.
         ScrollView {
             VStack(spacing: 10) {
+                if saveFailed {
+                    Label {
+                        Text(verbatim: tr("Saving didn't work. Your entry is still here.", "Das Speichern hat nicht geklappt. Deine Eingabe ist noch da."))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Tone.warningText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 Text("\(Int(minutes)) min")
                     .font(.system(size: 36, weight: .light, design: .rounded))
                     .monospacedDigit()
@@ -692,15 +740,20 @@ struct WatchQuickLogView: View {
                     }
                 }
             }
+            .disabled(saveFailed)
         }
         .safeAreaInset(edge: .bottom) {
             Button {
                 save()
             } label: {
                 Label {
-                    Text("Save")
+                    if saveFailed {
+                        Text(verbatim: tr("Save again", "Erneut speichern"))
+                    } else {
+                        Text("Save")
+                    }
                 } icon: {
-                    Image(systemName: "checkmark")
+                    Image(systemName: saveFailed ? "arrow.clockwise" : "checkmark")
                 }
                 .font(.headline)
                 .frame(maxWidth: .infinity)
@@ -717,12 +770,36 @@ struct WatchQuickLogView: View {
         }
     }
 
+    /// Into the journal – and only once it is really saved: a quiet tap (no success tone), Apple Health, back. A failed
+    /// save keeps the form open; saving again saves the same entry (never a second one).
     private func save() {
+        if saveFailed, let start = pendingStart {
+            guard LibraryService.retrySave(in: context) else {
+                WKInterfaceDevice.current().play(.failure)
+                return
+            }
+            saved(from: start)
+            return
+        }
         let start = Date().addingTimeInterval(-minutes * 60)
-        context.insert(SessionLog(startedAt: start, durationSeconds: minutes * 60, title: "\(kind.title) · \(source.title)", kind: kind, source: source, plannedSeconds: minutes * 60, moodAfter: mood, deviceName: DeviceInfo.name))
-        try? context.save()
-        WKInterfaceDevice.current().play(.success)
-        let end = Date()
+        // A manual entry: no practice behind it – the kind and where, for as long as you say.
+        let spec = PracticeSpec(id: "", title: "\(kind.title) · \(source.title)", kind: kind,
+                                segments: [Segment(kind: .timer, title: kind.title, duration: minutes * 60)])
+        guard LibraryService.recordSession(spec: spec, practice: nil, startedAt: start, duration: minutes * 60, completed: true,
+                                           moodBefore: 0, moodAfter: mood, note: "", source: source, in: context) != nil else {
+            pendingStart = start
+            saveFailed = true
+            WKInterfaceDevice.current().play(.failure)
+            return
+        }
+        saved(from: start)
+    }
+
+    private func saved(from start: Date) {
+        saveFailed = false
+        pendingStart = nil
+        WKInterfaceDevice.current().play(.click)
+        let end = start.addingTimeInterval(minutes * 60)
         Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
         dismiss()
     }

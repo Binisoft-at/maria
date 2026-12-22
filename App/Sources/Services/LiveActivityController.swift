@@ -38,9 +38,11 @@ final class LiveActivityController {
     func updateRoutine(_ routine: Routine, step: RoutineStep, stepIndex: Int, stepCount: Int,
                        elapsed: TimeInterval?, target: TimeInterval?, paused: Bool) {
         guard Self.isAllowed else { return }
-        let state = MariaActivityAttributes.ContentState.routineStep(title: step.displayTitle, symbol: step.symbol,
+        var state = MariaActivityAttributes.ContentState.routineStep(title: step.displayTitle, symbol: step.symbol,
                                                                      index: stepIndex, count: stepCount,
                                                                      elapsed: elapsed, target: target, paused: paused)
+        // A prayer step's name stays private on the Lock Screen (redacted while the device is locked).
+        if step.kind == .prayer { state.isPrivate = true }
         if let activity = routineActivity, activity.attributes.routineID == routine.id {
             // Swiped away on the Lock Screen: it stays away for this run.
             guard Self.isLive(activity), shownRoutine.map({ !$0.isClose(to: state) }) ?? true else { return }
@@ -90,13 +92,15 @@ final class LiveActivityController {
             return
         }
         endAll(except: nil)
+        // A prayer's title stays private on the Lock Screen ("Quiet moment" while the device is locked).
         let attributes = MariaActivityAttributes(kind: "practice", title: spec.title, routineID: spec.id,
-                                                 symbol: spec.symbol, palette: spec.palette.rawValue)
+                                                 symbol: spec.symbol, palette: spec.palette.rawValue,
+                                                 isPrivate: spec.kind == .prayer ? true : nil)
         sessionActivity = request(attributes, state: state, relevance: 60)
         shownSession = sessionActivity == nil ? nil : state
     }
 
-    /// The practice ended: completed, it says so for two minutes; otherwise it leaves at once.
+    /// The practice ended: completed, it says "Done." for two minutes; otherwise it leaves at once.
     func finishSession(completed: Bool) {
         guard let activity = sessionActivity else { return }
         sessionActivity = nil

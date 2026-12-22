@@ -34,7 +34,7 @@ struct WidgetGalleryScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Tone.background.ignoresSafeArea())
             .navigationTitle(Text(verbatim: pageName == "widgets-live" ? tr("Live Activities", "Live-Aktivitäten") : tr("Widgets", "Widgets")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -61,17 +61,18 @@ private struct HomeGalleryPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            GalleryCaption(text: tr("Home Screen · open and won", "Home-Bildschirm · offen und gewonnen"))
+            GalleryCaption(text: tr("Home Screen · open, no routine yet, done", "Home-Bildschirm · offen, ohne Routine, erledigt"))
             HStack(spacing: 12) {
                 GalleryTile(width: small, height: small) {
                     RitualWidgetView(snapshot: variant(done: false), date: date, family: .systemSmall)
                 } surface: {
                     WidgetSunrise()
                 }
+                // No morning routine yet: Maria invites to a breath on the calm surface.
                 GalleryTile(width: small, height: small) {
-                    RitualWidgetView(snapshot: variant(done: true), date: date, family: .systemSmall)
+                    RitualWidgetView(snapshot: idle, date: date, family: .systemSmall)
                 } surface: {
-                    WidgetSunrise()
+                    WidgetInk.surface
                 }
             }
             GalleryTile(width: medium, height: small) {
@@ -94,7 +95,14 @@ private struct HomeGalleryPage: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The demo morning as still open (done until yesterday) or as won today.
+    /// Without a morning routine: the breathing invitation.
+    private var idle: WidgetSnapshot {
+        var copy = snapshot
+        copy.morning = nil
+        return copy
+    }
+
+    /// The demo morning as still open (done until yesterday) or as done today.
     private func variant(done: Bool) -> WidgetSnapshot {
         var copy = snapshot
         guard var morning = copy.morning else { return copy }

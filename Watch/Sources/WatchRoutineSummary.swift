@@ -2,9 +2,9 @@ import SwiftUI
 import Charts
 import MariaCore
 
-/// After the routine – the first screen says it all: the headline, time · steps · streak, the records you beat; then
-/// how you feel, your numbers, the pulse with its top peaks and what it probably did for body and mind (one line
-/// each, tap for the details). Done sits top right (double tap).
+/// After the routine – the first screen says it all: the headline, time · steps · streak, the records you beat (plank
+/// and cold – a breath hold is a plain value, never a record); then how you feel, your numbers, the pulse with its top
+/// peaks and what research says about it (one line each, tap for the details). Done sits top right (double tap).
 struct WatchRoutineSummary: View {
     let model: WatchRoutineModel
     let onClose: () -> Void
@@ -76,7 +76,10 @@ struct WatchRoutineSummary: View {
         HStack(spacing: 4) {
             stat(TimeCode.clock(run.seconds), label: tr("Time", "Dauer"), symbol: "clock")
             stat("\(run.doneCount)/\(run.steps.count)", label: tr("Steps", "Schritte"), symbol: "checkmark.circle")
-            stat("\(model.streak)", label: tr("Streak", "Serie"), symbol: "flame.fill", tint: .orange)
+            // No flame with a 0.
+            if model.streak > 0 {
+                stat("\(model.streak)", label: tr("Streak", "Serie"), symbol: "flame.fill", tint: .orange)
+            }
         }
     }
 
@@ -100,10 +103,10 @@ struct WatchRoutineSummary: View {
         .accessibilityLabel(Text(verbatim: "\(label) \(value)"))
     }
 
-    /// The records beaten this morning – right on the first screen.
+    /// The records beaten this morning – right on the first screen (never the breath hold).
     @ViewBuilder
     private var records: some View {
-        let beaten = model.hardFacts.filter { model.isRecord($0) }
+        let beaten = model.hardFacts.filter { $0.id != "hold" && model.isRecord($0) }
         if !beaten.isEmpty {
             VStack(spacing: 4) {
                 ForEach(beaten) { fact in
@@ -153,7 +156,8 @@ struct WatchRoutineSummary: View {
 
     /// One number: its name, the value and how it compares (the record itself is in the row above).
     private func factTile(_ fact: RoutineFact) -> some View {
-        let isRecord = model.isRecord(fact)
+        // The longest breath hold is shown as a plain value – no trophy, no gold.
+        let isRecord = fact.id != "hold" && model.isRecord(fact)
         return VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 3) {
                 Image(systemName: fact.symbol)
@@ -252,13 +256,13 @@ struct WatchRoutineSummary: View {
 
     // MARK: What it did
 
-    /// One line per effect – the research and your numbers one tap away.
+    /// One line per effect – the studies and your numbers one tap away.
     @ViewBuilder
     private var softFacts: some View {
         let facts = model.rankedSoftFacts
         if !facts.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: tr("What it did", "Was es bewirkt"))
+                Text(verbatim: tr("Research", "Forschung"))
                     .font(.footnote.weight(.semibold))
                     .opacity(0.8)
                 ForEach(facts) { fact in

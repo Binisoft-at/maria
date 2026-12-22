@@ -28,12 +28,14 @@ struct LiveActivityContentView: View {
             HStack(alignment: .center, spacing: 12) {
                 LiveActivityBadge(attributes: attributes, state: state, size: 46)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: LiveActivityText.eyebrow(attributes, state).uppercased())
+                    LiveActivityTitle(text: LiveActivityText.eyebrow(attributes, state).uppercased(),
+                                      isPrivate: LiveActivityText.eyebrowIsPrivate(attributes, state), uppercased: true)
                         .font(WidgetFont.eyebrow)
                         .tracking(1.2)
                         .lineLimit(1)
                         .opacity(0.75)
-                    Text(verbatim: LiveActivityText.headline(attributes, state))
+                    LiveActivityTitle(text: LiveActivityText.headline(attributes, state),
+                                      isPrivate: LiveActivityText.headlineIsPrivate(attributes, state))
                         .font(WidgetFont.display(20))
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
@@ -57,7 +59,8 @@ struct LiveActivityContentView: View {
         HStack(spacing: 8) {
             LiveActivityBadge(attributes: attributes, state: state, size: 30)
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: LiveActivityText.headline(attributes, state))
+                LiveActivityTitle(text: LiveActivityText.headline(attributes, state),
+                                  isPrivate: LiveActivityText.headlineIsPrivate(attributes, state))
                     .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 LiveActivityTimer(state: state, isStale: isStale)
@@ -174,11 +177,13 @@ struct LiveActivityIslandCenter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: LiveActivityText.headline(attributes, state))
-                .font(.system(size: 16, weight: .semibold, design: .serif))
+            LiveActivityTitle(text: LiveActivityText.headline(attributes, state),
+                              isPrivate: LiveActivityText.headlineIsPrivate(attributes, state))
+                .font(.system(size: 16, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Text(verbatim: LiveActivityText.eyebrow(attributes, state))
+            LiveActivityTitle(text: LiveActivityText.eyebrow(attributes, state),
+                              isPrivate: LiveActivityText.eyebrowIsPrivate(attributes, state))
                 .font(.caption2)
                 .lineLimit(1)
                 .opacity(0.7)
@@ -213,8 +218,44 @@ struct LiveActivityCompactTimer: View {
     }
 }
 
-/// The texts of a Live Activity (never prayer text: step titles only).
+/// A title that may be private – a prayer's name: marked `privacySensitive`, so it is redacted while the device is
+/// locked, where the generic "Quiet moment" stands in for it.
+struct LiveActivityTitle: View {
+    let text: String
+    let isPrivate: Bool
+    var uppercased = false
+    @Environment(\.redactionReasons) private var redactionReasons
+
+    var body: some View {
+        if !isPrivate {
+            Text(verbatim: text)
+        } else if redactionReasons.contains(.privacy) {
+            let generic = LiveActivityText.quietMoment
+            Text(verbatim: uppercased ? generic.uppercased() : generic)
+        } else {
+            Text(verbatim: text)
+                .privacySensitive()
+        }
+    }
+}
+
+/// The texts of a Live Activity (never prayer text: step titles only – and a prayer's titles stay private).
 enum LiveActivityText {
+    /// What a private title shows on a locked device.
+    static var quietMoment: String { tr("Quiet moment", "Stiller Moment") }
+
+    /// The eyebrow names the prayer (or its part).
+    static func eyebrowIsPrivate(_ attributes: MariaActivityAttributes, _ state: MariaActivityAttributes.ContentState) -> Bool {
+        attributes.hidesTitles
+    }
+
+    /// The headline names the prayer, or a prayer step of the morning routine – until it is done.
+    static func headlineIsPrivate(_ attributes: MariaActivityAttributes, _ state: MariaActivityAttributes.ContentState) -> Bool {
+        guard !state.finished else { return false }
+        if attributes.hidesTitles { return true }
+        return !attributes.isPractice && state.isPrivate == true && !state.stepTitle.isEmpty
+    }
+
     static func symbol(_ attributes: MariaActivityAttributes, _ state: MariaActivityAttributes.ContentState) -> String {
         state.stepSymbol.isEmpty ? attributes.symbol : state.stepSymbol
     }
@@ -230,13 +271,8 @@ enum LiveActivityText {
     }
 
     static func headline(_ attributes: MariaActivityAttributes, _ state: MariaActivityAttributes.ContentState) -> String {
-        if state.finished {
-            switch attributes.kind {
-            case "routine": return tr("Morning won.", "Morgen gewonnen.")
-            case "practice": return tr("Well done.", "Gut gemacht.")
-            default: return tr("Done.", "Geschafft.")
-            }
-        }
+        // One plain word at the end, whatever ran – the run itself already marked it.
+        if state.finished { return tr("Done.", "Erledigt.") }
         if attributes.isPractice { return attributes.title }
         return state.stepTitle.isEmpty ? attributes.title : state.stepTitle
     }
@@ -257,7 +293,8 @@ enum LiveActivityText {
                 parts.append(tr("Ready when you are", "Bereit, wenn du es bist"))
             }
         }
-        return parts.isEmpty ? attributes.title : parts.joined(separator: " · ")
+        if parts.isEmpty { return attributes.hidesTitles ? quietMoment : attributes.title }
+        return parts.joined(separator: " · ")
     }
 }
 #endif

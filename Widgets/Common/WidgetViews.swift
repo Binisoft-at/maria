@@ -52,12 +52,12 @@ struct RitualWidgetView: View {
                 if streak > 0 { WidgetStreakPill(count: streak, accented: accented) }
             }
             Spacer(minLength: 6)
-            Text(verbatim: morning.title.uppercased())
+            Text(verbatim: eyebrow(morning).uppercased())
                 .font(WidgetFont.eyebrow)
                 .tracking(1.2)
                 .lineLimit(1)
                 .opacity(0.8)
-            Text(verbatim: headline)
+            Text(verbatim: headline(morning))
                 .font(WidgetFont.display(21))
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
@@ -151,8 +151,13 @@ struct RitualWidgetView: View {
         }
     }
 
-    private var headline: String {
-        done ? tr("Morning won.", "Morgen gewonnen.") : tr("Win the morning", "Gewinn den Morgen")
+    /// Open: "This morning" over the routine's name. Done: the name over "Morning done." – no win, no loss.
+    private func eyebrow(_ morning: WidgetSnapshot.Ritual) -> String {
+        done ? morning.title : tr("This morning", "Heute Morgen")
+    }
+
+    private func headline(_ morning: WidgetSnapshot.Ritual) -> String {
+        done ? tr("Morning done.", "Morgen erledigt.") : morning.title
     }
 
     private func detail(_ morning: WidgetSnapshot.Ritual) -> String {
@@ -167,21 +172,24 @@ struct RitualWidgetView: View {
 
     // MARK: Lock Screen
 
+    /// The symbol and the days in a row – after a pause just the symbol, never a "0".
     private var circular: some View {
         ZStack {
             AccessoryWidgetBackground()
             VStack(spacing: 0) {
                 Image(systemName: done ? "checkmark.seal.fill" : "sunrise.fill")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: streak > 0 ? 17 : 22, weight: .semibold))
                     .widgetAccentable()
-                Text(verbatim: "\(streak)")
-                    .font(WidgetFont.digits(15, weight: .bold))
-                    .minimumScaleFactor(0.6)
+                if streak > 0 {
+                    Text(verbatim: "\(streak)")
+                        .font(WidgetFont.digits(15, weight: .bold))
+                        .minimumScaleFactor(0.6)
+                }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: (done ? tr("Morning won", "Morgen gewonnen") : tr("Morning routine open", "Morgenroutine offen"))
-                                 + ", " + WidgetText.days(streak)))
+        .accessibilityLabel(Text(verbatim: (done ? tr("Morning done", "Morgen erledigt") : tr("Morning routine open", "Morgenroutine offen"))
+                                 + (streak > 0 ? ", " + WidgetText.days(streak) : "")))
     }
 
     private func rectangular(_ morning: WidgetSnapshot.Ritual) -> some View {
@@ -225,7 +233,7 @@ struct RitualWidgetView: View {
 
     private func inlineText(_ morning: WidgetSnapshot.Ritual) -> String {
         if done {
-            let label = tr("Morning won", "Morgen gewonnen")
+            let label = tr("Morning done", "Morgen erledigt")
             return streak > 0 ? label + " · \(streak)" : label
         }
         return morning.title + " · " + TimeCode.minutes(morning.seconds)
@@ -262,7 +270,9 @@ struct WidgetRitualRow: View {
     }
 }
 
-/// No morning routine set up: one quiet minute of breath instead.
+/// No morning routine set up: one quiet minute of breath instead. On the Home Screen in full colour Maria invites
+/// (her tile, still – buddy design v1.0) on the calm surface; tinted, clear and Lock Screen keep the wind symbol, which
+/// takes the tint.
 struct BreatheInviteView: View {
     let family: WidgetFamily
     var accented = false
@@ -286,9 +296,19 @@ struct BreatheInviteView: View {
             Label { Text(verbatim: tr("Breathe · 1 min", "Atmen · 1 Min.")) } icon: { Image(systemName: "wind") }
         default:
             VStack(alignment: .leading, spacing: 0) {
-                Image(systemName: "wind")
-                    .font(.system(size: 26))
-                    .widgetAccentable()
+                if accented {
+                    Image(systemName: "wind")
+                        .font(.system(size: 26))
+                        .widgetAccentable()
+                } else {
+                    Image("MariaBuddyTile")
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(width: 34, height: 34)
+                        .clipShape(RoundedRectangle(cornerRadius: 34 * 0.225, style: .continuous))
+                        .accessibilityHidden(true)
+                }
                 Spacer(minLength: 6)
                 Text(verbatim: tr("Breathe", "Atmen").uppercased())
                     .font(WidgetFont.eyebrow)
@@ -301,10 +321,10 @@ struct BreatheInviteView: View {
                     .padding(.top, 2)
                 Text(verbatim: tr("Tap to begin", "Tippen zum Beginnen"))
                     .font(.caption)
-                    .opacity(0.85)
+                    .foregroundStyle(accented ? Color.primary.opacity(0.85) : WidgetInk.inkSecondary)
                     .padding(.top, 3)
             }
-            .foregroundStyle(accented ? Color.primary : Color.white)
+            .foregroundStyle(accented ? Color.primary : WidgetInk.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
@@ -383,15 +403,20 @@ struct RhythmWidgetView: View {
         Gauge(value: Double(min(minutes, goal)), in: 0...Double(goal)) {
             Image(systemName: "leaf.fill")
         } currentValueLabel: {
-            VStack(spacing: -1) {
-                Image(systemName: "flame.fill").font(.system(size: 10, weight: .bold))
-                Text(verbatim: "\(streak)").font(WidgetFont.digits(15, weight: .bold)).minimumScaleFactor(0.6)
+            // The days in a row with their flame – after a pause today's minutes instead (no flame with a 0).
+            if streak > 0 {
+                VStack(spacing: -1) {
+                    Image(systemName: "flame.fill").font(.system(size: 10, weight: .bold))
+                    Text(verbatim: "\(streak)").font(WidgetFont.digits(15, weight: .bold)).minimumScaleFactor(0.6)
+                }
+            } else {
+                Text(verbatim: "\(minutes)").font(WidgetFont.digits(17, weight: .bold)).minimumScaleFactor(0.6)
             }
         }
         .gaugeStyle(.accessoryCircularCapacity)
         .widgetAccentable()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: WidgetText.minutesOfGoal(minutes, goal) + ", " + WidgetText.days(streak)))
+        .accessibilityLabel(Text(verbatim: WidgetText.minutesOfGoal(minutes, goal) + (streak > 0 ? ", " + WidgetText.days(streak) : "")))
     }
 
     private var rectangular: some View {
@@ -417,7 +442,7 @@ struct RhythmWidgetView: View {
         Label {
             Text(verbatim: "\(minutes)/\(goal) " + tr("min", "Min.") + (streak > 0 ? " · \(streak)" : ""))
         } icon: {
-            Image(systemName: "flame.fill")
+            Image(systemName: streak > 0 ? "flame.fill" : "leaf.fill")
         }
     }
 }

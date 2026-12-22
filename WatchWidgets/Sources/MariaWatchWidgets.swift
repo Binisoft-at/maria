@@ -24,7 +24,7 @@ struct RoutineComplication: Widget {
                 .containerBackground(for: .widget) { WatchComplicationSurface(colors: WatchComplicationInk.sunrise) }
         }
         .configurationDisplayName("Morning Routine")
-        .description("Your streak and whether the morning is won.")
+        .description("Your streak and whether the morning routine is done.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryCorner, .accessoryInline])
     }
 }
