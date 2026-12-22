@@ -262,10 +262,10 @@ struct RoutineView: View {
             )
             Spacer()
             VStack(spacing: 20) {
+                // Still in the middle – the edge glow moves, the bar shows the progress.
                 Image(systemName: "waveform")
                     .font(.system(size: 56, weight: .semibold))
                     .foregroundStyle(palette.ribbon)
-                    .symbolEffect(.variableColor.iterative, options: .repeating)
                     .accessibilityHidden(true)
                 VStack(spacing: 6) {
                     Text(verbatim: preparing)

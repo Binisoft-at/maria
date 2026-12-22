@@ -648,10 +648,11 @@ struct RoutineAudioPanel: View {
             return false
         }()
         VStack(spacing: 18) {
-            Image(systemName: "waveform")
+            // Still in the middle – the edge glow carries the motion.
+            Image(systemName: isGap ? "person.wave.2.fill" : "waveform")
                 .font(.system(size: 52, weight: .semibold))
                 .foregroundStyle(palette.ribbon)
-                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !model.isPaused && !isGap)
+                .contentTransition(.symbolEffect(.replace))
                 .accessibilityHidden(true)
             Text(verbatim: model.audioLine)
                 .sessionDisplay(32, relativeTo: .title, weight: .regular, italic: true)

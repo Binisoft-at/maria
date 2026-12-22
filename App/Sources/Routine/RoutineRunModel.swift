@@ -689,11 +689,11 @@ final class RoutineRunModel: Identifiable {
         case .countdown(let shown):
             let left = Int(ceil((countdownEnd ?? now).timeIntervalSince(now)))
             if left <= 0 {
-                Haptics.play(.medium)
+                countdownBeat(go: true)
                 beginRunning()
             } else if left != shown {
                 stepState = .countdown(left)
-                Haptics.play(.selection)
+                countdownBeat(go: false)
             }
             return
         case .done:
@@ -886,7 +886,7 @@ final class RoutineRunModel: Identifiable {
         case .timer, .challenge, .breathing:
             countdownEnd = Date().addingTimeInterval(3)
             stepState = .countdown(3)
-            Haptics.play(.selection)
+            countdownBeat(go: false)
         default:
             beginRunning()
         }
@@ -919,8 +919,16 @@ final class RoutineRunModel: Identifiable {
     /// The countdown: a tap starts the step at once.
     func skipCountdown() {
         guard phase == .running, case .countdown = stepState else { return }
-        Haptics.play(.medium)
+        countdownBeat(go: true)
         beginRunning()
+    }
+
+    /// 3 · 2 · 1 out loud – a soft chime with each number and a brighter one on "go": a timed step clearly begins,
+    /// also without looking (in the shower, in the plank).
+    private func countdownBeat(go: Bool) {
+        Haptics.play(go ? .medium : .selection)
+        guard !muted else { return }
+        bells.chime(go ? .inhale : .hold)
     }
 
     /// Timer length – before the start and during the countdown.
@@ -1045,9 +1053,16 @@ final class RoutineRunModel: Identifiable {
     /// "Undo" right after going on: back to that step – it goes on where it was.
     func undo() {
         guard let offer = undoOffer, let target = steps.firstIndex(where: { $0.id == offer.stepID }) else { return }
+        // The step it went on to by mistake had only just begun (water and teeth start by themselves): it starts
+        // fresh later instead of offering "Continue" for a few seconds it never really did.
+        let leaving = currentStep?.id
+        let leavingHadResume = leaving.map { resumes[$0] != nil } ?? true
         undoOffer = nil
         undoUntil = nil
         jump(to: target, continuing: true)
+        if let leaving, !leavingHadResume, leaving != offer.stepID, stepResults[leaving] == nil {
+            resumes[leaving] = nil
+        }
     }
 
     func dismissUndo() {
@@ -1144,6 +1159,9 @@ final class RoutineRunModel: Identifiable {
         guard phase == .running, let step = currentStep, stepState != .done else { return }
         let now = Date()
         let ran = stepState == .running
+        // An earlier "Undo" no longer applies once this step ends (a new one may follow).
+        undoOffer = nil
+        undoUntil = nil
         if ran {
             stepNow = stepClock.elapsed(now)
             publishStepClock()
@@ -1289,17 +1307,17 @@ final class RoutineRunModel: Identifiable {
     func finish(save: Bool) {
         guard phase == .running else { return }
         let now = Date()
-        let reachedEnd = steps.allSatisfy { stepResults[$0.id] != nil }
         autoStartPending = false
         if stepState == .running {
             stepNow = stepClock.elapsed(now)
             publishStepClock()
         }
-        // A step you came back to keeps its earlier result.
+        // A step you came back to keeps its earlier result – ending while looking at it still completes the morning.
         if let step = currentStep, stepResults[step.id] == nil, let kept = earlierResult {
             stepResults[step.id] = kept
         }
         earlierResult = nil
+        let reachedEnd = steps.allSatisfy { stepResults[$0.id] != nil }
         for (i, step) in steps.enumerated() where stepResults[step.id] == nil {
             let isCurrent = i == index && stepState == .running
             if isCurrent && step.kind == .breathing { collectBreaths() }

@@ -37,9 +37,10 @@ Arten (Abhaken, Timer, Challenge, Wim-Hof-Atmung, Gebet, Audio & Affirmationen).
   an (auch pausiert); gesprochen „Noch 1 Minute“, „Noch 30 Sekunden“, „Noch 10 Sekunden“, dann „Fünf … Eins“ auf die
   Sekunde und am Ziel eine eigene Glocke. Alle 10 Sekunden ein leises Ticken. Ohne Stimme tragen Ticken, hellere
   Töne für die letzten Sekunden, die Schlussglocke und Haptik die Zeit.
-- **Jeder Schritt beginnt und endet klar:** Bereit (Name groß, „Starten“, bei Timern 3-2-1), am Ende ein kurzer
-  Moment „Geschafft!“ mit Zeit und Ergebnis (Rekord, Runden) und „Als Nächstes: …“, dann ist der nächste Schritt
-  bereit. Der erste Schritt startet von selbst, spätere zeitgesteuerte Schritte mit einem Tipp.
+- **Jeder Schritt beginnt und endet klar:** Bereit (Name groß, „Starten“, bei Timern 3-2-1 mit leisen Tönen und
+  einem hellen Ton zum Los), am Ende ein kurzer Moment „Geschafft!“ mit Zeit und Ergebnis (Rekord, Runden) und
+  „Als Nächstes: …“, dann ist der nächste Schritt bereit. Der erste Schritt startet von selbst, spätere
+  zeitgesteuerte Schritte mit einem Tipp.
 - **Alles bleibt erreichbar:** „Zurück“ jederzeit (im Erledigt-Moment öffnet es den Schritt wieder), nach „Weiter“
   6 Sekunden „Rückgängig“, und ein Tipp auf einen erledigten Schritt im Streifen oder in „Schritte“ springt zurück –
   mit seiner Zeit („Weitermachen“ oder „Von vorn“). Ein Schritt, zu dem man nur geschaut hat, behält mit
