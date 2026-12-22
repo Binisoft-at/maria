@@ -33,6 +33,8 @@ struct JournalView: View {
         let start = listStart
         let hasEarlier = digest.dayTotals.keys.contains { $0 < start }
         let checkIns = CheckInStore.history(from: checkInHistory)
+        // Nothing logged yet: the welcome first, and no empty charts full of zeros.
+        let isEmptyJournal = digest.isLoaded && digest.sessionCount == 0
         List {
             if let problem = SyncMonitor.shared.currentProblem {
                 // Sync trouble shows where your entries are, not only deep in Settings.
@@ -46,21 +48,7 @@ struct JournalView: View {
                     .listRowBackground(Tone.surface)
                 }
             }
-            Section {
-                summary(digest)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                    .listRowBackground(Color.clear)
-                chart(digest)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                    .listRowBackground(Color.clear)
-                heatmap(digest.dayTotals)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                    .listRowBackground(Color.clear)
-                moodStrip(checkIns)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                    .listRowBackground(Color.clear)
-            }
-            if digest.isLoaded && digest.sessionCount == 0 {
+            if isEmptyJournal {
                 Section {
                     // The journal's one figure (buddy design v1.0): only while there is nothing to show yet.
                     BuddyEmptyState(title: tr("No sessions yet", "Noch keine Sitzungen"),
@@ -74,6 +62,22 @@ struct JournalView: View {
                     }
                     .listRowBackground(Color.clear)
                 }
+            }
+            Section {
+                if !isEmptyJournal {
+                    summary(digest)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                        .listRowBackground(Color.clear)
+                    chart(digest)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                        .listRowBackground(Color.clear)
+                    heatmap(digest.dayTotals)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
+                moodStrip(checkIns)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
             }
             JournalEntries(since: start, source: sourceFilter)
             if hasEarlier {

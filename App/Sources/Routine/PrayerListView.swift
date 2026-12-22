@@ -69,8 +69,11 @@ struct PrayerListView: View {
                 }
             }
             Section {
-                Button { showImport = true } label: {
-                    Label { Text(verbatim: tr("Import prayers", "Gebete importieren")) } icon: { Image(systemName: "square.and.arrow.down") }
+                // While the list is empty, the welcome above already offers the import.
+                if !prayers.isEmpty {
+                    Button { showImport = true } label: {
+                        Label { Text(verbatim: tr("Import prayers", "Gebete importieren")) } icon: { Image(systemName: "square.and.arrow.down") }
+                    }
                 }
                 Button {
                     let prayer = RoutineStore.shared.addPrayer(title: tr("New prayer", "Neues Gebet"))

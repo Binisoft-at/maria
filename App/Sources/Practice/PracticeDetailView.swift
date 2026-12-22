@@ -713,6 +713,9 @@ struct PracticeDetailView: View {
                 } icon: {
                     Image(systemName: "play.fill")
                 }
+                // One line beside the voice menu (it stacks at accessibility sizes instead).
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.primaryAction)
