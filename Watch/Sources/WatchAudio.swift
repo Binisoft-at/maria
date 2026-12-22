@@ -51,7 +51,10 @@ final class WatchAudio: NSObject {
     /// Sessions can overlap for a few seconds (closing bowl still ringing while the next one starts).
     private static var activeCount = 0
     private(set) var isEnabled = WatchSound.enabled
-    private let volume = WatchSound.volume
+    /// Maria's own volume below the watch's (Settings, or the crown during a session).
+    private(set) var volume = WatchSound.volume
+    /// The voice is muted for this run (controls page) – bowls, chimes and recordings go on.
+    var voiceMuted = false
     private let setup = WatchBridge.setup
     private var voiceID: String?
     private lazy var voice: AVSpeechSynthesisVoice? = SpeechVoices.best(preferring: setup?.appleVoiceID)
@@ -172,7 +175,7 @@ final class WatchAudio: NSObject {
     /// `completion` runs once the whole line has been played (right away when the voice is off) – never when
     /// another line interrupts it or the audio stops.
     func speak(_ item: SpeechItem, gain: Float = 1, completion: (() -> Void)? = nil) {
-        guard isEnabled, WatchSound.voice else {
+        guard isEnabled, WatchSound.voice, !voiceMuted else {
             completion?()
             return
         }
@@ -233,6 +236,17 @@ final class WatchAudio: NSObject {
         if synthesizer.isSpeaking || synthesizer.isPaused { synthesizer.stopSpeaking(at: immediately ? .immediate : .word) }
         clipPlayer?.stop()
         clipPlayer = nil
+    }
+
+    /// A new volume (0.1 … 1) from the next line on – the line and recording playing now follow right away.
+    /// Kept for the next sessions too, like the slider in Settings.
+    func setVolume(_ value: Float) {
+        let level = min(1, max(0.1, value))
+        guard level != volume else { return }
+        volume = level
+        UserDefaults.standard.set(Double(level), forKey: WatchSound.volumeKey)
+        clipPlayer?.volume = level
+        trackPlayer?.volume = level
     }
 
     // MARK: Recordings

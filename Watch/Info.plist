@@ -45,9 +45,20 @@
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Maria reads your heart rate during a session on the watch and your mindful minutes, so you see how your body settles.</string>
+	<string>Maria reads your heart rate during a session on the watch, so you see how your body settles. The readings stay on your watch.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Maria saves finished sessions as mindful minutes in Apple Health. Measuring your heart rate uses a short Mind &amp; Body session that isn't saved.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>maria</string>
+			</array>
+		</dict>
+	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

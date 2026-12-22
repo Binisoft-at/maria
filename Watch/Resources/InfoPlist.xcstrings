@@ -6,13 +6,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maria liest während einer Sitzung auf der Watch deinen Puls und deine Achtsamkeitsminuten, damit du siehst, wie dein Körper zur Ruhe kommt."
+            "value": "Maria liest während einer Sitzung auf der Watch deinen Puls, damit du siehst, wie dein Körper zur Ruhe kommt. Die Werte bleiben auf deiner Watch."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maria reads your heart rate during a session on the watch and your mindful minutes, so you see how your body settles."
+            "value": "Maria reads your heart rate during a session on the watch, so you see how your body settles. The readings stay on your watch."
           }
         }
       }

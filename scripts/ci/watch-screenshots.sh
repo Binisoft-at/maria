@@ -59,14 +59,15 @@ echo "$devices" | while read -r udid size; do
   data_dir=$(xcrun simctl get_app_container "$udid" "$bundle" data)
   ready="$data_dir/Documents/screenshot-ready.txt"
 
-  shoot() {   # shoot <name> <settle seconds> <screen>
+  shoot() {   # shoot <name> <settle seconds> <screen> [extra launch arguments, e.g. -MariaHour 7.5 -MariaDimmed YES]
     local name="$size-$1" settle=$2 screen=$3
+    shift 3
     limit 30 xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     rm -f "$ready"
     local before
     before=$(ls "$crash_dir" 2>/dev/null | wc -l | tr -d ' ')
     limit 90 xcrun simctl launch --stdout="$PWD/$out/logs/$name.out.txt" --stderr="$PWD/$out/logs/$name.err.txt" "$udid" "$bundle" \
-      -MariaScreenshot "$screen" -MariaDemoData -watch.heartRate NO > "$out/logs/$name.launch.txt" 2>&1 \
+      -MariaScreenshot "$screen" -MariaDemoData -watch.heartRate NO "$@" > "$out/logs/$name.launch.txt" 2>&1 \
       || echo "    launch failed: $(tail -2 "$out/logs/$name.launch.txt" | tr '\n' ' ')"
     local waited=0
     while [ ! -f "$ready" ] && [ "$waited" -lt 90 ]; do sleep 1; waited=$((waited + 1)); done
@@ -84,7 +85,9 @@ echo "$devices" | while read -r udid size; do
   # Warm-up: seeds the local store and compiles shaders.
   shoot "00-warmup" 3 home
   rm -f "$out/$size-00-warmup.png"
-  shoot "01-home" 3 home
+  # The home screen picks for the hour: the routine in the morning, the made-up evening prayer at its usual time.
+  shoot "01-home" 3 home -MariaHour 7.5
+  shoot "02-home-evening" 3 home -MariaHour 19.5
   shoot "03-breathe-setup" 3 breathe-setup
   shoot "04-session" 5 session
   shoot "05-session-breath" 5 session-breath
@@ -100,6 +103,16 @@ echo "$devices" | while read -r udid size; do
   shoot "15-routine-controls" 5 routine-controls
   shoot "16-routine-sequence" 5 routine-sequence
   shoot "17-session-controls" 5 session-controls
+  shoot "18-home-breathe" 3 home-breathe -MariaHour 7.5
+  shoot "19-home-prayers" 3 home-prayers -MariaHour 19.5
+  shoot "20-home-practices" 3 home-practices
+  shoot "21-home-today" 3 home-today
+  shoot "22-settings" 3 settings
+  shoot "23-incantation-help" 3 incantation-help
+  shoot "24-routine-check" 4 routine-check
+  # Always-On (wrist down): dimmed backdrop, minutes instead of seconds, a still orb.
+  shoot "25-session-dimmed" 5 session-breath -MariaDimmed YES
+  shoot "26-routine-plank-dimmed" 4 routine-plank -MariaDimmed YES
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 ls -la "$out"

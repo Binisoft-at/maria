@@ -4,7 +4,8 @@ import SwiftData
 import MariaCore
 
 /// Debug-only hooks for `scripts/ci/watch-screenshots.sh`: `-MariaScreenshot <screen>` opens a watch screen,
-/// `-MariaDemoData` fills the journal, the routine and the prayer list with made-up sample data.
+/// `-MariaDemoData` fills the journal, the routine and the prayer list with made-up sample data, `-MariaHour <h>`
+/// sets the hour the home screen picks for and `-MariaDimmed YES` shows the screen as in Always-On.
 /// Never part of TestFlight builds.
 extension Notification.Name {
     /// Screenshot runs: the running routine shows its "End the routine?" question.
@@ -29,6 +30,9 @@ enum WatchScreenshotMode {
         guard let i = args.firstIndex(of: "-MariaScreenshot"), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
+
+    /// Always-On: the wrist is down.
+    static var dimmed: Bool { UserDefaults.standard.bool(forKey: "MariaDimmed") }
 }
 
 /// The screen a screenshot run asked for, in place of the normal root.
@@ -39,32 +43,55 @@ struct WatchScreenshotView: View {
     @State private var routine: WatchRoutineModel?
     @State private var prepared = false
 
+    var body: some View {
+        content
+            .environment(\.isLuminanceReduced, WatchScreenshotMode.dimmed)
+            .task { await prepare() }
+    }
+
     /// Runs are shown the way the app shows them (in place of the home screen, in a navigation stack), so the shots
     /// show the same top bar as the watch: the time.
-    var body: some View {
-        Group {
-            if screen == "breathe-setup" {
-                NavigationStack {
-                    WatchBreatheSetup(preset: BreathPattern.presets[0]) { _ in }
-                }
-            } else if let routine {
-                NavigationStack { WatchRoutineView(model: routine) {} }
-            } else if let session {
-                NavigationStack { WatchSessionView(model: session, onClose: {}, onAgain: {}) }
-            } else if prepared && !Self.runScreens.contains(screen) {
-                WatchRootView()
-            } else {
-                Color.black
+    @ViewBuilder
+    private var content: some View {
+        if screen == "breathe-setup" {
+            NavigationStack {
+                WatchBreatheSetup(preset: BreathPattern.presets[0]) { _ in }
             }
+        } else if let routine {
+            NavigationStack { WatchRoutineView(model: routine) {} }
+        } else if let session {
+            NavigationStack { WatchSessionView(model: session, onClose: {}, onAgain: {}) }
+        } else if prepared && !Self.runScreens.contains(screen) {
+            home
+        } else {
+            Color.black
         }
-        .task { await prepare() }
+    }
+
+    /// The home screen on one of its pages, or a screen it pushes.
+    @ViewBuilder
+    private var home: some View {
+        switch screen {
+        case "home-breathe": WatchRootView(startPage: .breathe)
+        case "home-prayers": WatchRootView(startPage: .prayers)
+        case "home-practices": WatchRootView(startPage: .practices)
+        case "home-today": WatchRootView(startPage: .today)
+        case "settings": WatchRootView(startRoute: .settings)
+        case "incantation-help":
+            WatchRootView(startPage: .prayers, startRoute: RoutineStore.shared.incantations.first.map { WatchRoute.incantationHelp($0.id) })
+        default: WatchRootView()
+        }
     }
 
     private static let runScreens: Set<String> = [
         "session", "session-breath", "session-summary", "session-controls", "routine-start", "routine-plank",
         "routine-wimhof", "routine-prayer", "routine-summary", "prayer-run", "incantation-run", "routine-end-confirm",
-        "routine-controls", "routine-sequence",
+        "routine-controls", "routine-sequence", "routine-check",
     ]
+
+    private var morning: WatchRoutineModel {
+        WatchRoutineModel(routine: RoutineStore.shared.resolved(RoutineStore.shared.morning), context: context)
+    }
 
     @MainActor
     private func prepare() async {
@@ -75,6 +102,7 @@ struct WatchScreenshotView: View {
             ScreenshotDemo.fillRoutine()
             ScreenshotDemo.fillPrayers()
             ScreenshotDemo.fillIncantations()
+            ScreenshotDemo.insertPrayerLogs(context)
         }
         prepared = true
         switch screen {
@@ -98,26 +126,27 @@ struct WatchScreenshotView: View {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             model.debugFinish(after: 312)
         case "routine-start":
-            routine = WatchRoutineModel(routine: RoutineStore.shared.resolved(RoutineStore.shared.morning), context: context)
-        case "routine-plank", "routine-wimhof", "routine-prayer", "routine-summary":
-            let model = WatchRoutineModel(routine: RoutineStore.shared.resolved(RoutineStore.shared.morning), context: context)
+            routine = morning
+        case "routine-plank", "routine-wimhof", "routine-prayer", "routine-summary", "routine-check":
+            let model = morning
             routine = model
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             switch screen {
             case "routine-plank": model.debugJump(to: "plank", running: true, elapsed: 95)
             case "routine-wimhof": model.debugJump(to: "breathing", running: false)
             case "routine-prayer": model.debugJump(to: "prayer", running: true, elapsed: 4)
+            case "routine-check": model.debugJump(to: "water", running: true, elapsed: 7)
             default: model.debugShowSummary()
             }
         case "routine-controls", "routine-sequence":
-            let model = WatchRoutineModel(routine: RoutineStore.shared.resolved(RoutineStore.shared.morning), context: context)
+            let model = morning
             routine = model
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             model.debugJump(to: "plank", running: true, elapsed: 40)
             try? await Task.sleep(nanoseconds: 500_000_000)
             NotificationCenter.default.post(name: .mariaDebugShowPage, object: screen == "routine-controls" ? "controls" : "upNext")
         case "routine-end-confirm":
-            let model = WatchRoutineModel(routine: RoutineStore.shared.resolved(RoutineStore.shared.morning), context: context)
+            let model = morning
             routine = model
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             model.debugJump(to: "plank", running: true, elapsed: 40)
@@ -125,14 +154,14 @@ struct WatchScreenshotView: View {
             NotificationCenter.default.post(name: .mariaDebugAskToEnd, object: nil)
         case "incantation-run":
             if let incantation = RoutineStore.shared.incantations.first {
-                let model = WatchRoutineModel(routine: incantation, context: context)
+                let model = WatchRoutineModel(routine: incantation, context: context, autoBegin: true)
                 routine = model
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 if let step = incantation.audioStep { model.debugJump(to: step.id, running: true, elapsed: 12) }
             }
         case "prayer-run":
             if let prayer = RoutineStore.shared.prayers.first {
-                let model = WatchRoutineModel(routine: RoutineStore.shared.resolved(prayer), context: context)
+                let model = WatchRoutineModel(routine: RoutineStore.shared.resolved(prayer), context: context, autoBegin: true)
                 routine = model
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 if let step = prayer.prayerStep { model.debugJump(to: step.id, running: true, elapsed: 4) }
