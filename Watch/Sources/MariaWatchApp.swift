@@ -15,8 +15,17 @@ struct MariaWatchApp: App {
         container = MariaStore.shared
         WatchAudio.warmUp()
         WatchBridge.shared.activate()
-        // Tapping the iPhone's routine reminder on the watch opens the morning routine.
+        // The iPhone's reminders on the watch: a tap starts the routine or the practice here.
         WatchNotifications.shared.configure()
+        // The seed (about 130 KB of JSON) is parsed off the main thread, so the home screen never waits for it.
+        Task.detached(priority: .utility) {
+            WatchLibrary.prewarm()
+            await MainActor.run {
+                NotificationCenter.default.post(name: .mariaWatchLibraryReady, object: nil)
+            }
+        }
+        // Siri and Shortcuts learn the prayers and favorites the phrases can name.
+        WatchShortcuts.updateAppShortcutParameters()
     }
 
     var body: some Scene {
@@ -60,17 +69,39 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     }
 }
 
-/// Built-in practices straight from the seed – available even before iCloud has synced.
+extension Notification.Name {
+    /// The built-in library has been parsed – the home screen's favorite breathing can use it now.
+    static let mariaWatchLibraryReady = Notification.Name("maria.watch.libraryReady")
+}
+
+/// Built-in practices straight from the seed – available even before iCloud has synced. Parsed once (off the main
+/// thread at launch); the lock keeps the prewarm and a first use on the main thread from parsing it twice.
 enum WatchLibrary {
+    private static let lock = NSLock()
     private static var cache: (language: AppLanguage, practices: [PracticeSpec])?
 
-    /// The built-in library in the iPhone's language.
+    /// The built-in library in the iPhone's language (parses the seed if it hasn't been yet).
     static var builtIns: [PracticeSpec] {
         let language = AppLanguage.current
+        lock.lock()
+        defer { lock.unlock() }
         if let cache, cache.language == language { return cache.practices }
         let practices = SeedLibrary.bundle(for: language).practices
         cache = (language, practices)
         return practices
+    }
+
+    /// The library if it is already parsed – never blocks (nil while the prewarm is still running).
+    static var loaded: [PracticeSpec]? {
+        guard lock.try() else { return nil }
+        defer { lock.unlock() }
+        guard let cache, cache.language == AppLanguage.current else { return nil }
+        return cache.practices
+    }
+
+    /// Parses the seed now (call off the main thread).
+    static func prewarm() {
+        _ = builtIns
     }
 
     static func builtIn(_ id: String) -> PracticeSpec? {

@@ -40,9 +40,32 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    private static let clipCountKey = "watch.clipCount"
+
+    /// How many of the phone's voice clips are here – counted as they arrive (the settings show it; listing the
+    /// folder on every render was slow once it held hundreds of clips). Counted once from the folder for watches
+    /// that had clips before the counter existed.
     static var clipCount: Int {
-        let files = (try? FileManager.default.contentsOfDirectory(atPath: clipDirectory.path)) ?? []
-        return files.filter { $0.hasSuffix(".mp3") }.count
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: clipCountKey) == nil {
+            let files = (try? FileManager.default.contentsOfDirectory(atPath: clipDirectory.path)) ?? []
+            defaults.set(files.filter { $0.hasSuffix(".mp3") }.count, forKey: clipCountKey)
+        }
+        return defaults.integer(forKey: clipCountKey)
+    }
+
+    /// The iPhone is in reach right now (asking it for something gets an answer).
+    static var isPhoneReachable: Bool {
+        WCSession.isSupported() && WCSession.default.activationState == .activated && WCSession.default.isReachable
+    }
+
+    /// Asks the iPhone to send these routine recordings again (an incantation still waits for them). The iPhone
+    /// answers by transferring the files, which arrive in `session(_:didReceive:)`.
+    func requestRoutineAudio(_ names: [String]) {
+        guard Self.isPhoneReachable else { return }
+        WCSession.default.sendMessage(["want": "routineAudio", "names": names], replyHandler: nil) { error in
+            print("[Maria] Asking the iPhone for recordings failed: \(error)")
+        }
     }
 
     func activate() {
@@ -112,9 +135,13 @@ final class WatchBridge: NSObject, WCSessionDelegate, @unchecked Sendable {
               name.hasSuffix(".mp3"), !name.contains("/"), !name.hasPrefix(".") else { return }
         let fm = FileManager.default
         let destination = Self.clipDirectory.appendingPathComponent(name)
+        let isNew = !fm.fileExists(atPath: destination.path)
+        // Counted before the move (the first count lists the folder).
+        let count = Self.clipCount
         try? fm.removeItem(at: destination)
         do {
             try fm.moveItem(at: file.fileURL, to: destination)
+            if isNew { UserDefaults.standard.set(count + 1, forKey: Self.clipCountKey) }
         } catch {
             print("[Maria] Could not keep voice clip: \(error)")
         }

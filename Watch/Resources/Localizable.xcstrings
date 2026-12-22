@@ -189,6 +189,16 @@
         }
       }
     },
+    "Break length" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausenlänge"
+          }
+        }
+      }
+    },
     "Breaks" : {
       "localizations" : {
         "de" : {
@@ -329,6 +339,16 @@
         }
       }
     },
+    "Length" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Länge"
+          }
+        }
+      }
+    },
     "Library" : {
       "localizations" : {
         "de" : {
@@ -359,6 +379,16 @@
         }
       }
     },
+    "Long (16 min)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lang (16 Min.)"
+          }
+        }
+      }
+    },
     "Long Ultra-Rest" : {
       "localizations" : {
         "de" : {
@@ -385,6 +415,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nur im Arbeitsspeicher: %@"
+          }
+        }
+      }
+    },
+    "Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine"
           }
         }
       }
@@ -479,6 +519,26 @@
         }
       }
     },
+    "Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung"
+          }
+        }
+      }
+    },
+    "Prayer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebet"
+          }
+        }
+      }
+    },
     "Recent" : {
       "localizations" : {
         "de" : {
@@ -515,6 +575,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einstellungen"
+          }
+        }
+      }
+    },
+    "Short (8 min)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurz (8 Min.)"
           }
         }
       }
@@ -589,6 +659,106 @@
         }
       }
     },
+    "Start Morning Routine" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgenroutine starten"
+          }
+        }
+      }
+    },
+    "Start Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung starten"
+          }
+        }
+      }
+    },
+    "Start a Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Übung starten"
+          }
+        }
+      }
+    },
+    "Start a Prayer" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Gebet starten"
+          }
+        }
+      }
+    },
+    "Start an Ultra-Rest Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Ultra-Rest-Pause starten"
+          }
+        }
+      }
+    },
+    "Starts a practice from your favorites or Maria's library on the watch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet eine Übung aus deinen Favoriten oder Marias Bibliothek auf der Watch."
+          }
+        }
+      }
+    },
+    "Starts a prayer or an incantation of your lists on the watch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet ein Gebet oder eine Incantation aus deinen Listen auf der Watch."
+          }
+        }
+      }
+    },
+    "Starts the breathing you use most, for the minutes you chose last." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet die Atemübung, die du am meisten nutzt, mit den zuletzt gewählten Minuten."
+          }
+        }
+      }
+    },
+    "Starts the short (8 min) or long (16 min) Ultra-Rest break on the watch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet die kurze (8 Min.) oder lange (16 Min.) Ultra-Rest-Pause auf der Watch."
+          }
+        }
+      }
+    },
+    "Starts your morning routine on the watch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet deine Morgenroutine auf der Watch."
+          }
+        }
+      }
+    },
     "Sync position expired – resyncing" : {
       "localizations" : {
         "de" : {
@@ -625,6 +795,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zu viele Änderungen auf einmal – in kleineren Paketen erneut versucht"
+          }
+        }
+      }
+    },
+    "Ultra-Rest Break" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ultra-Rest-Pause"
           }
         }
       }

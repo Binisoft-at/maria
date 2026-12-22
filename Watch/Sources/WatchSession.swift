@@ -17,6 +17,11 @@ final class WatchSessionModel: Identifiable {
     private(set) var segmentIndex = 0
     private(set) var line = ""
     private(set) var breath: BreathState?
+    /// The orb: the size it is heading for in this breath phase, how long that takes and a key that changes once per
+    /// phase – the view animates once per phase instead of following every tick.
+    private(set) var orbTarget = BreathPattern.minScale
+    private(set) var orbDuration: TimeInterval = 0
+    private(set) var orbKey = 0
     private(set) var isPaused = false
     private(set) var isFinished = false
     private(set) var startedAt = Date()
@@ -32,6 +37,10 @@ final class WatchSessionModel: Identifiable {
     private(set) var moodAfter = 0
     /// The session went into the journal (30 s and longer), so mood and note can be added.
     private(set) var hasLog = false
+    /// The voice is muted for this session (controls page).
+    private(set) var isVoiceMuted = false
+    /// Breath chimes (the watch setting, also switched from the controls page).
+    private(set) var chimesOn = WatchSound.chimes
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private var timer: Timer?
@@ -39,11 +48,17 @@ final class WatchSessionModel: Identifiable {
     @ObservationIgnored private var accumulated: TimeInterval = 0
     @ObservationIgnored private var nextEvent = 0
     @ObservationIgnored private var lastBreathKey = ""
+    /// The breath phase the orb was last sent off for.
+    @ObservationIgnored private var orbPhase = ""
     @ObservationIgnored private let runtime = RuntimeSession()
     @ObservationIgnored private let heart = HeartRateMonitor()
     @ObservationIgnored private var log: SessionLog?
     @ObservationIgnored private let audio = WatchAudio()
     @ObservationIgnored private var started = false
+    /// The clock runs (after the countdown).
+    @ObservationIgnored private var running = false
+    /// Always-On or the screen off: no tick just for the seconds on the clock.
+    @ObservationIgnored private var lowPower = false
 
     /// The 3 … 2 … 1 before the first breath (kept for "Again").
     @ObservationIgnored let countdownSeconds: Int
@@ -60,6 +75,20 @@ final class WatchSessionModel: Identifiable {
     var remaining: TimeInterval { max(0, timeline.duration - elapsed) }
     var segment: Segment? { spec.segments.indices.contains(segmentIndex) ? spec.segments[segmentIndex] : nil }
     var segmentRemaining: TimeInterval { timeline.segmentRemaining(at: elapsed) }
+
+    /// Breaths in the breathing part running now (nil outside breathing).
+    var breathCount: Int? {
+        guard breath != nil, let segment, segment.kind == .breathe else { return nil }
+        let count = (segment.breath ?? .coherent).cycles(in: segment.duration)
+        return count > 0 ? count : nil
+    }
+
+    /// The voice can be muted (sound and voice are on in the watch's settings).
+    var hasVoice: Bool { audio.isEnabled && WatchSound.voice }
+    /// Breath chimes can be switched (sound on, and there is breathing).
+    var hasChimes: Bool { audio.isEnabled && spec.hasBreathing }
+    /// Sound is on – the crown sets Maria's volume.
+    var hasSound: Bool { audio.isEnabled }
 
     func start() {
         // onAppear can fire again (e.g. after the wrist is raised) – start only once.
@@ -100,60 +129,100 @@ final class WatchSessionModel: Identifiable {
         heart.markStart(startedAt)
         clockStart = Date()
         accumulated = 0
-        WKInterfaceDevice.current().play(.start)
-        scheduleTick(tickInterval)
+        running = true
+        // The first inhale's haptic is the start – a start tone right before it ran into it.
+        if timeline.breath(at: 0) == nil { WKInterfaceDevice.current().play(.start) }
+        tick()
+        scheduleNext()
     }
 
-    /// Ten ticks a second while breathing (haptics and chimes on the beat), four otherwise: the clock shows whole
-    /// seconds and bells and lines are timed by the date, so nothing drifts – it just saves the battery during long
-    /// silent parts.
-    private var tickInterval: TimeInterval {
-        guard !isPaused else { return 0.25 }
-        return breath != nil || timeline.breath(at: elapsed + 0.3) != nil ? 0.1 : 0.25
-    }
+    private var clockElapsed: TimeInterval { accumulated + Date().timeIntervalSince(clockStart) }
 
-    /// Runs `tick` on the main run loop (in place of the timer before) – right there, not in a new Task each time.
-    private func scheduleTick(_ interval: TimeInterval) {
+    /// Wakes up exactly when something happens – the next bell or line, the next breath phase (haptic, chime, cue)
+    /// and, while the screen shows it, the next second of the clock. A silent 10-minute timer needs about 600
+    /// wake-ups with the screen on and almost none with the wrist down, instead of 2,400; nothing drifts because
+    /// everything is timed by the date.
+    private func scheduleNext() {
         timer?.invalidate()
-        let t = Timer(timeInterval: interval, repeats: true) { [weak self] timer in
+        timer = nil
+        guard running, !isPaused, !isFinished else { return }
+        let now = min(timeline.duration, clockElapsed)
+        var due = timeline.duration
+        if !lowPower { due = min(due, (now + 0.02).rounded(.down) + 1) }
+        if nextEvent < timeline.events.count { due = min(due, timeline.events[nextEvent].time) }
+        if let current = timeline.breath(at: now) {
+            let state = current.pattern.state(at: current.elapsed)
+            due = min(due, now + state.remaining)
+        }
+        let delay = max(0.02, due - now)
+        let t = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self else {
-                    timer.invalidate()
-                    return
-                }
+                guard let self else { return }
                 self.tick()
-                self.adjustTickRate()
+                self.scheduleNext()
             }
         }
-        t.tolerance = interval / 10
+        t.tolerance = min(0.05, delay / 10)
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
 
-    private func adjustTickRate() {
-        guard !isFinished, let current = timer, current.isValid else { return }
-        let wanted = tickInterval
-        if abs(current.timeInterval - wanted) > 0.001 { scheduleTick(wanted) }
+    /// Always-On or the screen off: the clock shows minutes, so it needs no tick every second.
+    func setLowPower(_ on: Bool) {
+        guard on != lowPower else { return }
+        lowPower = on
+        guard running, !isPaused, !isFinished else { return }
+        // Back on screen: the clock catches up at once.
+        if !on { tick() }
+        scheduleNext()
     }
 
     func togglePause() {
-        guard countdown == nil else { return }
+        guard countdown == nil, running, !isFinished else { return }
         if isPaused {
             clockStart = Date()
             isPaused = false
             audio.resume()
+            // The orb picks up the rest of its phase.
+            orbPhase = ""
+            tick()
+            scheduleNext()
         } else {
             accumulated += Date().timeIntervalSince(clockStart)
             isPaused = true
             audio.pause()
+            timer?.invalidate()
+            timer = nil
+            // The orb stays where it is.
+            if let current = timeline.breath(at: accumulated) {
+                orbTarget = current.pattern.state(at: current.elapsed).orbScale
+                orbDuration = 0
+                orbKey += 1
+            }
         }
         WKInterfaceDevice.current().play(.click)
-        adjustTickRate()
+    }
+
+    func toggleVoice() {
+        isVoiceMuted.toggle()
+        audio.voiceMuted = isVoiceMuted
+        if isVoiceMuted { audio.interruptSpeech() }
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    func toggleChimes() {
+        chimesOn.toggle()
+        UserDefaults.standard.set(chimesOn, forKey: WatchSound.chimesKey)
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    func setVolume(_ value: Double) {
+        audio.setVolume(Float(value))
     }
 
     private func tick() {
-        guard !isPaused, !isFinished else { return }
-        elapsed = min(timeline.duration, accumulated + Date().timeIntervalSince(clockStart))
+        guard running, !isPaused, !isFinished else { return }
+        elapsed = min(timeline.duration, clockElapsed)
         let events = timeline.events
         while nextEvent < events.count, events[nextEvent].time <= elapsed {
             let event = events[nextEvent]
@@ -194,8 +263,16 @@ final class WatchSessionModel: Identifiable {
                     audio.speak(VoiceSetup.breathCue(state.phase, practiceStyle: spec.style), gain: 0.85)
                 }
             }
+            if key != orbPhase {
+                // Once per phase: where the orb ends up and how long it takes to get there.
+                orbPhase = key
+                orbTarget = current.pattern.state(at: current.elapsed + max(0, state.remaining - 0.01)).orbScale
+                orbDuration = state.remaining
+                orbKey += 1
+            }
         } else {
             breath = nil
+            orbPhase = ""
         }
     }
 
@@ -219,8 +296,11 @@ final class WatchSessionModel: Identifiable {
 
     func finish(completed: Bool) {
         guard !isFinished else { return }
+        // The exact time (the clock may not have ticked for a while – Always-On, wrist down).
+        if running { elapsed = min(timeline.duration, isPaused ? accumulated : clockElapsed) }
         isFinished = true
         timer?.invalidate()
+        timer = nil
         runtime.stop()
         heart.stop()
         heartRate = HeartRateSummary.make(heart.readings, duration: elapsed)
@@ -306,8 +386,15 @@ struct WatchSessionView: View {
     let onClose: () -> Void
     /// The same session once more, straight from the summary.
     var onAgain: (() -> Void)? = nil
+    @Environment(\.isLuminanceReduced) private var dimmed
+    @Environment(\.scenePhase) private var scenePhase
     @State private var page: WatchRunPage = .main
     @State private var asksToEnd = false
+    /// The crown sets Maria's volume during the session.
+    @State private var crownVolume = Double(WatchSound.volume)
+    @State private var volumeTurns = 0
+    @State private var showsVolume = false
+    @FocusState private var crownOnVolume: Bool
 
     /// The session on the middle page alone; pause and end one swipe to the right (no close button – ending
     /// always asks first).
@@ -316,7 +403,8 @@ struct WatchSessionView: View {
         return ZStack {
             PracticeArt(seed: model.spec.id, palette: palette, motif: model.spec.artMotif, showsOrb: false)
                 .ignoresSafeArea()
-            Color.black.opacity(0.28).ignoresSafeArea()
+            // Always-On: the bright artwork steps back, the words and the time stay white.
+            Color.black.opacity(dimmed ? 0.65 : 0.28).ignoresSafeArea()
             if model.isFinished {
                 WatchSessionSummary(model: model, onClose: onClose, onAgain: onAgain)
             } else {
@@ -330,6 +418,12 @@ struct WatchSessionView: View {
             }
         }
         .onAppear { model.start() }
+        .onChange(of: dimmed, initial: true) { _, isDimmed in
+            model.setLowPower(isDimmed || scenePhase != .active)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            model.setLowPower(dimmed || phase != .active)
+        }
         #if DEBUG
         .onReceive(NotificationCenter.default.publisher(for: .mariaDebugShowPage)) { note in
             page = WatchRunPage.debug(note.object as? String)
@@ -345,8 +439,35 @@ struct WatchSessionView: View {
 
     // MARK: The session (middle page)
 
-    @ViewBuilder
     private var main: some View {
+        mainContent
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The crown is Maria's volume here – no need to leave the session for it.
+            .focusable(model.hasSound)
+            .focused($crownOnVolume)
+            .digitalCrownRotation($crownVolume, from: 0.1, through: 1, by: 0.05, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .onChange(of: crownVolume) { _, value in
+                model.setVolume(value)
+                volumeTurns += 1
+            }
+            .task(id: volumeTurns) {
+                guard volumeTurns > 0 else { return }
+                withAnimation(.easeOut(duration: 0.15)) { showsVolume = true }
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeIn(duration: 0.3)) { showsVolume = false }
+            }
+            .overlay(alignment: .top) {
+                if showsVolume {
+                    VolumeCapsule(level: crownVolume)
+                        .transition(.opacity)
+                }
+            }
+            .onAppear { crownOnVolume = true }
+    }
+
+    @ViewBuilder
+    private var mainContent: some View {
         if let count = model.countdown {
             VStack(spacing: 4) {
                 Text("\(count)")
@@ -359,74 +480,108 @@ struct WatchSessionView: View {
                     .opacity(0.8)
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            VStack(spacing: 6) {
+            VStack(spacing: 4) {
                 Spacer(minLength: 0)
                 if let breath = model.breath {
-                    // The orb takes the room the buttons had: as big as the screen allows.
-                    Circle()
-                        .fill(.white.opacity(0.25))
-                        .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1.5))
-                        .aspectRatio(1, contentMode: .fit)
-                        .frame(minWidth: 70, maxWidth: 124, minHeight: 70, maxHeight: 124)
-                        .scaleEffect(breath.orbScale)
-                        .animation(.easeInOut(duration: 0.15), value: breath.orbScale)
-                        .overlay(
-                            Text(breath.phase.title)
-                                .font(.system(.title3, design: .rounded).weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .padding(.horizontal, 8)
-                        )
+                    orb(breath)
                 } else {
                     Text(model.segment?.title ?? "")
                         .font(.headline)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
-                    Text(TimeCode.clock(model.segmentRemaining))
+                        .minimumScaleFactor(0.8)
+                    // Always-On: whole minutes – the seconds would stand still between two updates.
+                    Text(verbatim: dimmed ? TimeCode.minutes(model.segmentRemaining) : TimeCode.clock(model.segmentRemaining))
                         .font(.system(size: 48, weight: .light, design: .rounded))
                         .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.5)
                 }
-                if !model.line.isEmpty {
-                    Text(model.line)
-                        .font(.caption2)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(3)
-                        .opacity(0.85)
-                }
+                caption
                 Spacer(minLength: 0)
                 footer
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 4)
             .overlay {
-                // Paused: one tap on the word goes on.
                 if model.isPaused {
-                    Button { model.togglePause() } label: {
-                        Label {
-                            Text(verbatim: tr("Paused", "Pausiert"))
-                        } icon: {
-                            Image(systemName: "play.fill")
-                        }
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(.black.opacity(0.6)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: tr("Resume", "Fortsetzen")))
+                    PausedBadge { model.togglePause() }
                 }
             }
         }
     }
 
-    /// Pulse and the time left – small, under everything.
+    /// The orb as big as the screen allows: the phase in the middle, the seconds left in it below.
+    private func orb(_ breath: BreathState) -> some View {
+        let palette = model.spec.palette
+        let still = model.isPaused || model.orbDuration <= 0
+        return BreathOrb(scale: model.orbTarget,
+                         animation: still ? nil : .easeInOut(duration: model.orbDuration),
+                         animationValue: Double(model.orbKey),
+                         inner: Color.white.mix(with: palette.tint, by: 0.3),
+                         outer: palette.tint,
+                         dimmed: dimmed) {
+            VStack(spacing: 0) {
+                Text(breath.phase.title)
+                    .font(.system(.title3, design: .rounded).weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if !dimmed && !model.isPaused {
+                    Text(verbatim: "\(max(1, Int(breath.remaining.rounded(.up))))")
+                        .font(.caption.monospacedDigit())
+                        .opacity(0.85)
+                        .contentTransition(.numericText(countsDown: true))
+                }
+            }
+            .padding(.horizontal, 8)
+        }
+        .frame(minWidth: 70, maxWidth: 124, minHeight: 70, maxHeight: 124)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(breath.phase.title))
+        .accessibilityValue(Text(verbatim: breathValue(breath)))
+    }
+
+    private func breathValue(_ breath: BreathState) -> String {
+        guard let total = model.breathCount else { return "" }
+        let number = min(total, breath.cycle + 1)
+        return tr("breath \(number) of \(total)", "Atemzug \(number) von \(total)")
+    }
+
+    /// After the first breath the count ("Breath 3/6"); before that, the segment's line.
+    @ViewBuilder
+    private var caption: some View {
+        if let breath = model.breath, breath.cycle >= 1, let total = model.breathCount {
+            Text(verbatim: tr("Breath \(min(total, breath.cycle + 1))/\(total)", "Atemzug \(min(total, breath.cycle + 1))/\(total)"))
+                .font(.caption2.monospacedDigit())
+                .opacity(0.85)
+                .contentTransition(.numericText())
+                .accessibilityHidden(true)
+        } else if !model.line.isEmpty {
+            Text(model.line)
+                .font(.caption2)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .opacity(0.85)
+        }
+    }
+
+    /// Pause on the left (double tap, like the Workout app), pulse and the time left on the right.
     private var footer: some View {
         HStack(spacing: 6) {
+            Button { model.togglePause() } label: {
+                Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
+                    .font(.caption.weight(.bold))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(.white.opacity(0.22)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.countdown != nil)
+            .opacity(dimmed ? 0.3 : 1)
+            .handGestureShortcut(.primaryAction, isEnabled: page == .main && model.countdown == nil)
+            .accessibilityLabel(Text(verbatim: model.isPaused ? tr("Resume", "Fortsetzen") : tr("Pause", "Pause")))
+            Spacer(minLength: 0)
             if let pulse = model.pulse {
                 Label {
                     Text(verbatim: "\(pulse)")
@@ -434,27 +589,38 @@ struct WatchSessionView: View {
                     Image(systemName: "heart.fill").foregroundStyle(.red)
                 }
                 .labelStyle(.titleAndIcon)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: tr("Pulse \(pulse)", "Puls \(pulse)")))
             }
-            Text(verbatim: "−" + TimeCode.clock(model.remaining))
+            Text(verbatim: dimmed ? TimeCode.minutes(model.remaining) : "−" + TimeCode.clock(model.remaining))
+                .accessibilityLabel(Text(verbatim: tr("\(TimeCode.short(model.remaining)) left", "noch \(TimeCode.short(model.remaining))")))
         }
         .font(.caption2.monospacedDigit())
-        .opacity(0.75)
     }
 
     // MARK: Controls (left page)
 
     private var controlsPage: some View {
-        HStack(spacing: 8) {
-            WatchRunControl(title: tr("End", "Beenden"), symbol: "xmark", tint: .red) { asksToEnd = true }
-            WatchRunControl(title: model.isPaused ? tr("Resume", "Weiter") : tr("Pause", "Pause"),
-                            symbol: model.isPaused ? "play.fill" : "pause.fill", tint: .yellow) {
+        var controls = [
+            WatchRunControlItem(id: "end", title: tr("End", "Beenden"), symbol: "xmark", tint: .red) { asksToEnd = true },
+            WatchRunControlItem(id: "pause", title: model.isPaused ? tr("Resume", "Weiter") : tr("Pause", "Pause"),
+                                symbol: model.isPaused ? "play.fill" : "pause.fill", tint: .yellow,
+                                isEnabled: model.countdown == nil) {
                 model.togglePause()
                 withAnimation(.easeInOut(duration: 0.3)) { page = .main }
-            }
-            .disabled(model.countdown != nil)
+            },
+        ]
+        if model.hasVoice {
+            controls.append(WatchRunControlItem(id: "voice", title: model.isVoiceMuted ? tr("Voice on", "Stimme an") : tr("Mute", "Stumm"),
+                                                symbol: model.isVoiceMuted ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                                                tint: .mint) { model.toggleVoice() })
         }
-        .padding(.horizontal, 4)
-        .frame(maxHeight: .infinity)
+        if model.hasChimes {
+            controls.append(WatchRunControlItem(id: "chimes", title: model.chimesOn ? tr("No chimes", "Ohne Klänge") : tr("Chimes", "Klänge"),
+                                                symbol: model.chimesOn ? "bell.slash.fill" : "bell.fill",
+                                                tint: .cyan) { model.toggleChimes() })
+        }
+        return WatchRunControlsPage(controls: controls)
     }
 }
 
@@ -469,6 +635,7 @@ struct WatchQuickLogView: View {
     @FocusState private var crownOnMinutes: Bool
 
     var body: some View {
+        // Save stays in view at the bottom; the rest scrolls above it.
         ScrollView {
             VStack(spacing: 10) {
                 Text("\(Int(minutes)) min")
@@ -507,17 +674,23 @@ struct WatchQuickLogView: View {
                         .accessibilityAddTraits(mood == m.rawValue ? .isSelected : [])
                     }
                 }
-                Button("Save") {
-                    let start = Date().addingTimeInterval(-minutes * 60)
-                    context.insert(SessionLog(startedAt: start, durationSeconds: minutes * 60, title: "\(kind.title) · \(source.title)", kind: kind, source: source, plannedSeconds: minutes * 60, moodAfter: mood, deviceName: DeviceInfo.name))
-                    try? context.save()
-                    WKInterfaceDevice.current().play(.success)
-                    let end = Date()
-                    Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
-                    dismiss()
-                }
-                .buttonStyle(.glassProminent)
             }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                save()
+            } label: {
+                Label {
+                    Text("Save")
+                } icon: {
+                    Image(systemName: "checkmark")
+                }
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(.green)
+            .handGestureShortcut(.primaryAction)
         }
         .navigationTitle("Log")
         .onAppear {
@@ -525,6 +698,16 @@ struct WatchQuickLogView: View {
             minutes = min(180, max(1, minutes.rounded()))
             crownOnMinutes = true
         }
+    }
+
+    private func save() {
+        let start = Date().addingTimeInterval(-minutes * 60)
+        context.insert(SessionLog(startedAt: start, durationSeconds: minutes * 60, title: "\(kind.title) · \(source.title)", kind: kind, source: source, plannedSeconds: minutes * 60, moodAfter: mood, deviceName: DeviceInfo.name))
+        try? context.save()
+        WKInterfaceDevice.current().play(.success)
+        let end = Date()
+        Task { await HealthService.shared.saveMindfulSession(start: start, end: end) }
+        dismiss()
     }
 }
 
@@ -534,6 +717,7 @@ extension WatchSessionModel {
     func debugFinish(after seconds: TimeInterval) {
         guard !isFinished else { return }
         countdown = nil
+        running = false
         startedAt = Date().addingTimeInterval(-seconds)
         elapsed = seconds
         finish(completed: true)

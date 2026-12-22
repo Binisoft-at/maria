@@ -173,5 +173,30 @@ enum ScreenshotDemo {
         LibraryService.practice(externalID: "ultra-rest-long", in: context)?.isPinned = true
         try? context.save()
     }
+
+    /// The made-up prayers of `fillPrayers` on the days before, each around its own time (the first in the early
+    /// morning, the second in the evening) – so the watch learns their usual hours and offers one "around now".
+    /// Call after `fillPrayers`.
+    @MainActor
+    static func insertPrayerLogs(_ context: ModelContext) {
+        let prayers = RoutineStore.shared.prayers
+        guard !prayers.isEmpty else { return }
+        let ids = prayers.map(\.logID)
+        let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate { ids.contains($0.practiceExternalID) })
+        guard ((try? context.fetchCount(descriptor)) ?? 0) == 0 else { return }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let times = [(hour: 6, minute: 20), (hour: 19, minute: 15)]
+        for (prayer, time) in zip(prayers, times) {
+            for day in 1...6 {
+                guard let date = calendar.date(byAdding: .day, value: -day, to: today),
+                      let start = calendar.date(bySettingHour: time.hour, minute: time.minute + day % 3 * 5, second: 0, of: date) else { continue }
+                context.insert(SessionLog(startedAt: start, durationSeconds: prayer.estimatedSeconds, title: prayer.displayTitle,
+                                          kind: prayer.logKind, source: .watch, practiceExternalID: prayer.logID,
+                                          plannedSeconds: prayer.estimatedSeconds))
+            }
+        }
+        try? context.save()
+    }
 }
 #endif

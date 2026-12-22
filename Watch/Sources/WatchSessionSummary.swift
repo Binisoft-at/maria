@@ -2,41 +2,34 @@ import SwiftUI
 import Charts
 import MariaCore
 
-/// After a session: time, pulse at the start and end with average and curve, a suggestion, how you feel and a note.
+/// After a session: the time first, the pulse in one line, how you feel, the suggestion (tap for more), a note and
+/// "Again". Done sits top right (double tap) – the run is already over, so it isn't a close button that could end it.
 struct WatchSessionSummary: View {
     @Bindable var model: WatchSessionModel
     let onClose: () -> Void
     /// The same session once more (e.g. another round of breathing).
     var onAgain: (() -> Void)? = nil
     @State private var note = ""
+    @State private var showsAdvice = false
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 10) {
-                Image(systemName: "checkmark.seal").font(.title2)
-                // The practice's name: "Well done" is what the advice below says when there's nothing more to add.
-                Text(verbatim: model.spec.title)
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                Text(TimeCode.short(model.elapsed)).font(.caption).opacity(0.8)
+            VStack(spacing: 8) {
+                hero
                 if let heartRate = model.heartRate {
-                    pulseCard(heartRate)
+                    pulseRow(heartRate)
+                }
+                if model.hasLog {
+                    moodRow
                 }
                 adviceCard
                 if model.hasLog {
-                    moodRow
                     TextField(tr("Add a note", "Notiz hinzufügen"), text: $note)
                         .onSubmit { model.setNote(note) }
                 }
-                Button("Done") {
-                    if !note.isEmpty { model.setNote(note) }
-                    onClose()
-                }
-                .buttonStyle(.glassProminent)
                 if let onAgain {
                     Button {
-                        if !note.isEmpty { model.setNote(note) }
+                        saveNote()
                         onAgain()
                     } label: {
                         Label {
@@ -44,6 +37,7 @@ struct WatchSessionSummary: View {
                         } icon: {
                             Image(systemName: "arrow.counterclockwise")
                         }
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glass)
                 }
@@ -51,21 +45,64 @@ struct WatchSessionSummary: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 4)
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    saveNote()
+                    onClose()
+                } label: {
+                    Image(systemName: "checkmark")
+                }
+                .tint(.green)
+                .handGestureShortcut(.primaryAction)
+                .accessibilityLabel(Text(verbatim: tr("Done", "Fertig")))
+            }
+        }
     }
 
-    private func pulseCard(_ heartRate: HeartRateSummary) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Image(systemName: "heart.fill").foregroundStyle(.red).font(.footnote)
-                Text(verbatim: "\(heartRate.start) → \(heartRate.end)")
-                    .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .monospacedDigit()
-                Text(verbatim: tr("bpm", "S/min")).font(.caption2).opacity(0.7)
+    private func saveNote() {
+        if !note.isEmpty { model.setNote(note) }
+    }
+
+    /// The seal in the practice's colour, the time big, the practice's name small.
+    private var hero: some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.title3)
+                    .foregroundStyle(model.spec.palette.bottom)
+                    .accessibilityHidden(true)
+                Text(verbatim: TimeCode.clock(model.elapsed))
+                    .font(.title2.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityLabel(Text(verbatim: TimeCode.short(model.elapsed)))
             }
-            Text(verbatim: tr("Average \(heartRate.average) · \(heartRate.low)–\(heartRate.high)",
-                              "Ø \(heartRate.average) · \(heartRate.low)–\(heartRate.high)"))
-                .font(.caption2)
+            // The practice's name: "Well done" is what the advice below says when there's nothing more to add.
+            Text(verbatim: model.spec.title)
+                .font(.caption)
                 .opacity(0.8)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "72 → 64 bpm" with a small curve beside it.
+    private func pulseRow(_ heartRate: HeartRateSummary) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "heart.fill")
+                .font(.footnote)
+                .foregroundStyle(.red)
+            Text(verbatim: "\(heartRate.start) → \(heartRate.end)")
+                .font(.system(.headline, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(verbatim: tr("bpm", "S/min"))
+                .font(.caption2)
+                .opacity(0.7)
+            Spacer(minLength: 2)
             if heartRate.samples.count >= 2 {
                 Chart(heartRate.samples, id: \.t) { sample in
                     LineMark(x: .value("t", sample.t), y: .value("bpm", sample.bpm))
@@ -75,24 +112,52 @@ struct WatchSessionSummary: View {
                 .chartXAxis(.hidden)
                 .chartYAxis(.hidden)
                 .chartYScale(domain: Double(heartRate.low - 3)...Double(heartRate.high + 3))
-                .frame(height: 54)
-                .accessibilityLabel(tr("Heart rate curve", "Pulskurve"))
+                .frame(width: 52, height: 24)
+                .accessibilityHidden(true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.3)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: tr("Pulse from \(heartRate.start) to \(heartRate.end), average \(heartRate.average)",
+                                              "Puls von \(heartRate.start) auf \(heartRate.end), Durchschnitt \(heartRate.average)")))
     }
 
+    /// The suggestion's headline – tap for the reason.
     private var adviceCard: some View {
         let advice = model.advice
-        return VStack(alignment: .leading, spacing: 3) {
-            Text(verbatim: advice.headline).font(.footnote.weight(.semibold))
-            Text(verbatim: advice.detail).font(.caption2).opacity(0.85)
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) { showsAdvice.toggle() }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(verbatim: advice.headline)
+                        .font(.footnote.weight(.semibold))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 2)
+                    if !advice.detail.isEmpty {
+                        Image(systemName: showsAdvice ? "chevron.up" : "chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .opacity(0.7)
+                    }
+                }
+                if showsAdvice && !advice.detail.isEmpty {
+                    Text(verbatim: advice.detail)
+                        .font(.caption2)
+                        .opacity(0.85)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.3)))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.3)))
+        .buttonStyle(.plain)
+        .disabled(advice.detail.isEmpty)
+        .accessibilityHint(Text(verbatim: showsAdvice ? "" : tr("Shows why", "Zeigt warum")))
     }
 
     private var moodRow: some View {
@@ -112,7 +177,7 @@ struct WatchSessionSummary: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(mood.title)
+                    .accessibilityLabel(Text(verbatim: mood.title))
                     .accessibilityAddTraits(model.moodAfter == mood.rawValue ? .isSelected : [])
                 }
             }

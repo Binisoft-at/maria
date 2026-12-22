@@ -12,14 +12,22 @@ final class HeartRateMonitor: NSObject {
 
     /// Settings on the watch: "Measure heart rate" (on by default).
     static var isEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+        // bool(forKey:) also reads a launch argument ("-watch.heartRate NO" arrives as a string).
+        get { UserDefaults.standard.object(forKey: enabledKey) == nil ? true : UserDefaults.standard.bool(forKey: enabledKey) }
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
 
     private static let store = HKHealthStore()
     private static var heartRateType: HKQuantityType { HKQuantityType(.heartRate) }
 
-    /// Asks once (at launch) for the workout session and reading the heart rate.
+    /// Not asked yet – the Today page offers it once, and the first run asks before it starts.
+    static var needsAuthorization: Bool {
+        HKHealthStore.isHealthDataAvailable() && isEnabled
+            && store.authorizationStatus(for: HKObjectType.workoutType()) == .notDetermined
+    }
+
+    /// Asks once – before the first run or from the Today page, never at launch – for the workout session and
+    /// reading the heart rate.
     static func requestAuthorizationIfNeeded() async {
         guard HKHealthStore.isHealthDataAvailable(), isEnabled else { return }
         guard store.authorizationStatus(for: HKObjectType.workoutType()) == .notDetermined else { return }
@@ -38,6 +46,8 @@ final class HeartRateMonitor: NSObject {
 
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
+    /// A workout session is running (and with it the water lock of the cold shower can be offered).
+    var isRunning: Bool { session != nil }
     private var origin = Date()
     private(set) var readings: [HeartRateSample] = []
     /// The latest pulse, for the live display.
@@ -56,7 +66,11 @@ final class HeartRateMonitor: NSObject {
         do {
             let session = try HKWorkoutSession(healthStore: Self.store, configuration: configuration)
             let builder = session.associatedWorkoutBuilder()
-            builder.dataSource = HKLiveWorkoutDataSource(healthStore: Self.store, workoutConfiguration: configuration)
+            let source = HKLiveWorkoutDataSource(healthStore: Self.store, workoutConfiguration: configuration)
+            // Only the pulse is read – the workout is discarded, so collecting energy would only cost battery.
+            source.disableCollection(for: HKQuantityType(.activeEnergyBurned))
+            source.disableCollection(for: HKQuantityType(.basalEnergyBurned))
+            builder.dataSource = source
             builder.delegate = self
             session.delegate = self
             self.session = session

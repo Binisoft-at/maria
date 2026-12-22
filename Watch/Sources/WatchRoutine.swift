@@ -75,6 +75,8 @@ final class WatchRoutineModel: Identifiable {
     /// The run went into the journal (at least one step done), so mood and note can be added.
     private(set) var hasLog = false
     private(set) var endedEarly = false
+    /// Maria's voice is muted for this run (controls page) – haptics, bowls and your recordings go on.
+    private(set) var isVoiceMuted = false
 
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let audio = WatchAudio()
@@ -106,12 +108,17 @@ final class WatchRoutineModel: Identifiable {
     @ObservationIgnored private var speechToken = 0
     @ObservationIgnored private var log: SessionLog?
     @ObservationIgnored private var lastLockCheck = Date.distantPast
+    /// A chosen prayer or incantation starts right away – you just tapped it.
+    @ObservationIgnored private let autoBegin: Bool
+    /// Cue haptics wait until the start haptic has played out (they would run into each other).
+    @ObservationIgnored private var hapticQuietUntil = Date.distantPast
 
-    init(routine: Routine, context: ModelContext) {
+    init(routine: Routine, context: ModelContext, autoBegin: Bool = false) {
         self.routine = routine
         self.steps = routine.activeSteps
         self.context = context
         self.bests = RoutineHistory.bests(for: routine.id)
+        self.autoBegin = autoBegin
     }
 
     // MARK: What the screen shows
@@ -223,6 +230,14 @@ final class WatchRoutineModel: Identifiable {
         roundsOverride = next
         WKInterfaceDevice.current().play(.click)
     }
+
+    /// Rounds from the crown (its own detents are the haptic).
+    func setRounds(_ value: Int) {
+        guard state == .ready, step?.kind == .breathing else { return }
+        let next = min(10, max(1, value))
+        guard next != rounds else { return }
+        roundsOverride = next
+    }
     var breathsPerRound: Int { max(1, step?.breathing.breaths ?? 1) }
 
     /// The breathing orb: small after breathing out, large after breathing in.
@@ -269,8 +284,26 @@ final class WatchRoutineModel: Identifiable {
         }
     }
 
-    /// Voice for prayers and affirmations (the watch's own settings).
-    private var canSpeak: Bool { audio.isEnabled && WatchSound.voice }
+    /// Voice for prayers and affirmations (the watch's own settings, unless muted for this run).
+    private var canSpeak: Bool { audio.isEnabled && WatchSound.voice && !isVoiceMuted }
+
+    /// The voice can be muted (sound and voice are on in the watch's settings).
+    var hasVoice: Bool { audio.isEnabled && WatchSound.voice }
+
+    /// A workout session keeps the routine running – only then can the screen be locked against water (unlocking
+    /// needs the crown, and the app must stay in front).
+    var canLockWater: Bool { heart.isRunning && !isWaterLocked }
+
+    /// A record beaten in this run (not the first time) – from the numbers, not from a fact's text.
+    func isRecord(_ fact: RoutineFact) -> Bool {
+        guard let run else { return false }
+        switch fact.id {
+        case "cold": return bests.cold > 0 && (run.done(.cold)?.seconds ?? 0) > bests.cold
+        case "plank": return bests.plank > 0 && (run.done(.plank)?.seconds ?? 0) > bests.plank
+        case "hold": return bests.hold > 0 && (run.done(.wimHof)?.holds.max() ?? 0) > bests.hold
+        default: return false
+        }
+    }
 
     // MARK: Start
 
@@ -297,7 +330,13 @@ final class WatchRoutineModel: Identifiable {
             finishRoutine(endedEarly: true)
             return
         }
-        enter(0, autoStart: true, saying: RoutineSpeech.opening(routine).map { [$0] } ?? [])
+        if autoBegin && steps.count == 1 {
+            // A prayer or incantation you just tapped: no greeting, no title read out – it begins.
+            enter(0, autoStart: true, saying: [], speaksTitle: false)
+            if emptyHint == nil { begin() }
+        } else {
+            enter(0, autoStart: true, saying: RoutineSpeech.opening(routine).map { [$0] } ?? [])
+        }
     }
 
     // MARK: Actions
@@ -377,14 +416,58 @@ final class WatchRoutineModel: Identifiable {
         nextBlock(now)
     }
 
-    /// The next prayer part or affirmation ("Next"); after the last one the step is done.
+    /// The next prayer part or affirmation ("Next"); after the last one ("Done") the step is done.
     func next() {
         guard !isFinished, !isPaused, state == .running, mode == .prayer || mode == .audio else { return }
         audio.interruptSpeech()
         audio.stopTrack()
         WKInterfaceDevice.current().play(.click)
         stepToken += 1
-        advanceContent()
+        advanceContent(byTap: true)
+    }
+
+    /// The last prayer part or affirmation is on screen – "Next" would end the step.
+    var isLastPart: Bool {
+        switch mode {
+        case .prayer: return partIndex + 1 >= partCount
+        case .audio: return audioIndex + 1 >= audioItems.count
+        case .check, .timer, .challenge, .breathing: return true
+        }
+    }
+
+    /// Mutes or unmutes Maria's voice for this run. A part that was being read aloud stays on screen for about as
+    /// long as reading it takes, then the next one follows.
+    func toggleVoice() {
+        isVoiceMuted.toggle()
+        audio.voiceMuted = isVoiceMuted
+        WKInterfaceDevice.current().play(.click)
+        guard isVoiceMuted else { return }
+        // A guidance line in progress stops (its follow-up is dropped).
+        speechToken += 1
+        var reading: String?
+        if state == .running, deadline == nil {
+            switch mode {
+            case .prayer:
+                if let step, step.prayer.mode == .audio, let part, part.spoken { reading = part.text }
+            case .audio:
+                if case .line(let text)? = audioItem { reading = text }
+            case .check, .timer, .challenge, .breathing:
+                break
+            }
+        }
+        audio.interruptSpeech()
+        guard let reading else { return }
+        // The line's own "done" never comes now – time it instead.
+        stepToken += 1
+        let gap = mode == .audio ? max(0, step?.affirmations.gap ?? 0) : 1.5
+        deadline = stepClock.elapsed() + max(2, PrayerText.estimatedSeconds(reading)) + gap
+    }
+
+    /// Locks the screen against water now (controls page) – the crown unlocks it.
+    func lockWaterNow() {
+        guard canLockWater else { return }
+        lockWater()
+        WKInterfaceDevice.current().play(.click)
     }
 
     /// The summary was closed.
@@ -394,7 +477,7 @@ final class WatchRoutineModel: Identifiable {
 
     // MARK: Steps
 
-    private func enter(_ i: Int, autoStart: Bool, saying lines: [String]) {
+    private func enter(_ i: Int, autoStart: Bool, saying lines: [String], speaksTitle: Bool = true) {
         index = i
         state = .ready
         isPaused = false
@@ -414,7 +497,7 @@ final class WatchRoutineModel: Identifiable {
         roundsOverride = nil
         let step = steps[i]
         audioItems = step.kind == .audio ? Self.makeAudioItems(for: step) : []
-        say(lines + [step.displayTitle])
+        say(lines + (speaksTitle ? [step.displayTitle] : []))
         // Check steps start right away when you came here with a tap; after a step that ended itself (water lock)
         // the next one waits until you are ready.
         if autoStart, mode == .check { beginRunning(Date()) }
@@ -439,6 +522,8 @@ final class WatchRoutineModel: Identifiable {
         nextCue = 0
         deadline = nil
         WKInterfaceDevice.current().play(.start)
+        // The first cue (an inhale, a tick) follows a moment later instead of running into the start.
+        hapticQuietUntil = Date().addingTimeInterval(0.4)
         switch mode {
         case .check:
             break
@@ -462,13 +547,20 @@ final class WatchRoutineModel: Identifiable {
         }
     }
 
-    /// Ten ticks a second for the countdown and the breathing (haptics on the beat), four otherwise – clocks show
-    /// whole seconds and every cue is timed by the date, so nothing drifts – and two while a step waits for you.
+    /// Ten ticks a second for the countdown and the breathing (haptics on the beat), four for timers and reading
+    /// (clocks show whole seconds, every cue is timed by the date, so nothing drifts), one for a check step and two
+    /// while a step waits for you or is paused.
     private var tickInterval: TimeInterval {
         switch state {
         case .ready: return 0.5
         case .countdown: return 0.1
-        case .running: return mode == .breathing && !isPaused ? 0.1 : 0.25
+        case .running:
+            if isPaused { return 0.5 }
+            switch mode {
+            case .breathing: return 0.1
+            case .check: return 1
+            case .timer, .challenge, .prayer, .audio: return 0.25
+            }
         }
     }
 
@@ -513,22 +605,38 @@ final class WatchRoutineModel: Identifiable {
             }
         case .running:
             guard !isPaused else { return }
-            elapsed = stepClock.elapsed(now)
+            // The screen shows whole seconds: publish only when the second changes (the breathing orb needs more),
+            // so the views don't redraw four times a second for nothing.
+            let e = stepClock.elapsed(now)
+            if mode == .breathing || Int(e) != Int(elapsed) { elapsed = e }
             switch mode {
             case .check:
                 break
             case .timer, .challenge:
-                fireStepCues()
+                fireStepCues(at: e)
             case .breathing:
                 tickBreathing(now)
             case .prayer, .audio:
-                if let deadline, elapsed >= deadline { advanceContent() }
+                if let deadline, e >= deadline { advanceContent() }
             }
         }
     }
 
+    /// Plays a cue's haptic – a moment later if the start haptic is still playing.
+    private func cueHaptic(_ haptic: RoutineCue.Haptic) {
+        let wait = hapticQuietUntil.timeIntervalSinceNow
+        guard wait > 0 else {
+            RoutineHaptics.play(haptic)
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            RoutineHaptics.play(haptic)
+        }
+    }
+
     /// Timer and challenge: time, halfway, ticks, "Done!" – and the end, when the timer ends itself.
-    private func fireStepCues() {
+    private func fireStepCues(at elapsed: TimeInterval) {
         while nextCue < cues.count, cues[nextCue].at <= elapsed {
             let cue = cues[nextCue]
             nextCue += 1
@@ -541,7 +649,7 @@ final class WatchRoutineModel: Identifiable {
             }
             // After the watch was asleep, don't fire every missed line at once.
             guard elapsed - cue.at <= 2.5 else { continue }
-            RoutineHaptics.play(cue.haptic)
+            cueHaptic(cue.haptic)
             if let text = cue.text { say([text]) }
         }
     }
@@ -626,7 +734,7 @@ final class WatchRoutineModel: Identifiable {
             nextBlockCue += 1
             if let text = cue.text { line = text }
             guard blockElapsed - cue.at <= 2.5 else { continue }
-            RoutineHaptics.play(cue.haptic)
+            cueHaptic(cue.haptic)
             if let text = cue.text { say([text]) }
         }
         if case .breaths = block {
@@ -669,7 +777,7 @@ final class WatchRoutineModel: Identifiable {
                 // Read aloud, then a breath before the next part.
                 deadline = nil
                 if i > 0 { WKInterfaceDevice.current().play(.click) }
-                let started = elapsed
+                let started = stepClock.elapsed()
                 audio.speak(RoutinePhrases.prayerItem(part)) { [weak self] in
                     guard let self, self.stepToken == token, self.partIndex == i else { return }
                     let now = self.stepClock.elapsed()
@@ -677,9 +785,9 @@ final class WatchRoutineModel: Identifiable {
                     self.deadline = part.hasOwnTime ? max(now + 1.5, started + part.seconds) : now + 1.5
                 }
             } else {
-                // Learned by heart: only the bowl, then time to say it yourself.
+                // Learned by heart (or the voice is off): only the bowl, then time to say it yourself.
                 markPart()
-                deadline = elapsed + max(2, part.seconds)
+                deadline = stepClock.elapsed() + max(2, part.seconds)
             }
         case .text:
             // On screen until you tap "Next".
@@ -687,7 +795,7 @@ final class WatchRoutineModel: Identifiable {
             if i > 0 { WKInterfaceDevice.current().play(.click) }
         case .sounds:
             markPart()
-            deadline = elapsed + max(2, part.seconds)
+            deadline = stepClock.elapsed() + max(2, part.seconds)
         }
     }
 
@@ -724,7 +832,7 @@ final class WatchRoutineModel: Identifiable {
                 guard let self, self.stepToken == token, self.audioIndex == i else { return }
                 self.deadline = self.stepClock.elapsed() + 1
             }
-            if !playing { deadline = elapsed }
+            if !playing { deadline = stepClock.elapsed() }
         case .line(let text):
             line = text
             let gap = max(0, step.affirmations.gap)
@@ -736,13 +844,14 @@ final class WatchRoutineModel: Identifiable {
                     self.deadline = self.stepClock.elapsed() + gap
                 }
             } else {
-                deadline = elapsed + PrayerText.estimatedSeconds(text) + gap
+                deadline = stepClock.elapsed() + PrayerText.estimatedSeconds(text) + gap
             }
         }
     }
 
-    /// The next prayer part or audio item – or the end of the step.
-    private func advanceContent() {
+    /// The next prayer part or audio item – or the end of the step (tapped "Done": the next check step starts
+    /// right away, as after any tap).
+    private func advanceContent(byTap: Bool = false) {
         deadline = nil
         switch mode {
         case .prayer:
@@ -751,14 +860,14 @@ final class WatchRoutineModel: Identifiable {
             } else {
                 audio.ring(.strike)
                 RoutineHaptics.play(.success)
-                finishStep(.done, automatic: true)
+                finishStep(.done, automatic: !byTap)
             }
         case .audio:
             if audioIndex + 1 < audioItems.count {
                 startAudioItem(audioIndex + 1)
             } else {
                 RoutineHaptics.play(.success)
-                finishStep(.done, automatic: true)
+                finishStep(.done, automatic: !byTap)
             }
         case .check, .timer, .challenge, .breathing:
             break
@@ -772,7 +881,7 @@ final class WatchRoutineModel: Identifiable {
     private func say(_ lines: [String], then: (() -> Void)? = nil) {
         speechToken += 1
         let token = speechToken
-        guard routine.voice, let first = lines.first else {
+        guard routine.voice, !isVoiceMuted, let first = lines.first else {
             then?()
             return
         }

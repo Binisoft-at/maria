@@ -2,28 +2,29 @@ import Foundation
 import UserNotifications
 import MariaCore
 
-extension Notification.Name {
-    /// A routine reminder was tapped on the watch – the root view opens the morning routine.
-    static let mariaWatchOpenRoutine = Notification.Name("maria.watch.openRoutine")
-}
-
-/// The iPhone's routine reminders (category "maria.routine") show up on the watch while the phone is locked;
-/// tapping one opens the morning routine here, ready to go.
+/// The iPhone's reminders show up on the watch while the phone is locked: the morning routine ("maria.routine"),
+/// practice reminders and the end of a focus block ("maria.start", with the practice in `userInfo["practice"]`).
+/// A tap starts it here; "In 10 min" asks again later.
 final class WatchNotifications: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let shared = WatchNotifications()
     static let routineCategory = "maria.routine"
-    static let startAction = "maria.routine.start"
-
-    /// Set by a tap until the root view has opened the routine (the tap may have launched the app).
-    @MainActor static var routinePending = false
+    static let startCategory = "maria.start"
+    static let focusCategory = "maria.focus"
+    static let routineAction = "maria.routine.start"
+    static let startAction = "maria.start.now"
+    static let snoozeAction = "maria.snooze"
 
     /// Call at launch, before the app has finished launching, so a tap that launches the app reaches us.
     func configure() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        let routine = UNNotificationAction(identifier: Self.routineAction, title: tr("Start", "Starten"), options: [.foreground])
         let start = UNNotificationAction(identifier: Self.startAction, title: tr("Start", "Starten"), options: [.foreground])
+        let snooze = UNNotificationAction(identifier: Self.snoozeAction, title: tr("In 10 min", "In 10 Min."), options: [])
         center.setNotificationCategories([
-            UNNotificationCategory(identifier: Self.routineCategory, actions: [start], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: Self.routineCategory, actions: [routine, snooze], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: Self.startCategory, actions: [start, snooze], intentIdentifiers: [], options: []),
+            UNNotificationCategory(identifier: Self.focusCategory, actions: [start], intentIdentifiers: [], options: []),
         ])
     }
 
@@ -32,13 +33,44 @@ final class WatchNotifications: NSObject, UNUserNotificationCenterDelegate, @unc
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        let isRoutine = response.notification.request.content.categoryIdentifier == Self.routineCategory
-        if isRoutine && response.actionIdentifier != UNNotificationDismissActionIdentifier {
-            Task { @MainActor in
-                WatchNotifications.routinePending = true
-                NotificationCenter.default.post(name: .mariaWatchOpenRoutine, object: nil)
-            }
+        let content = response.notification.request.content
+        let action = response.actionIdentifier
+        guard action != UNNotificationDismissActionIdentifier else {
+            completionHandler()
+            return
+        }
+        if action == Self.snoozeAction {
+            snooze(content)
+            completionHandler()
+            return
+        }
+        let category = content.categoryIdentifier
+        let practiceID = content.userInfo["practice"] as? String ?? ""
+        let route = content.userInfo["route"] as? String ?? ""
+        let request: WatchLaunchRequest?
+        if category == Self.routineCategory || route == "routine" {
+            request = .routine(force: true)
+        } else if !practiceID.isEmpty {
+            request = .practice(practiceID)
+        } else {
+            request = nil
+        }
+        if let request {
+            Task { @MainActor in WatchLaunch.request(request) }
         }
         completionHandler()
+    }
+
+    /// The same reminder again in 10 minutes, on the watch.
+    private func snooze(_ content: UNNotificationContent) {
+        guard let copy = content.mutableCopy() as? UNMutableNotificationContent else { return }
+        let request = UNNotificationRequest(identifier: "maria.snooze.\(UUID().uuidString)", content: copy,
+                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false))
+        let center = UNUserNotificationCenter.current()
+        // The watch may never have asked for its own notifications (the iPhone's are mirrored without it).
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            center.add(request)
+        }
     }
 }
