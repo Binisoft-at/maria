@@ -163,6 +163,10 @@ enum ScreenshotMode {
             fillDemoRoutine()
             RoutineEditorView.debugReorder = true
             app.sheet = .routineEditor
+        case "buddy-gallery", "buddy-components", "buddy-tokens":
+            // The buddy design pieces in one sheet, page by page (figure; cards and buttons; tokens and states).
+            app.sheet = .debugBuddyGallery(screen)
+            try? await Task.sleep(nanoseconds: 800_000_000)
         #if os(iOS)
         case "widgets", "widgets-live":
             fillDemoRoutine()

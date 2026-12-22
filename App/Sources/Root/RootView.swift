@@ -325,6 +325,9 @@ struct SheetHost: View {
             #if DEBUG && os(iOS)
             case .debugWidgets(let page): WidgetGalleryScreen(pageName: page)
             #endif
+            #if DEBUG
+            case .debugBuddyGallery(let page): BuddyGalleryScreen(pageName: page)
+            #endif
             }
         }
         #if os(macOS)

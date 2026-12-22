@@ -71,6 +71,10 @@ enum SheetRoute: Identifiable {
     /// Screenshot runs only: the widgets drawn with their real views.
     case debugWidgets(String)
     #endif
+    #if DEBUG
+    /// Screenshot runs only: the buddy design pieces (figure, components, tokens) for a light/dark review.
+    case debugBuddyGallery(String)
+    #endif
 
     var id: String {
         switch self {
@@ -93,6 +97,9 @@ enum SheetRoute: Identifiable {
         case .incantations: return "incantations"
         #if DEBUG && os(iOS)
         case .debugWidgets(let page): return "debug-widgets-\(page)"
+        #endif
+        #if DEBUG
+        case .debugBuddyGallery(let page): return "debug-buddy-\(page)"
         #endif
         }
     }

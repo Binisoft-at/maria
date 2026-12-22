@@ -3,17 +3,18 @@ import MariaCore
 
 // MARK: - Typography
 
-/// Maria's type: New York (serif) for display and spoken words, SF for interface, rounded digits for time.
+/// Maria's type (buddy design v1.0): the native system font everywhere, rounded digits for time.
+/// The `display…` names stay so every caller keeps compiling; they are SF now, not New York.
 extension Font {
     static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .serif)
+        .system(size: size, weight: weight, design: .default)
     }
 
-    static let displayLarge = Font.system(.largeTitle, design: .serif, weight: .semibold)
-    static let displayTitle = Font.system(.title, design: .serif, weight: .semibold)
-    static let displayTitle2 = Font.system(.title2, design: .serif, weight: .semibold)
-    static let displayTitle3 = Font.system(.title3, design: .serif, weight: .semibold)
-    static let displayBody = Font.system(.body, design: .serif)
+    static let displayLarge = Font.system(.largeTitle, design: .default, weight: .semibold)
+    static let displayTitle = Font.system(.title, design: .default, weight: .semibold)
+    static let displayTitle2 = Font.system(.title2, design: .default, weight: .semibold)
+    static let displayTitle3 = Font.system(.title3, design: .default, weight: .semibold)
+    static let displayBody = Font.body
 
     static func timer(_ size: CGFloat, weight: Font.Weight = .light) -> Font {
         .system(size: size, weight: weight, design: .rounded).monospacedDigit()
@@ -30,7 +31,7 @@ extension Text {
 }
 
 /// Display and timer type with a designed size that still follows Dynamic Type: the size grows with the text
-/// style it belongs to, up to a cap (large numbers and serif titles would otherwise push everything off screen).
+/// style it belongs to, up to a cap (large numbers and big titles would otherwise push everything off screen).
 /// `Font.display(_:)` / `Font.timer(_:)` stay for places that need a plain `Font` (inside `Text` concatenation).
 struct ScaledFont: ViewModifier {
     @ScaledMetric private var size: CGFloat
@@ -69,9 +70,9 @@ struct ScaledFont: ViewModifier {
 }
 
 extension View {
-    /// Serif display type (New York) that scales with Dynamic Type.
+    /// Display type (system font) that scales with Dynamic Type.
     func displayFont(_ size: CGFloat, weight: Font.Weight = .semibold) -> some View {
-        modifier(ScaledFont(size: size, relativeTo: ScaledFont.style(for: size), weight: weight, design: .serif, monospacedDigits: false))
+        modifier(ScaledFont(size: size, relativeTo: ScaledFont.style(for: size), weight: weight, design: .default, monospacedDigits: false))
     }
 
     /// Rounded, monospaced digits for time and numbers that scale with Dynamic Type.
@@ -130,7 +131,7 @@ enum ArtCardSize {
     var cornerRadius: CGFloat { self == .hero ? 34 : 26 }
 }
 
-/// A practice as a piece of art: generated landscape, scrim, serif title.
+/// A practice as a piece of art: generated landscape, scrim, display title.
 struct ArtCard<Accessory: View>: View {
     let practice: Practice
     var size: ArtCardSize = .regular
@@ -218,7 +219,7 @@ extension ArtCard where Accessory == EmptyView {
 
 // MARK: - Section header
 
-/// The one section header of every screen: serif title, optional line below, optional "See all"-style action.
+/// The one section header of every screen: display title, optional line below, optional "See all"-style action.
 /// VoiceOver hears it as a heading, and the action says which section it belongs to ("See all, Breathing").
 struct SectionHeader: View {
     let title: String
@@ -471,7 +472,7 @@ extension View {
         #endif
     }
 
-    /// For screens with their own serif header: the navigation bar title stays empty until the
+    /// For screens with their own display header: the navigation bar title stays empty until the
     /// header has scrolled away, then fades in (App Store / Music style).
     func scrollRevealedTitle(_ title: String, after threshold: CGFloat = 110) -> some View {
         modifier(ScrollRevealedTitle(title: title, threshold: threshold))

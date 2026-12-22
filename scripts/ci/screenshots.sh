@@ -135,6 +135,9 @@ for appearance in light dark; do
   shoot "36-routine-undo-$appearance" 5 routine-undo
   shoot "37-routine-overview-$appearance" 5 routine-overview
   shoot "38-routine-editor-reorder-$appearance" 4 routine-editor-reorder
+  shoot "39-buddy-gallery-$appearance" 4 buddy-gallery
+  shoot "39b-buddy-components-$appearance" 4 buddy-components
+  shoot "39c-buddy-tokens-$appearance" 4 buddy-tokens
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

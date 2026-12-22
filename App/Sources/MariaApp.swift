@@ -29,26 +29,12 @@ struct MariaApp: App {
         #endif
         BellPlayer.warmUp()
         #if os(iOS)
-        Self.styleNavigationTitles()
+        // Navigation titles use the system font (buddy design v1.0) – no serif appearance override any more.
         WatchBridge.shared.activate()
         // The routine goes to the watch right after the first frame (RootView.startUp) – encoding it here held up launch.
         model.voice.syncToWatch()
         #endif
     }
-
-    #if os(iOS)
-    /// New York for navigation titles, so Library, Journal and Search share the serif voice of Today.
-    private static func styleNavigationTitles() {
-        func serif(_ size: CGFloat, _ weight: UIFont.Weight) -> UIFont {
-            let base = UIFont.systemFont(ofSize: size, weight: weight)
-            guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
-            return UIFont(descriptor: descriptor, size: size)
-        }
-        let bar = UINavigationBar.appearance()
-        bar.largeTitleTextAttributes = [.font: serif(34, .semibold)]
-        bar.titleTextAttributes = [.font: serif(17, .semibold)]
-    }
-    #endif
 
     var body: some Scene {
         WindowGroup(id: "main") {
