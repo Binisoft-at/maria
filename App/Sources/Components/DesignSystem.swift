@@ -83,25 +83,18 @@ extension View {
 
 // MARK: - Ambient aura
 
-/// A soft wash of the moment's palette behind the top of a screen, fading into the system background.
+/// The page background of a screen that still asks for its moment's wash. Buddy design v1.0 pages are calm: this is
+/// the plain `Tone.background` now (use `.pageBackground()` in new code); the palette lives on in the artwork only.
+/// Kept so every caller keeps compiling while the screens move over.
 struct AmbientAura: View {
     var palette: Palette
     var height: CGFloat = 460
 
     var body: some View {
-        LinearGradient(
-            stops: [
-                .init(color: palette.middle.opacity(0.42), location: 0),
-                .init(color: palette.bottom.opacity(0.22), location: 0.45),
-                .init(color: palette.bottom.opacity(0), location: 1),
-            ],
-            startPoint: .top, endPoint: .bottom
-        )
-        .frame(height: height)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        Tone.background
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -128,7 +121,17 @@ enum ArtCardSize {
         }
     }
 
-    var cornerRadius: CGFloat { self == .hero ? 34 : 26 }
+    /// The title's text style (system font, grows with Dynamic Type).
+    var titleFont: Font {
+        switch self {
+        case .hero: return .title.weight(.semibold)
+        case .regular, .wide: return .title2.weight(.semibold)
+        case .compact: return .headline
+        }
+    }
+
+    /// Every card shares the calm card corner (buddy design v1.0).
+    var cornerRadius: CGFloat { Corner.card }
 }
 
 /// A practice as a piece of art: generated landscape, scrim, display title.
@@ -150,7 +153,7 @@ struct ArtCard<Accessory: View>: View {
                     .padding(.bottom, 4)
             }
             Text(practice.title)
-                .displayFont(size.titleSize)
+                .font(size.titleFont)
                 .lineLimit(size == .compact ? 2 : 3)
                 .multilineTextAlignment(.leading)
                 .minimumScaleFactor(0.85)
@@ -219,7 +222,7 @@ extension ArtCard where Accessory == EmptyView {
 
 // MARK: - Section header
 
-/// The one section header of every screen: display title, optional line below, optional "See all"-style action.
+/// The one section header of every screen: title, optional line below, optional "See all"-style action.
 /// VoiceOver hears it as a heading, and the action says which section it belongs to ("See all, Breathing").
 struct SectionHeader: View {
     let title: String
@@ -228,16 +231,21 @@ struct SectionHeader: View {
     var action: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .lastTextBaseline, spacing: 12) {
+        HStack(alignment: .lastTextBaseline, spacing: Gap.s) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: title)
-                    .font(.displayTitle2)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Tone.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
-                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(Tone.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: Gap.xs)
             if let actionTitle, let action {
                 Button(action: action) {
                     HStack(spacing: 3) {
@@ -245,10 +253,11 @@ struct SectionHeader: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     }
                     .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Tone.accentText)
                 .accessibilityLabel(Text(verbatim: "\(actionTitle), \(title)"))
             }
         }
@@ -260,7 +269,7 @@ typealias ShelfHeader = SectionHeader
 
 // MARK: - Pills
 
-/// Glass capsule used for quick starts and metadata.
+/// A quick start as a calm capsule on a page: solid subtle surface, the symbol in its tint, the words in the text colour.
 struct QuickPill: View {
     let title: LocalizedStringKey
     let symbol: String
@@ -269,21 +278,25 @@ struct QuickPill: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Gap.xs) {
                 Image(systemName: symbol)
                     .foregroundStyle(tint)
+                    .accessibilityHidden(true)
                 Text(title)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Tone.onSubtle)
             }
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Gap.m)
+            .padding(.vertical, Gap.s)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(Tone.subtleSurface))
+            .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .buttonStyle(PressableCardStyle())
     }
 }
 
+/// Metadata on artwork and run screens (a glass capsule over the picture).
 struct MetaPill: View {
     let text: String
     var symbol: String?
@@ -302,16 +315,16 @@ struct MetaPill: View {
 
 // MARK: - Press physics
 
-/// Cards that are buttons or links: a small, springy give under the finger – the card feels like an object.
-/// With Reduce Motion the card only darkens a touch.
+/// Cards that are buttons or links: a small give under the finger (160 ms). With Reduce Motion the card does not
+/// move – it only fades a little.
 struct PressableCardStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
-            .brightness(configuration.isPressed ? -0.03 : 0)
-            .animation(.spring(response: 0.28, dampingFraction: 0.72), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(Pace.fastUI, value: configuration.isPressed)
     }
 }
 
@@ -347,15 +360,15 @@ struct RitualRail<Item: Identifiable, Content: View>: View {
     @ViewBuilder var capsule: (Item) -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: Gap.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: Gap.xs) {
                 Text(verbatim: title)
                     .eyebrowStyle()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Tone.textSecondary)
                 if done > 0 {
                     Text(verbatim: "\(done)/\(items.count)")
                         .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Tone.textSecondary)
                         .contentTransition(.numericText())
                 }
                 Spacer()
@@ -365,17 +378,18 @@ struct RitualRail<Item: Identifiable, Content: View>: View {
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     }
                     .font(.subheadline.weight(.medium))
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .foregroundStyle(Tone.accentText)
                 .accessibilityLabel(Text(verbatim: tr("All \(title)", "Alle \(title)")))
             }
             ScrollView(.horizontal) {
-                GlassEffectContainer(spacing: 8) {
-                    HStack(spacing: 8) {
-                        ForEach(items) { capsule($0) }
-                    }
-                    .padding(.vertical, 2)
+                HStack(spacing: Gap.xs) {
+                    ForEach(items) { capsule($0) }
                 }
+                .padding(.vertical, 2)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
@@ -383,46 +397,59 @@ struct RitualRail<Item: Identifiable, Content: View>: View {
     }
 }
 
-/// One prayer or incantation in a rail: play (or done) mark, name, length.
+/// One prayer or incantation in a rail: play (or done) mark, name, length. A calm capsule on the page surface; the
+/// next one has the filled action mark, a done one a check mark (the state never rests on colour alone).
 struct RitualCapsule: View {
     let title: String
     let seconds: Double
     let done: Bool
     /// The one to do next – its mark is filled.
     let isNext: Bool
+    /// Kept for callers; the calm capsule takes its colours from the tokens.
     let tint: Color
     /// False while the run covers Today: the check mark waits to land until you are back and can see it.
     var isVisible = true
     let action: () -> Void
     @State private var landed = 0
     @State private var landsWhenVisible = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: Gap.xs) {
                 Image(systemName: done ? "checkmark" : "play.fill")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(done ? AnyShapeStyle(.secondary) : AnyShapeStyle(isNext ? Color.white : tint))
+                    .foregroundStyle(isNext && !done ? Tone.actionForeground : Tone.accentText)
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: landed)
                     .frame(width: 24, height: 24)
-                    .background(Circle().fill(done ? Color.clear : tint.opacity(isNext ? 1 : 0.14)))
-                    .overlay(Circle().strokeBorder(.secondary.opacity(done ? 0.4 : 0), lineWidth: 1))
+                    .background(Circle().fill(isNext && !done ? Tone.actionFill : Tone.subtleSurface))
                 Text(verbatim: title)
                     .font(.subheadline.weight(isNext ? .semibold : .medium))
-                    .foregroundStyle(done ? .secondary : .primary)
+                    .foregroundStyle(done ? Tone.textSecondary : Tone.textPrimary)
                     .lineLimit(1)
                 Text(verbatim: TimeCode.minutes(seconds))
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Tone.textSecondary)
             }
-            .padding(.leading, 7)
-            .padding(.trailing, 14)
-            .padding(.vertical, 7)
+            .padding(.leading, 10)
+            .padding(.trailing, Gap.m)
+            .padding(.vertical, Gap.xs)
+            .frame(minHeight: 44)
+            .background {
+                Capsule()
+                    .fill(Tone.surface)
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.06), radius: 6, y: 1)
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(Tone.divider, lineWidth: 1)
+                    .opacity(colorScheme == .dark ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
             .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .buttonStyle(PressableCardStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: title + (done ? ", " + tr("done today", "heute erledigt") : "")))
         // Done today: the check mark lands with a small bounce and a tap on the wrist – once you see it.
@@ -441,7 +468,7 @@ struct RitualCapsule: View {
     private func land() {
         // After the cover has slid away.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            withAnimation(.snappy) { landed += 1 }
+            withAnimation(Pace.ui) { landed += 1 }
         }
     }
 
@@ -500,12 +527,12 @@ struct ScrollRevealedTitle: ViewModifier {
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top > threshold
             } action: { _, isPast in
-                withAnimation(.easeInOut(duration: 0.22)) { revealed = isPast }
+                withAnimation(Pace.ui) { revealed = isPast }
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     Text(title)
-                        .font(.display(17))
+                        .font(.headline)
                         .lineLimit(1)
                         .opacity(revealed ? 1 : 0)
                         .accessibilityHidden(!revealed)

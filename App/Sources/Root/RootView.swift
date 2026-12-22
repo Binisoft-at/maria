@@ -383,8 +383,8 @@ struct NowPlayingPill: View {
         .padding(.bottom, 16)
         .frame(maxWidth: 460)
         #endif
-        .animation(.snappy, value: app.isPlayerPresented)
-        .animation(.snappy, value: app.isRoutineMinimized)
+        .animation(Pace.ui, value: app.isPlayerPresented)
+        .animation(Pace.ui, value: app.isRoutineMinimized)
     }
 }
 
@@ -408,7 +408,7 @@ private struct PillChrome<Art: View, Trailing: View>: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(verbatim: title)
-                            .font(.system(.subheadline, design: .serif, weight: .semibold))
+                            .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                         Text(verbatim: detail)
                             .font(.caption)
@@ -451,9 +451,10 @@ private struct PlayerPill: View {
             PracticeArt(seed: player.spec.id, palette: player.spec.palette, motif: player.spec.artMotif)
         } trailing: {
             if finished {
+                // Finished: a check mark in the success colour – the words in the line say it too.
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(player.spec.palette.tint)
+                    .foregroundStyle(Tone.successText)
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
             } else {
@@ -497,7 +498,7 @@ private struct RoutinePill: View {
             if finished {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(Color(hex: 0xC8553D))
+                    .foregroundStyle(Tone.successText)
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
             } else {
@@ -514,16 +515,32 @@ private struct RoutinePill: View {
     }
 }
 
+/// A short confirmation at the top ("Deleted", "Saved"): words on a solid raised capsule – readable on any page.
 struct ToastView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         if let toast = app.toast {
             Text(toast)
                 .font(.subheadline.weight(.medium))
+                .foregroundStyle(Tone.textPrimary)
+                .multilineTextAlignment(.center)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
-                .glassEffect(.regular, in: .capsule)
+                .frame(minHeight: 44)
+                .background {
+                    Capsule()
+                        .fill(Tone.surfaceRaised)
+                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 12, y: 4)
+                }
+                .overlay {
+                    Capsule()
+                        .strokeBorder(Tone.divider, lineWidth: 1)
+                        .opacity(colorScheme == .dark ? 1 : 0)
+                        .allowsHitTesting(false)
+                }
+                .padding(.horizontal, Gap.page)
                 .padding(.top, 8)
                 .transition(.move(edge: .top).combined(with: .opacity))
                 .onTapGesture { app.toast = nil }

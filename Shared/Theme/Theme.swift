@@ -32,45 +32,6 @@ extension Palette {
     }
 }
 
-/// The animated "breathing sky" behind sessions, cards and the watch app.
-struct MariaBackdrop: View {
-    var palette: Palette
-    var animated: Bool = true
-    /// 0…1 – how much the mesh moves.
-    var energy: Double = 1
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-
-    var body: some View {
-        if animated && !reduceMotion {
-            // A slow drift: 20 fps is plenty, and it stops while the app isn't in front.
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: scenePhase != .active)) { context in
-                mesh(time: context.date.timeIntervalSinceReferenceDate)
-            }
-        } else {
-            mesh(time: 0)
-        }
-    }
-
-    private func mesh(time: Double) -> some View {
-        let t = time * 0.12 * energy
-        let c = palette.colors
-        func p(_ x: Double, _ y: Double) -> SIMD2<Float> { SIMD2(Float(x), Float(y)) }
-        let points: [SIMD2<Float>] = [
-            p(0, 0), p(0.5 + 0.12 * sin(t * 0.9), 0), p(1, 0),
-            p(0, 0.5 + 0.1 * cos(t * 0.7)), p(0.5 + 0.18 * sin(t), 0.5 + 0.16 * cos(t * 1.3)), p(1, 0.5 + 0.1 * sin(t * 0.8)),
-            p(0, 1), p(0.5 + 0.12 * cos(t * 1.1), 1), p(1, 1),
-        ]
-        let colors: [Color] = [
-            c[0], c[0].mix(with: c[1], by: 0.35), c[0].mix(with: c[1], by: 0.6),
-            c[1].mix(with: c[0], by: 0.25), c[1], c[1].mix(with: c[2], by: 0.4),
-            c[2].mix(with: c[1], by: 0.3), c[2], c[2].mix(with: c[1], by: 0.5),
-        ]
-        return MeshGradient(width: 3, height: 3, points: points, colors: colors, smoothsColors: true)
-            .ignoresSafeArea()
-    }
-}
-
 extension PracticeKind {
     var tint: Color { defaultPalette.tint }
 }

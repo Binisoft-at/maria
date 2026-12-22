@@ -5,6 +5,9 @@ import MariaCore
 
 /// Debug-only hooks for `scripts/ci/screenshots.sh`: `-MariaScreenshot <screen>` opens a screen,
 /// `-MariaDemoData` fills the journal and library with realistic sample data. Never part of TestFlight builds.
+/// The empty-state screens (`today-first-use`, `journal-empty`) take the journal out of the local screenshot store
+/// instead; the next screen with demo data puts it back (`ScreenshotDemo.insertLogs`). `search-empty` reads its query
+/// from `-MariaSearchQuery <text>` (the search screen picks it up in Debug builds).
 enum ScreenshotMode {
     static var screen: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -17,7 +20,12 @@ enum ScreenshotMode {
     @MainActor
     static func prepare(app: AppModel, context: ModelContext) async {
         guard let screen else { return }
-        if wantsDemoData { insertDemoData(context) }
+        if showsEmptyJournal(screen) {
+            // A first visit / an empty journal: no sessions, nothing played yet (local screenshot store only).
+            ScreenshotDemo.removeLogs(context)
+        } else if wantsDemoData {
+            insertDemoData(context)
+        }
         // Let the navigation stacks mount before pushing onto them.
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         func practice(_ id: String) -> Practice? { LibraryService.practice(externalID: id, in: context) }
@@ -163,6 +171,29 @@ enum ScreenshotMode {
             fillDemoRoutine()
             RoutineEditorView.debugReorder = true
             app.sheet = .routineEditor
+        case "today-first-use":
+            // Nothing of your own yet: Maria's card on Today says "Pick a session that suits you today."
+            ScreenshotDemo.clearRituals()
+            UserDefaults.standard.removeObject(forKey: CheckInStore.key)
+            app.tab = .today
+        case "today-reentry":
+            // Back after a pause: the journal ends three days ago – "You can start with a short moment.", no flame.
+            let today = Calendar.current.startOfDay(for: Date())
+            if let start = Calendar.current.date(byAdding: .day, value: -2, to: today) {
+                ScreenshotDemo.removeLogs(context, since: start)
+            }
+            fillDemoRoutine()
+            app.tab = .today
+        case "journal-empty":
+            app.tab = .journal
+        case "prayers-empty":
+            // The prayer list (and the incantations) before anything is imported.
+            RoutineStore.shared.savePrayers([])
+            RoutineStore.shared.saveIncantations([])
+            app.openRituals(.prayers)
+        case "search-empty":
+            // A search that finds nothing; the query comes from -MariaSearchQuery.
+            app.tab = .search
         case "buddy-gallery", "buddy-components", "buddy-tokens":
             // The buddy design pieces in one sheet, page by page (figure; cards and buttons; tokens and states).
             app.sheet = .debugBuddyGallery(screen)
@@ -179,6 +210,11 @@ enum ScreenshotMode {
             break
         }
         signalReady(screen)
+    }
+
+    /// Screens that show an empty journal (they never get the demo sessions).
+    static func showsEmptyJournal(_ screen: String) -> Bool {
+        screen.hasSuffix("-first-use") || screen == "journal-empty"
     }
 
     @MainActor private static func fillDemoRoutine() { ScreenshotDemo.fillRoutine() }

@@ -54,8 +54,8 @@ enum TodayPlanner {
             let count: String = steps == 1 ? tr("1 step", "1 Schritt") : tr("\(steps) steps", "\(steps) Schritte")
             let length: String = TimeCode.minutes(store.resolved(morning).estimatedSeconds)
             return Plan(now: StartAction(
-                id: "routine-morning", eyebrow: tr("Your morning", "Dein Morgen"), title: tr("Win the morning", "Gewinn den Morgen"),
-                detail: count + " · ≈ " + length,
+                id: "routine-morning", eyebrow: tr("Your morning", "Dein Morgen"), title: tr("Morning routine", "Morgenroutine"),
+                detail: count + " · ≈ " + length, verb: tr("Start routine", "Routine starten"),
                 tint: Color(hex: 0xC8553D), art: .sunrise, target: .routine(morning.id),
                 streak: digest.routineStreak(morning.logID)))
         }
@@ -84,18 +84,36 @@ enum TodayPlanner {
         let pick = candidates[abs(shift) % candidates.count]
         return Plan(now: StartAction(
             id: "suggest-\(pick.externalID)", eyebrow: eyebrow(for: moment), title: pick.title,
-            detail: pick.subtitle.isEmpty ? pick.durationText : pick.durationText + " · " + pick.subtitle,
+            detail: detail(for: pick),
             tint: pick.palette.middle, art: .practice(pick), target: .practice(pick)),
             canShuffle: candidates.count > 1)
     }
 
+    /// "5 min · end the day in thanks": the length once – most subtitles already begin with it.
+    static func detail(for practice: Practice) -> String {
+        let subtitle = practice.subtitle.trimmingCharacters(in: .whitespaces)
+        let duration = practice.durationText
+        if subtitle.isEmpty { return duration }
+        if subtitle.range(of: duration, options: [.anchored, .caseInsensitive]) != nil { return subtitle }
+        return duration + " · " + subtitle
+    }
+
+    /// The moment's kinds for proactive suggestions. Prayer only for people who chose it (the "Prayer" goal) – then
+    /// first in the evening and the early morning; spiritual content is never proposed unasked.
+    static func suggestedKinds(for moment: DayMoment) -> [PracticeKind] {
+        let kinds = moment.suggestedKinds.filter { $0 != .prayer }
+        guard SuggestionRule.prayerChosen, moment == .evening || moment == .earlyMorning else { return kinds }
+        return [.prayer] + kinds
+    }
+
     /// Best practices for this moment: the moment's kinds and your goals, favourites and priority up, things you
-    /// already did today down.
+    /// already did today down. Spiritual practices only when `SuggestionRule` allows proposing them.
     static func ranked(_ practices: [Practice], moment: DayMoment, today: Date) -> [Practice] {
         let goalKinds = Set(UserGoal.saved.flatMap(\.kinds))
+        let kinds = suggestedKinds(for: moment)
         func score(_ p: Practice) -> Double {
             var s = 0.0
-            if let index = moment.suggestedKinds.firstIndex(of: p.kind) { s += Double(4 - min(index, 3)) * 1.5 }
+            if let index = kinds.firstIndex(of: p.kind) { s += Double(4 - min(index, 3)) * 1.5 }
             if goalKinds.contains(p.kind) { s += 2 }
             if p.isFavorite { s += 1.5 }
             s += Double(p.priority) * 0.5
@@ -104,7 +122,7 @@ enum TodayPlanner {
         }
         // Each practice scored once (not twice per comparison while sorting).
         var scored: [(practice: Practice, score: Double)] = []
-        for practice in practices {
+        for practice in practices where SuggestionRule.mayPropose(practice) {
             let value = score(practice)
             if value > 0 { scored.append((practice: practice, score: value)) }
         }
@@ -113,6 +131,18 @@ enum TodayPlanner {
             return a.practice.title < b.practice.title
         }
         return scored.prefix(6).map { $0.practice }
+    }
+
+    /// What Maria's card on Today says – decided only from the journal digest and the clock (no model, nothing stored):
+    /// a first visit, a return after a pause, or a normal day.
+    static func buddyState(digest: JournalDigest, hasPractices: Bool, now: Date, calendar: Calendar = .current) -> TodayBuddyState {
+        guard digest.isLoaded else { return .normal }
+        if digest.sessionCount == 0 { return hasPractices ? .firstUse : .normal }
+        guard let newest = digest.days.max(),
+              let gap = calendar.dateComponents([.day], from: calendar.startOfDay(for: newest), to: calendar.startOfDay(for: now)).day
+        else { return .normal }
+        // Three calendar days or more without a session. Gone again with the next logged session.
+        return gap >= 3 ? .reentry : .normal
     }
 
     private static func eyebrow(for moment: DayMoment) -> String {
@@ -124,6 +154,16 @@ enum TodayPlanner {
         case .night: return tr("For the night", "Für die Nacht")
         }
     }
+}
+
+/// The words on Today's buddy card. Passive: a card on Today, never a notification, never about missed days.
+enum TodayBuddyState: Equatable {
+    /// The moment's greeting and invitation.
+    case normal
+    /// No session in the journal yet: "Pick a session that suits you today."
+    case firstUse
+    /// Back after a pause of three days or more: "You can start with a short moment."
+    case reentry
 }
 
 /// Today's clock. Screenshot runs can set it (`-MariaNow 07:30`) to show the morning or the evening page.

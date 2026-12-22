@@ -323,6 +323,14 @@ final class AppModel {
         #endif
     }
 
+    /// The Library tab (on the Mac its sidebar entry) at its start – e.g. "Choose a session" on Today.
+    func openLibrary() {
+        revealTabs()
+        tab = .library
+        macSelection = .library
+        libraryPath = NavigationPath()
+    }
+
     func openJournal() {
         tab = .journal
         macSelection = .journal
