@@ -169,16 +169,53 @@ def revoke_stale() -> int:
     return revoked
 
 
+REJECTED_EXIT = 3  # set_test_notes: Apple rejected an upload while processing it
+
+
+def rejected_uploads(app_id: str, version: str) -> dict:
+    """Platforms whose upload of this build number Apple rejected while processing, with Apple's errors.
+
+    A rejected upload never becomes a build (it would wait the full time otherwise); only the
+    build uploads show it. An upload that is still processing or completed counts as not rejected."""
+    try:
+        uploads = get(f"/apps/{app_id}/buildUploads?limit=50")["data"]
+    except SystemExit as error:
+        print(f"::warning::Could not read the build uploads: {error}", flush=True)
+        return {}
+    states: dict = {}
+    for upload in uploads:
+        a = upload.get("attributes") or {}
+        if str(a.get("cfBundleVersion")) != str(version):
+            continue
+        state = a.get("state") or {}
+        states.setdefault(a.get("platform"), []).append(state)
+    rejected = {}
+    for platform, entries in states.items():
+        names = {e.get("state") for e in entries}
+        if "FAILED" in names and not names & {"COMPLETE", "PROCESSING"}:
+            rejected[platform] = [f"{item.get('code', '')} {item.get('description') or item}"
+                                  for e in entries for item in (e.get("errors") or [])]
+    return rejected
+
+
 def set_test_notes(bundle_id: str, version: str, notes_path: str, wait_minutes: int = 45) -> None:
-    """Sets "What to Test" on the iOS and macOS builds with this build number once they are processed."""
+    """Sets "What to Test" on the iOS and macOS builds with this build number once they are processed.
+
+    Exits with REJECTED_EXIT when Apple rejected an upload after it was sent (the upload step
+    itself succeeds then), so the TestFlight run shows it instead of looking green."""
     notes = open(notes_path).read().strip()[:3900] or "Improvements and fixes."
     apps = get(f"/apps?filter[bundleId]={bundle_id}&limit=1")["data"]
     if not apps:
         raise SystemExit(f"No App Store Connect app with bundle ID {bundle_id}")
     app_id = apps[0]["id"]
     pending = {"IOS", "MAC_OS"}
+    rejected: dict = {}
     deadline = time.time() + wait_minutes * 60
     while pending and time.time() < deadline:
+        for platform, errors in rejected_uploads(app_id, version).items():
+            if platform in pending:
+                rejected[platform] = errors
+                pending.discard(platform)
         for platform in sorted(pending):
             builds = get(f"/builds?filter[app]={app_id}&filter[version]={version}&filter[preReleaseVersion.platform]={platform}&limit=1")["data"]
             if not builds:
@@ -205,6 +242,12 @@ def set_test_notes(bundle_id: str, version: str, notes_path: str, wait_minutes: 
             time.sleep(60)
     if pending:
         print(f"::warning::Build {version} for {', '.join(sorted(pending))} did not appear within {wait_minutes} min – What to Test not set.")
+    if rejected:
+        for platform, errors in sorted(rejected.items()):
+            print(f"::error::App Store Connect rejected {platform} build {version} after the upload – it will not reach TestFlight.")
+            for error in errors or ["(no details – see the email from App Store Connect)"]:
+                print(f"::error::  {error}")
+        sys.exit(REJECTED_EXIT)
 
 
 def build_status(bundle_id: str, count: int = 12) -> None:

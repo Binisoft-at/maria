@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/ci/schema_guard.py
+      - name: App Intent texts (Apple rejects "Apple" in them after the upload)
+        run: python3 scripts/ci/intent_lint.py
 
   apple:
     name: Build iOS + watchOS + macOS

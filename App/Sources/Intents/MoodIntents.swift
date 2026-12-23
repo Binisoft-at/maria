@@ -56,7 +56,8 @@ enum EnergyLevel: String, AppEnum {
 /// the switch in Settings, saved to Apple Health as State of Mind. Siri answers with the practice that fits.
 struct LogMoodIntent: AppIntent {
     static let title: LocalizedStringResource = "Log My Mood"
-    static let description = IntentDescription("Notes how you feel right now – as a quick check-in, and in Apple Health if you turned that on. Maria suggests what fits.")
+    // App Store Connect rejects intent texts that contain "Apple" (ITMS-90626) – scripts/ci/intent_lint.py checks it.
+    static let description = IntentDescription("Notes how you feel right now – as a quick check-in, and in the Health app if you turned that on. Maria suggests what fits.")
 
     @Parameter(title: "Mood", requestValueDialog: "How do you feel right now?")
     var mood: MoodLevel
