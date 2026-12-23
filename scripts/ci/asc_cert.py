@@ -207,13 +207,48 @@ def set_test_notes(bundle_id: str, version: str, notes_path: str, wait_minutes: 
         print(f"::warning::Build {version} for {', '.join(sorted(pending))} did not appear within {wait_minutes} min – What to Test not set.")
 
 
+def build_status(bundle_id: str, count: int = 12) -> None:
+    """Read-only: the latest uploads and builds with their processing state (and Apple's errors, if any)."""
+    apps = get(f"/apps?filter[bundleId]={bundle_id}&limit=1")["data"]
+    if not apps:
+        raise SystemExit(f"No App Store Connect app with bundle ID {bundle_id}")
+    app_id = apps[0]["id"]
+    result = get(f"/builds?filter[app]={app_id}&sort=-uploadedDate&limit={count}&include=preReleaseVersion"
+                 "&fields[builds]=version,processingState,uploadedDate,expired,usesNonExemptEncryption,preReleaseVersion"
+                 "&fields[preReleaseVersions]=platform,version")
+    versions = {i["id"]: i["attributes"] for i in result.get("included", []) if i["type"] == "preReleaseVersions"}
+    print("Builds (newest first):")
+    for build in result["data"]:
+        a = build["attributes"]
+        pre = versions.get(((build.get("relationships") or {}).get("preReleaseVersion") or {}).get("data", {}).get("id"), {})
+        print(f"  {pre.get('platform', '?'):7} {pre.get('version', '?'):6} build {a.get('version'):>4}  {a.get('processingState'):10} "
+              f"uploaded {a.get('uploadedDate')}  expired={a.get('expired')}  encryption={a.get('usesNonExemptEncryption')}")
+    # Uploads that never became a build (rejected while processing) only show up here.
+    try:
+        uploads = get(f"/apps/{app_id}/buildUploads?limit={count}")["data"]
+    except SystemExit as error:
+        print(f"Build uploads not available: {error}")
+        return
+    print("Uploads:")
+    for upload in uploads:
+        a = upload.get("attributes") or {}
+        state = a.get("state") or {}
+        print(f"  {a.get('platform', '?'):7} {a.get('cfBundleShortVersionString', '?')} ({a.get('cfBundleVersion', '?')})  "
+              f"{state.get('state', '?')}  created {a.get('createdDate') or a.get('uploadedDate')}")
+        for kind in ("errors", "warnings"):
+            for item in state.get(kind) or []:
+                print(f"      {kind[:-1]}: {item.get('code', '')} {item.get('description') or item.get('message') or item}")
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "notes" and len(sys.argv) == 5:
         set_test_notes(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif len(sys.argv) == 3 and sys.argv[1] == "status":
+        build_status(sys.argv[2])
     elif len(sys.argv) == 3 and sys.argv[1] in ("create", "revoke"):
         if sys.argv[1] == "create":
             create(sys.argv[2])
         else:
             revoke(sys.argv[2])
     else:
-        raise SystemExit(__doc__ + "\n  asc_cert.py notes <bundle_id> <build_number> <notes_file>")
+        raise SystemExit(__doc__ + "\n  asc_cert.py notes <bundle_id> <build_number> <notes_file>\n  asc_cert.py status <bundle_id>")
