@@ -13,6 +13,10 @@ on:
         description: "Embed the widget extensions (widgets, Live Activity, Controls, complications)"
         type: boolean
         default: true
+      mac_runner:
+        description: "macOS runner label (empty = repo variable MAC_RUNNER or macos-15-intel), e.g. macos-15 or macos-26 when Intel runners are short"
+        type: string
+        default: ""
 
 concurrency:
   group: testflight-${{ github.ref }}
@@ -48,7 +52,7 @@ jobs:
     name: TestFlight (${{ matrix.platform }})
     needs: secrets-check
     if: needs.secrets-check.outputs.ready == 'true'
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
+    runs-on: ${{ inputs.mac_runner || vars.MAC_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

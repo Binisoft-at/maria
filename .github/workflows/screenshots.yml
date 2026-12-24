@@ -12,6 +12,10 @@ on:
         type: choice
         options: [all, iphone, watch]
         default: all
+      mac_runner:
+        description: "macOS runner label (empty = repo variable MAC_RUNNER or macos-15-intel), e.g. macos-15 or macos-26 when Intel runners are short"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -24,7 +28,7 @@ jobs:
   shots:
     name: iPhone screenshots
     if: inputs.targets != 'watch'
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
+    runs-on: ${{ inputs.mac_runner || vars.MAC_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +50,7 @@ jobs:
   watch:
     name: Watch screenshots
     if: inputs.targets != 'iphone'
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
+    runs-on: ${{ inputs.mac_runner || vars.MAC_RUNNER || 'macos-15-intel' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
