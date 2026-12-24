@@ -95,7 +95,7 @@ public enum HeraScoreFile {
         var scores = entries(from: reports)
         guard !scores.isEmpty else { return nil }
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         while !scores.isEmpty {
             let document = HeraScoreDocument(v: formatVersion, source: source, appVersion: appVersion,
                                              writtenAt: ExchangeDate.string(writtenAt, timeZone: timeZone),
@@ -153,9 +153,12 @@ public enum HeraScoreFile {
         }
         var best: (gain: Double, id: String)?
         for component in score.components {
-            guard let value = component.value, tips[component.id] != nil else { continue }
+            // A weekly check that is done can't be improved by doing it again: its Mind items (calm, energy, focus)
+            // get the calm tip instead.
+            let id = component.id == "weekly" ? "calm" : component.id
+            guard let value = component.value, tips[id] != nil else { continue }
             let gain = component.weight * Double(100 - min(100, max(0, value)))
-            if gain > (best?.gain ?? 0) { best = (gain, component.id) }
+            if gain > (best?.gain ?? 0) { best = (gain, id) }
         }
         return best.flatMap { tips[$0.id] }
     }

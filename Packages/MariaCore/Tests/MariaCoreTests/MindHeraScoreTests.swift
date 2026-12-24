@@ -70,6 +70,20 @@ final class MindHeraScoreTests: XCTestCase {
         XCTAssertEqual(entries.first { $0.kind == "soul" }?.tip?.de, HeraScoreFile.tips["connection"]?.de)
     }
 
+    func testDoneWeeklyCheckIsNeverTheTip() throws {
+        let parts = [component("mood", 0.25, 90), component("calm", 0.15, 90), component("weekly", 0.20, 20)]
+        let score = MindScore(side: .mind, value: 70, coverage: 0.6, components: parts)
+        XCTAssertEqual(HeraScoreFile.tip(for: score)?.url, "maria://breathe")
+    }
+
+    func testLinksAreWrittenWithoutEscapedSlashes() throws {
+        let data = try XCTUnwrap(HeraScoreFile.encode(reports: [report("2026-12-24", mind: 64, soul: 68)], appVersion: "1",
+                                                      writtenAt: Date(timeIntervalSince1970: 0), timeZone: vienna))
+        let text = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(text.contains("\"maria://"))
+        XCTAssertFalse(text.contains("\\/"))
+    }
+
     func testAllTipsAreShortAndOpenMaria() {
         for (id, tip) in HeraScoreFile.tips {
             XCTAssertLessThanOrEqual(tip.en.count, HeraScoreFile.maxTipLength, id)
@@ -113,6 +127,32 @@ final class MindHeraScoreTests: XCTestCase {
         let date = Date(timeIntervalSince1970: 1_798_095_600)
         XCTAssertEqual(HeraScoreFile.encode(reports: reports, appVersion: "1", writtenAt: date, timeZone: vienna),
                        HeraScoreFile.encode(reports: reports.reversed(), appVersion: "1", writtenAt: date, timeZone: vienna))
+    }
+
+    /// Fixtures/hera/score.json is the sample Hera's tests read byte for byte: made-up inputs through the real engine.
+    func testSampleFixtureMatchesEngineAndEncoder() throws {
+        var days: [MindDayInput] = []
+        for (offset, p) in [(6, 3), (5, 4), (4, 2), (3, 4), (2, 3), (1, 4), (0, 4)] {
+            let day = try XCTUnwrap(MindDays.day("2026-12-24", adding: -offset))
+            days.append(MindDayInput(day: day,
+                                     checkIns: [MindCheckInSignal(energy: 3, pleasantness: p,
+                                                                  mindStates: offset == 4 ? ["racing", "worried"] : ["clear"])],
+                                     sessionMoodsAfter: [4], moodLifts: [1], mindfulMinutes: offset % 2 == 0 ? 12 : 5,
+                                     goalMinutes: 5, routinePlanned: true, routineDone: offset != 4,
+                                     journalEntries: offset % 3 == 0 ? 1 : 0, journalMoods: [],
+                                     journalMeaning: offset % 3 == 0 ? [4] : [],
+                                     gratitudeNotes: offset == 0 ? 1 : 0, heartPractices: offset == 2 ? 1 : 0))
+        }
+        let weekly = [MindWeeklyCheck(date: Date(timeIntervalSince1970: 1_798_020_000), day: "2026-12-23",
+                                      answers: ["calm": 3, "energy": 4, "focus": 3, "goals": 4, "meaning": 4, "connection": 3,
+                                                "gratitude": 5, "values": 4])]
+        let history = MindScoreEngine.history(endingOn: "2026-12-24", count: 3, days: days, weekly: weekly,
+                                              settings: MindScoreSettings(dailyGoalMinutes: 10, hasGoals: true))
+        let data = try XCTUnwrap(HeraScoreFile.encode(reports: history, appVersion: "1.0",
+                                                      writtenAt: Date(timeIntervalSince1970: 1_798_095_600), timeZone: vienna))
+        let base = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
+        let fixture = try Data(contentsOf: base.appendingPathComponent("hera/score.json"))
+        XCTAssertEqual(String(decoding: data, as: UTF8.self), String(decoding: fixture, as: UTF8.self))
     }
 
     func testPaths() {
