@@ -1,0 +1,17 @@
+{"v":1,"source":"maria","day":"2026-11-21","generatedAt":"2026-11-22T22:30:00+01:00","facts":[
+  {"id":"mind_score-2026-11-21","kind":"value","ref":"mind_score","refTitle":"Mind-Wert","metric":"mind_score",
+   "value":72,"origin":"app"},
+  {"id":"mindful_min-2026-11-21","kind":"value","ref":"mindful_min","refTitle":"Achtsame Minuten","metric":"mindful_min",
+   "value":35.5,"unit":"min","origin":"app"},
+  {"id":"soul_score-2026-11-21","kind":"value","ref":"soul_score","refTitle":"Soul-Wert","metric":"soul_score",
+   "value":64,"origin":"app"},
+  {"id":"mood_before-0F3A0000-0000-4000-8000-000000000001","kind":"value","ref":"kind-breathing","refTitle":"Atmung",
+   "title":"Stimmung davor","metric":"mood_before","value":2,"at":"2026-11-21T12:45:00+01:00","origin":"app"},
+  {"id":"session-0F3A0000-0000-4000-8000-000000000001","kind":"habit.done","ref":"kind-breathing","refTitle":"Atmung",
+   "title":"Vier-Sieben-Acht","value":5.5,"unit":"min","at":"2026-11-21T12:45:00+01:00","origin":"app"},
+  {"id":"mood_after-0F3A0000-0000-4000-8000-000000000001","kind":"value","ref":"kind-breathing","refTitle":"Atmung",
+   "title":"Stimmung danach","metric":"mood_after","value":4,"at":"2026-11-21T12:50:30+01:00","origin":"app"},
+  {"id":"session-0F3A0000-0000-4000-8000-000000000002","kind":"habit.done","ref":"kind-meditation","refTitle":"Meditation",
+   "title":"Abendstille","value":30,"unit":"min","at":"2026-11-21T23:50:00+01:00","origin":"app"},
+  {"id":"mood_after-0F3A0000-0000-4000-8000-000000000002","kind":"value","ref":"kind-meditation","refTitle":"Meditation",
+   "title":"Stimmung danach","metric":"mood_after","value":5,"at":"2026-11-22T00:20:00+01:00","origin":"app"}]}

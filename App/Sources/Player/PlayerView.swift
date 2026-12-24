@@ -86,7 +86,7 @@ struct PlayerView: View {
                     Text(verbatim: tr("End session", "Sitzung beenden"))
                 }
             } else {
-                Button("End and save to journal") { player.finish(completed: false) }
+                Button("End and save to history") { player.finish(completed: false) }
                 Button("End without saving", role: .destructive) { app.closePlayer(discard: true) }
             }
             Button(role: .cancel) {} label: { Text(verbatim: tr("Back to the session", "Zurück zur Sitzung")) }
@@ -116,7 +116,7 @@ struct PlayerView: View {
     private var endMessage: String {
         let saved = endIsShort
             ? tr("Under 30 seconds nothing is saved.", "Unter 30 Sekunden wird nichts gespeichert.")
-            : tr("Saved sessions appear in your journal.", "Gespeicherte Sitzungen erscheinen in deinem Tagebuch.")
+            : tr("Saved sessions appear in your history.", "Gespeicherte Sitzungen erscheinen in deinem Verlauf.")
         guard player.isBreathingPractice else { return saved }
         return saved + " " + tr("If you feel dizzy, stop and breathe normally.", "Wenn dir schwindelig ist: aufhören und normal atmen.")
     }
@@ -759,7 +759,7 @@ struct CompletionView: View {
                     title: Text(verbatim: player.completed ? tr("Session complete.", "Sitzung abgeschlossen.") : tr("Session ended.", "Sitzung beendet.")),
                     subtitle: Text(player.didLog || player.saveFailed || player.completed
                                    ? "\(TimeCode.short(player.sessionTime)) of \(player.spec.title)"
-                                   : "Shorter than 30 seconds – not added to your journal.")
+                                   : "Shorter than 30 seconds – not added to your history.")
                 )
                 .padding(.top, 16)
                 if player.didLog {
@@ -876,7 +876,7 @@ struct CompletionView: View {
                     .opacity(0.85)
                 }
             }
-            TextField("A note for your journal", text: noteBinding, axis: .vertical)
+            TextField("A note on this session", text: noteBinding, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...4)
                 .focused($noteFocused)

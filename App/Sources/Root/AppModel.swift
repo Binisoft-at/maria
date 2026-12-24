@@ -2,11 +2,12 @@ import SwiftUI
 import SwiftData
 import Observation
 import MariaCore
+import BinisoftKit
 
-/// Tabs on iPhone (Today · Rituals · Library · Journal · Search) and the Mac sidebar, which also lists Anchors –
-/// on iPhone they live inside the Library.
+/// Tabs on iPhone (Today · Rituals · Library · Mind · Search) and the Mac sidebar, which also lists Anchors and the
+/// session history – on iPhone the anchors live inside the Library and the history inside Mind.
 enum MainTab: String, Hashable, CaseIterable {
-    case today, rituals, library, anchors, journal, search
+    case today, rituals, library, anchors, mind, journal, search
 
     var title: String {
         switch self {
@@ -14,7 +15,9 @@ enum MainTab: String, Hashable, CaseIterable {
         case .rituals: return tr("Rituals", "Rituale")
         case .library: return String(localized: "Library")
         case .anchors: return String(localized: "Anchors")
-        case .journal: return String(localized: "Journal")
+        case .mind: return "Mind"
+        // The log of sessions ("History"); the writing journal lives in Mind.
+        case .journal: return tr("History", "Verlauf")
         case .search: return String(localized: "Search")
         }
     }
@@ -25,6 +28,7 @@ enum MainTab: String, Hashable, CaseIterable {
         case .rituals: return "sunrise"
         case .library: return "square.stack"
         case .anchors: return "lifepreserver"
+        case .mind: return "brain.head.profile"
         case .journal: return "book.closed"
         case .search: return "magnifyingglass"
         }
@@ -37,6 +41,21 @@ enum RitualRoute: Hashable {
     /// One prayer or incantation of your lists, by routine id.
     case prayer(String)
     case incantation(String)
+}
+
+/// Screens pushed on the Mind tab (maria://mind, maria://coach).
+enum MindRoute: Hashable {
+    /// The Mind or the Soul score with its parts and the last 28 days.
+    case score(MindSide)
+    /// Every journal entry.
+    case journal
+    case entry(UUID)
+    /// The base, goals and notes Maria keeps.
+    case profile
+    /// The session history (on the Mac it is also a sidebar entry).
+    case history
+    /// The chat with Maria, the AI coach.
+    case coach
 }
 
 /// Screens pushed on the Library tab.
@@ -67,6 +86,13 @@ enum SheetRoute: Identifiable {
     /// Kept for links from older builds and other screens; the lists themselves live on the Rituals tab now.
     case prayers
     case incantations
+    /// A new journal entry: a prompt id, or nil for free writing.
+    case mindWrite(String?)
+    case mindEditEntry(UUID)
+    /// The weekly Mind & Soul check.
+    case mindWeekly
+    /// Choose a journal question.
+    case mindPrompts
     #if DEBUG && os(iOS)
     /// Screenshot runs only: the widgets drawn with their real views.
     case debugWidgets(String)
@@ -95,6 +121,10 @@ enum SheetRoute: Identifiable {
         case .routineEditor: return "routine-editor"
         case .prayers: return "prayers"
         case .incantations: return "incantations"
+        case .mindWrite(let promptID): return "mind-write-\(promptID ?? "free")"
+        case .mindEditEntry(let id): return "mind-edit-\(id.uuidString)"
+        case .mindWeekly: return "mind-weekly"
+        case .mindPrompts: return "mind-prompts"
         #if DEBUG && os(iOS)
         case .debugWidgets(let page): return "debug-widgets-\(page)"
         #endif
@@ -133,10 +163,14 @@ final class AppModel {
     var libraryPath = NavigationPath()
     var anchorsPath = NavigationPath()
     var journalPath = NavigationPath()
+    var mindPath = NavigationPath()
     var searchPath = NavigationPath()
 
     let voice = VoiceService()
     let focus = FocusTimer()
+    /// The key, model, consent and usage for Maria, the AI coach (BinisoftKit). Nothing is sent without consent;
+    /// `SentLogTransport` keeps a readable copy of what went out ("What Claude gets").
+    let ai = AIService(appName: "Maria", consentVersion: CoachConsent.version, transport: SentLogTransport.shared)
 
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
@@ -160,8 +194,8 @@ final class AppModel {
             let wasRunning = running.phase == .running && running.hasStarted
             closeRoutine(save: true)
             if wasRunning && running.didLog {
-                // Ended, not lost: what was done is in the journal.
-                show(tr("“\(running.routine.displayTitle)” ended – saved to your journal.", "„\(running.routine.displayTitle)“ beendet – im Tagebuch gespeichert."))
+                // Ended, not lost: what was done is in the history.
+                show(tr("“\(running.routine.displayTitle)” ended – saved to your history.", "„\(running.routine.displayTitle)“ beendet – im Verlauf gespeichert."))
             }
         }
         let model = PlayerModel(spec: spec, practice: practice, voice: voice, context: context, styleOverride: style, contextTitle: contextTitle)
@@ -186,7 +220,7 @@ final class AppModel {
         }
     }
 
-    /// `discard: true` ends a running session without writing it to the journal or Health.
+    /// `discard: true` ends a running session without writing it to the history or Health.
     func closePlayer(discard: Bool = false) {
         if player != nil { MariaActivity.end() }
         player?.tearDown(log: !discard)
@@ -219,8 +253,8 @@ final class AppModel {
             let wasActive = current.isActive
             current.tearDown(log: wasActive)
             if wasActive && current.didLog {
-                // Ended, not lost: the session so far is in the journal.
-                show(tr("“\(current.spec.title)” ended – saved to your journal.", "„\(current.spec.title)“ beendet – im Tagebuch gespeichert."))
+                // Ended, not lost: the session so far is in the history.
+                show(tr("“\(current.spec.title)” ended – saved to your history.", "„\(current.spec.title)“ beendet – im Verlauf gespeichert."))
             }
             isPlayerPresented = false
             player = nil
@@ -331,9 +365,30 @@ final class AppModel {
         libraryPath = NavigationPath()
     }
 
+    /// The session history: inside Mind on iPhone (it has no tab of its own any more), its sidebar entry on the Mac.
     func openJournal() {
+        #if os(macOS)
+        revealTabs()
         tab = .journal
         macSelection = .journal
+        #else
+        openMind(.history)
+        #endif
+    }
+
+    /// The Mind tab (on the Mac its sidebar entry), optionally straight on one of its screens.
+    func openMind(_ route: MindRoute? = nil) {
+        revealTabs()
+        tab = .mind
+        macSelection = .mind
+        var path = NavigationPath()
+        if let route { path.append(route) }
+        mindPath = path
+    }
+
+    /// The chat with Maria, the AI coach.
+    func openCoach() {
+        openMind(.coach)
     }
 
     /// Settings, optionally on one page (e.g. Voice from a "Set up the voice" button).
@@ -356,7 +411,8 @@ final class AppModel {
 
     // MARK: Deep links: maria://play/<id>, maria://breathe, maria://timer, maria://import, maria://focus,
     // maria://routine, maria://routine/edit, maria://routine/<prayer id>, maria://prayers, maria://incantations,
-    // maria://rituals, maria://anchors, maria://settings
+    // maria://rituals, maria://anchors, maria://settings, maria://journal (the session history),
+    // maria://mind[/journal|profile|history|coach|weekly|score/<mind|soul>], maria://coach, maria://write[/<prompt id>]
 
     func handle(url: URL, context: ModelContext) {
         if ContentPack.canOpen(url) {
@@ -384,6 +440,19 @@ final class AppModel {
         case "journal":
             revealTabs()
             openJournal()
+        case "mind":
+            // The weekly check is a sheet, not a screen inside Mind (Hera's tip links to maria://mind/weekly).
+            if rest.first == "weekly" {
+                present(.mindWeekly)
+            } else {
+                openMind(mindRoute(rest))
+            }
+        case "coach": openCoach()
+        case "write":
+            // A prompt id that this build doesn't know opens free writing.
+            var promptID: String?
+            if let id = rest.first, MindPrompts.prompt(id: id) != nil { promptID = id }
+            present(.mindWrite(promptID))
         case "routine":
             if rest.first == "edit" {
                 present(.routineEditor)
@@ -413,6 +482,18 @@ final class AppModel {
                 macSelection = .today
             }
         default: break
+        }
+    }
+
+    /// maria://mind/<screen>: the screen inside Mind, nil for its start.
+    private func mindRoute(_ rest: [String]) -> MindRoute? {
+        switch rest.first ?? "" {
+        case "journal": return .journal
+        case "profile": return .profile
+        case "history": return .history
+        case "coach": return .coach
+        case "score": return .score(rest.count > 1 && rest[1] == "soul" ? .soul : .mind)
+        default: return nil
         }
     }
 

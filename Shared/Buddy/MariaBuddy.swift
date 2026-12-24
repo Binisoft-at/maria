@@ -1,8 +1,9 @@
 import SwiftUI
 import MariaCore
 
-// Maria, the meditation buddy (buddy design v1.0, stage 1): a static figure, editorial texts and deterministic
-// reactions to confirmed local events. No chat, no generated text. See docs/BUDDY_DESIGN.md.
+// Maria, the meditation buddy (buddy design v1.0): a static figure, editorial texts and deterministic reactions to
+// confirmed local events. Generated text exists only in the opt-in coach chat (stage 2, iPhone/Mac, labelled as AI);
+// the figure itself never claims anything. See docs/BUDDY_DESIGN.md and docs/MIND.md.
 
 /// The figure's moments. Stage 1 shows the approved original artwork for every pose (one image, "MariaBuddyTile" –
 /// the same art as the app icon); the pose says what the moment means, and `.happy` is shown with a nod by the caller.

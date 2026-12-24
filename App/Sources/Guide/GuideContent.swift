@@ -1,4 +1,5 @@
 import Foundation
+import MariaCore
 
 struct GuideArticle: Identifiable, Hashable {
     let id: String
@@ -11,12 +12,48 @@ struct GuideArticle: Identifiable, Hashable {
 /// The in-app tutorial. "Extras" explain features that were added on top of the brief – and why.
 enum GuideContent {
     static let basics: [GuideArticle] = [
-        GuideArticle(id: "start", title: String(localized: "Getting started"), symbol: "sparkles", body: String(localized: """
+        // tr() instead of the string catalogue: the tab list changed with Mind (no catalogue entry to keep in step).
+        GuideArticle(id: "start", title: String(localized: "Getting started"), symbol: "sparkles", body: tr("""
         **Today** suggests what fits the moment (mornings → arrival, work hours → breaks, nights → sleep) and holds your quick actions, the focus cycle and your progress.
 
-        **Library** has everything: meditations, breathwork, breaks, prayers, anchors, timers. Filter with the glass chips, sort and group with the ⧩ menu, switch between cards and a list, and select several at once to favorite, prioritise, plan or export them.
+        **Rituals** keeps your morning routine, your prayers and incantations and the focus cycle one tap away.
 
-        **Anchors** answer “how are you right now?”. **Journal** shows streaks, minutes, moods and everything you did – also in other apps.
+        **Library** has everything: meditations, breathwork, breaks, prayers, anchors, timers. Filter with the glass chips, sort and group with the ⧩ menu, switch between cards and a list, and select several at once to favorite, prioritise, plan or export them. **Anchors** inside it answer “how are you right now?”.
+
+        **Mind** holds your two numbers Mind and Soul, your journal and Maria as a coach. **History** (inside Mind, on the Mac in the sidebar) shows streaks, minutes, moods and every session – also from other apps.
+        """, """
+        **Heute** schlägt vor, was gerade passt (morgens → Ankommen, während der Arbeit → Pausen, abends → Schlaf), und bündelt deine Schnellaktionen, den Fokuszyklus und deinen Fortschritt.
+
+        **Rituale** hält deine Morgenroutine, deine Gebete und Incantations und den Fokuszyklus einen Tipp entfernt.
+
+        **Bibliothek** enthält alles: Meditationen, Atemübungen, Pausen, Gebete, Anker, Timer. Filtere mit den Glas-Schaltflächen, sortiere und gruppiere über das ⧩-Menü, wechsle zwischen Karten und Liste und wähle mehrere gleichzeitig aus, um sie zu favorisieren, zu priorisieren, zu planen oder zu exportieren. Die **Anker** darin beantworten „Wie geht’s dir gerade?“.
+
+        **Mind** zeigt deine zwei Werte Mind und Soul, dein Tagebuch und Maria als Coach. **Verlauf** (in Mind, auf dem Mac in der Seitenleiste) zeigt Serien, Minuten, Stimmungen und jede Sitzung – auch aus anderen Apps.
+        """)),
+        GuideArticle(id: "mind", title: "Mind & Soul", symbol: "brain.head.profile", body: tr("""
+        **Mind and Soul** are two numbers from 0 to 100 that Maria works out on this device from what you record: check-ins, sessions and your mood after them, the morning routine, your goals, the journal and the weekly check. **Mind** is your head – mood, calm, energy, practice, goals. **Soul** is your heart – meaning, connection, gratitude, values, stillness. Both look at the last seven days. With too little data there is no number, never a zero. They are an estimate, not a diagnosis, and health values like your heart rate don’t count.
+
+        **Journal:** write freely or answer a question. After each entry Maria asks what she may read. Every part starts private, and Maria never gets the private ones. You can change it later on the entry.
+
+        **Weekly check:** eight short statements about your week, about one minute. They make both numbers more accurate.
+
+        **Maria as a coach:** a chat with Maria, an AI. She is there on hard days and pushes you towards your goals – honest, never shaming. You need your own Anthropic API key, in Settings under “Maria coach (AI)”. She only gets what you allow, and she only proposes: a practice, a question, a goal – you decide. She doesn’t replace therapy. In a crisis, call the numbers shown in the chat.
+
+        **Your base:** paste what another AI knows about you (Mind → Your base & goals). It stays on this device; Maria reads it only if you allow it.
+
+        Journal, base and chat stay on each device and are not synced. Hera only gets the two daily numbers, when sharing with Thalia and Hera is on.
+        """, """
+        **Mind und Soul** sind zwei Werte von 0 bis 100, die Maria auf diesem Gerät aus dem berechnet, was du festhältst: Check-ins, Sitzungen und deine Stimmung danach, die Morgenroutine, deine Ziele, das Tagebuch und den Wochen-Check. **Mind** ist dein Kopf – Stimmung, Ruhe, Energie, Übung, Ziele. **Soul** ist dein Herz – Sinn, Verbundenheit, Dankbarkeit, Werte, Stille. Beide schauen auf die letzten sieben Tage. Bei zu wenig Daten gibt es keine Zahl – nie eine Null. Sie sind ein Schätzwert, keine Diagnose, und Health-Werte wie die Herzfrequenz zählen nicht mit.
+
+        **Tagebuch:** Schreib frei oder beantworte eine Frage. Nach jedem Eintrag fragt Maria, was sie lesen darf. Jeder Teil ist zuerst privat, und private Teile bekommt Maria nie. Du kannst das später beim Eintrag ändern.
+
+        **Wochen-Check:** acht kurze Aussagen über deine Woche, etwa eine Minute. Sie machen beide Werte genauer.
+
+        **Maria als Coach:** ein Chat mit Maria, einer KI. Sie ist an schweren Tagen da und bringt dich deinen Zielen näher – ehrlich, nie beschämend. Du brauchst einen eigenen Anthropic-API-Schlüssel, in den Einstellungen unter „Maria-Coach (KI)“. Sie bekommt nur, was du freigibst, und sie schlägt nur vor: eine Übung, eine Frage, ein Ziel – du entscheidest. Sie ersetzt keine Therapie. In einer Krise ruf die Nummern an, die im Chat stehen.
+
+        **Deine Basis:** Füg ein, was eine andere KI über dich weiß (Mind → Deine Basis & Ziele). Sie bleibt auf diesem Gerät; Maria liest sie nur, wenn du es erlaubst.
+
+        Tagebuch, Basis und Chat bleiben auf dem jeweiligen Gerät und werden nicht abgeglichen. Hera bekommt nur die zwei Tageswerte, wenn das Teilen mit Thalia und Hera eingeschaltet ist.
         """)),
         GuideArticle(id: "ultra-rest", title: "Ultra-Rest", symbol: "cup.and.saucer", body: String(localized: """
         Your protocol is built in twice: **Short Break** (8 min, after 50 min of work) and **Long Break** (16 min, after 100 min).

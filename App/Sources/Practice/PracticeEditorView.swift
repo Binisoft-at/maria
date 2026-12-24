@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import MariaCore
+import BinisoftKit
 
 /// Create or edit any practice: guided session, breathing, break protocol, prayer …
 struct PracticeEditorView: View {

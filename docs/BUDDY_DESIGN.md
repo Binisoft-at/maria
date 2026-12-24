@@ -11,8 +11,14 @@ only the parts this app needs. The handoff documents themselves are not part of 
   Text always sits on a solid surface.
 - **Type**: the native system font for the interface. `Font.display…`, `displayFont(_:)` keep their names but are
   SF now (no New York). Timers stay rounded with monospaced digits.
-- **Figure** (stage 1 only): a static Maria, editorial texts and deterministic reactions to *confirmed* local
-  events (a session that was saved, a reflection that was added). No chat, no generated text, no AI claims.
+- **Figure**: a static Maria, editorial texts and deterministic reactions to *confirmed* local events (a session
+  that was saved, a reflection that was added). Everywhere outside the coach chat this stays stage 1: no generated
+  text, no AI claims.
+- **Stage 2 – the coach chat** (`docs/MIND.md`): the only place where Maria speaks with generated text. It is opt-in
+  (the person adds their own API key and gives consent), every answer is labelled "Maria · KI" / "Maria · AI", the
+  figure appears only in the empty chat (rows use the small avatar), and the AI only proposes – practices, journal
+  questions, goals and notes become cards the person confirms. Safety questions (emergency, crisis, medication) are
+  answered by fixed text with help numbers before anything is sent.
 - **Presence** (`BuddyPresence`, Settings, `UserDefaults` key `buddy.presence`): `full` (larger figure on welcome
   and explanation screens), `compact` (default: one small figure per screen where it helps), `quiet` (no figure,
   no hints). One visible buddy anchor per screen at most.

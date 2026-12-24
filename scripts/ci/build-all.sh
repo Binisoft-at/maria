@@ -9,5 +9,5 @@ for platform in ios macos; do
   echo "::endgroup::"
 done
 echo "=================== ALL ERRORS ==================="
-cat build/logs/*.log 2>/dev/null | grep -E "^/.*error:" | sed -E 's#^.*/(App|Shared|WatchWidgets|Watch|Widgets|Packages)/#\1/#' | sort -u | head -200
+cat build/logs/*.log 2>/dev/null | grep -E "^/.*error:" | sed -E 's#^.*/(App|Shared|WatchWidgets|Watch|Widgets|Packages|Vendor)/#\1/#' | sort -u | head -200
 exit $status

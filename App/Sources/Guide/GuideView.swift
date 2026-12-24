@@ -1,5 +1,6 @@
 import SwiftUI
 import MariaCore
+import BinisoftKit
 
 struct GuideView: View {
     @Environment(\.dismiss) private var dismiss

@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import MariaCore
+import BinisoftKit
 
 /// Quick breathing session: choose a rhythm, a length, go.
 struct BreatheSetupView: View {
@@ -281,7 +282,7 @@ struct TimerSetupView: View {
                 Section {
                     TextField("Intention, spoken at the start (optional)", text: $intention, axis: .vertical)
                 } footer: {
-                    Text("Three bells close the session. Log sessions from other apps in the Journal.")
+                    Text("Three bells close the session. Log sessions from other apps in the History.")
                 }
             }
             .formStyle(.grouped)

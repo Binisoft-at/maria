@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import CoreSpotlight
 import MariaCore
+import BinisoftKit
 
 extension Notification.Name {
     static let mariaLaunchPractice = Notification.Name("maria.launch.practice")
@@ -19,6 +20,8 @@ struct RootView: View {
     @State private var hasStarted = false
     /// Records from iCloud come in bursts: one merge after the burst instead of one per batch.
     @State private var mergeTask: Task<Void, Never>?
+    /// Mind & Soul are worked out again after a burst of changes, not once per save.
+    @State private var mindTask: Task<Void, Never>?
 
     var body: some View {
         @Bindable var app = app
@@ -74,8 +77,11 @@ struct RootView: View {
                 if phase == .active {
                     app.focus.refresh()
                     app.voice.syncToWatch()
+                    // Another Binisoft app may have added or removed the AI key in the meantime.
+                    app.ai.reload()
                     JournalStats.shared.refreshIfNewDay()
                     scheduleMerge(after: 0)
+                    scheduleMindRefresh(after: 0)
                     consumePendingLaunch()
                     prefetchVoices()
                 }
@@ -97,7 +103,12 @@ struct RootView: View {
                 // there are any) and bring the journal numbers up to date.
                 scheduleMerge(after: 1.5)
                 JournalStats.shared.setNeedsRefresh()
+                scheduleMindRefresh(after: 2)
                 prefetchVoices()
+            }
+            // A session, a mood or an import changed the history: Mind & Soul follow (once per burst).
+            .onChange(of: JournalStats.shared.digest) { _, _ in
+                scheduleMindRefresh(after: 1)
             }
             .onReceive(NotificationCenter.default.publisher(for: .mariaLaunchRoute)) { _ in consumePendingLaunch() }
             .onReceive(NotificationCenter.default.publisher(for: .mariaRoutineChanged)) { _ in rescheduleRoutineReminder() }
@@ -123,6 +134,18 @@ struct RootView: View {
         }
     }
 
+    /// Works out Mind & Soul again from what is saved now (journal, check-ins, sessions, routines, goals).
+    private func scheduleMindRefresh(after delay: TimeInterval) {
+        guard hasStarted else { return }
+        mindTask?.cancel()
+        let context = context
+        mindTask = Task { @MainActor in
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            guard !Task.isCancelled else { return }
+            await MindStore.shared.refresh(context: context)
+        }
+    }
+
     private func rescheduleRoutineReminder() {
         let routine = RoutineStore.shared.morning
         Task { await NotificationService.shared.rescheduleRoutine(routine) }
@@ -143,14 +166,19 @@ struct RootView: View {
                 // Anchors ("How are you right now?") open inside the Library.
                 NavigationStack(path: $app.libraryPath) { LibraryView() }
             }
-            Tab(MainTab.journal.title, systemImage: MainTab.journal.symbol, value: MainTab.journal) {
-                NavigationStack(path: $app.journalPath) { JournalView() }
+            // Mind & Soul, the journal, the coach – and the session history, which has no tab of its own on iPhone.
+            Tab(MainTab.mind.title, systemImage: MainTab.mind.symbol, value: MainTab.mind) {
+                NavigationStack(path: $app.mindPath) { MindHomeView() }
             }
             Tab(value: MainTab.search, role: .search) {
                 NavigationStack(path: $app.searchPath) { SearchView() }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // The history is a screen inside Mind on iPhone: whatever still asks for its tab lands there.
+        .onChange(of: app.tab) { _, tab in
+            if tab == .journal { app.openMind(.history) }
+        }
         .fullScreenCover(isPresented: Binding(get: { !onboardingDone }, set: { onboardingDone = !$0 })) {
             OnboardingView(onFinish: { onboardingDone = true }, onSetUpVoice: setUpVoiceAfterWelcome)
         }
@@ -164,6 +192,7 @@ struct RootView: View {
             case .rituals: NavigationStack(path: $app.ritualsPath) { RitualsView() }
             case .library, .search: NavigationStack(path: $app.libraryPath) { LibraryView() }
             case .anchors: NavigationStack(path: $app.anchorsPath) { AnchorsView() }
+            case .mind: NavigationStack(path: $app.mindPath) { MindHomeView() }
             case .journal: NavigationStack(path: $app.journalPath) { JournalView() }
             }
         }
@@ -194,7 +223,10 @@ struct RootView: View {
         #if os(iOS)
         WatchBridge.shared.syncRoutine()
         #endif
-        // The journal numbers (streaks, minutes, done today) are made in the background and kept up to date.
+        // Mind's journal, base and weekly checks (device-only files): read once, before a Mind screen needs them.
+        MindStore.shared.load()
+        app.ai.reload()
+        // The history numbers (streaks, minutes, done today) are made in the background and kept up to date.
         JournalStats.shared.start(container: context.container)
         // Seeding parses the whole built-in library: on its own context, so the first screen stays responsive.
         await LibraryService.prepareLibrary(context.container)
@@ -204,6 +236,8 @@ struct RootView: View {
         rescheduleRoutineReminder()
         SharedSummary.update(context: context)
         consumePendingLaunch()
+        // Today's Mind & Soul (and what goes to Hera) from what is saved now.
+        scheduleMindRefresh(after: 0)
         #if DEBUG
         await ScreenshotMode.prepare(app: app, context: context)
         #endif
@@ -265,7 +299,7 @@ struct MacSidebar: View {
         @Bindable var app = app
         List(selection: $app.macSelection) {
             Section("Maria") {
-                ForEach([MainTab.today, .rituals, .library, .anchors, .journal], id: \.self) { tab in
+                ForEach([MainTab.today, .rituals, .library, .anchors, .mind, .journal], id: \.self) { tab in
                     Label(tab.title, systemImage: tab.symbol).tag(tab)
                 }
             }
@@ -284,6 +318,10 @@ struct MacSidebar: View {
             }
             Section("Create") {
                 Button { app.sheet = .checkIn } label: { Label("Check in…", systemImage: "heart.text.square") }.buttonStyle(.plain)
+                Button { app.sheet = .mindWrite(nil) } label: {
+                    Label { Text(verbatim: tr("Write in your journal…", "Ins Tagebuch schreiben …")) } icon: { Image(systemName: "square.and.pencil") }
+                }
+                .buttonStyle(.plain)
                 Button { app.startRoutine(context: context) } label: {
                     Label { Text(verbatim: tr("Morning routine…", "Morgenroutine …")) } icon: { Image(systemName: "sunrise") }
                 }
@@ -322,6 +360,10 @@ struct SheetHost: View {
             case .routineEditor: RoutineEditorSheet()
             case .prayers: PrayerListSheet()
             case .incantations: IncantationListSheet()
+            case .mindWrite(let promptID): MindJournalEditor(promptID: promptID, entryID: nil)
+            case .mindEditEntry(let id): MindJournalEditor(promptID: nil, entryID: id)
+            case .mindWeekly: MindWeeklyCheckView()
+            case .mindPrompts: MindPromptPicker()
             #if DEBUG && os(iOS)
             case .debugWidgets(let page): WidgetGalleryScreen(pageName: page)
             #endif
@@ -355,8 +397,8 @@ struct PracticeDeletionDialog: ViewModifier {
                 app.show(tr("Deleted", "Gelöscht"))
             }
         } message: { _ in
-            Text(verbatim: tr("It disappears from all your devices – this can’t be undone. Your journal entries stay.",
-                              "Sie verschwindet von all deinen Geräten – das lässt sich nicht rückgängig machen. Deine Tagebuch-Einträge bleiben."))
+            Text(verbatim: tr("It disappears from all your devices – this can’t be undone. Your history stays.",
+                              "Sie verschwindet von all deinen Geräten – das lässt sich nicht rückgängig machen. Dein Verlauf bleibt."))
         }
     }
 }

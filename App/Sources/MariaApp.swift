@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import MariaCore
+import BinisoftKit
 
 @main
 struct MariaApp: App {
@@ -10,6 +11,11 @@ struct MariaApp: App {
     init() {
         Prefs.registerDefaults()
         LanguageSync.apply()
+        // The kit's screens (AI key, consent, model) sit on Maria's page and card colours. Their prominent buttons
+        // carry white labels, so they get a purple dark enough for white text in both appearances.
+        BinisoftSurfaces.page = Tone.background
+        BinisoftSurfaces.card = Tone.surface
+        BinisoftSurfaces.actionFill = Tone.dynamic(light: 0x70418F, dark: 0x8D53B7)
         SyncMonitor.shared.start()
         // The notification delegate must exist before launch finishes, or a tap that launched the app is lost.
         NotificationService.shared.configure()

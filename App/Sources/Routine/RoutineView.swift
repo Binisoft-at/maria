@@ -114,12 +114,12 @@ struct RoutineView: View {
         if endIsShort {
             saved = tr("Under 30 seconds nothing is saved.", "Unter 30 Sekunden wird nichts gespeichert.")
         } else if model.routine.isPrayer {
-            saved = tr("If you save, the prayer appears in your journal.", "Wenn du speicherst, erscheint das Gebet in deinem Tagebuch.")
+            saved = tr("If you save, the prayer appears in your history.", "Wenn du speicherst, erscheint das Gebet in deinem Verlauf.")
         } else if model.routine.isIncantation {
-            saved = tr("If you save, it appears in your journal.", "Wenn du speicherst, erscheint sie in deinem Tagebuch.")
+            saved = tr("If you save, it appears in your history.", "Wenn du speicherst, erscheint sie in deinem Verlauf.")
         } else {
-            saved = tr("\(done) of \(model.steps.count) steps done. If you save, the morning appears in your journal.",
-                       "\(done) von \(model.steps.count) Schritten erledigt. Wenn du speicherst, erscheint der Morgen in deinem Tagebuch.")
+            saved = tr("\(done) of \(model.steps.count) steps done. If you save, the morning appears in your history.",
+                       "\(done) von \(model.steps.count) Schritten erledigt. Wenn du speicherst, erscheint der Morgen in deinem Verlauf.")
         }
         guard model.currentStep?.kind == .breathing else { return saved }
         return saved + " " + tr("If you feel dizzy, stop and breathe normally.", "Wenn dir schwindelig ist: aufhören und normal atmen.")

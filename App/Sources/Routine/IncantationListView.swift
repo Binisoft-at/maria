@@ -3,6 +3,7 @@ import SwiftData
 import AVFoundation
 import UniformTypeIdentifiers
 import MariaCore
+import BinisoftKit
 
 // Your incantations: your own recordings (never shipped with the app), each playable on its own on iPhone, Mac and
 // watch, with its own streak. The list syncs through iCloud; the recordings stay on the device that imported them
@@ -121,7 +122,7 @@ struct IncantationListView: View {
             } label: { Text(verbatim: tr("Delete", "Löschen")) }
             Button(role: .cancel) { pendingDelete = nil } label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
         } message: {
-            Text(verbatim: tr("Your journal entries stay.", "Deine Tagebuch-Einträge bleiben."))
+            Text(verbatim: tr("Your history stays.", "Dein Verlauf bleibt."))
         }
     }
 

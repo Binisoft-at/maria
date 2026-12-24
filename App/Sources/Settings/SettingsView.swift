@@ -2,16 +2,19 @@ import SwiftUI
 import SwiftData
 import AVFoundation
 import MariaCore
+import BinisoftKit
 
 /// The pages of Settings: a short root list with what each page holds, one tap to the page.
 enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
-    case voice, sound, sessions, focus, reminders, health, look, sync, data, about
+    case voice, coach, mind, sound, sessions, focus, reminders, health, look, sync, data, about
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .voice: return String(localized: "Voice")
+        case .coach: return tr("Maria coach (AI)", "Maria-Coach (KI)")
+        case .mind: return tr("Mind & journal", "Mind & Tagebuch")
         case .sound: return String(localized: "Sound")
         case .sessions: return String(localized: "Sessions")
         case .focus: return String(localized: "Focus cycle")
@@ -27,6 +30,8 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .voice: return "waveform"
+        case .coach: return "sparkles"
+        case .mind: return "brain.head.profile"
         case .sound: return "speaker.wave.2"
         case .sessions: return "play.circle"
         case .focus: return "scope"
@@ -42,6 +47,8 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .voice: return .purple
+        case .coach: return .indigo
+        case .mind: return .teal
         case .sound: return .pink
         case .sessions: return .teal
         case .focus: return .indigo
@@ -153,6 +160,13 @@ struct SettingsForm: View {
             switch page {
             case nil: overview
             case .voice?: voiceSection
+            case .coach?:
+                // The kit's key, consent, model and usage sections, with the coach's own rows.
+                CoachKeyImportSection()
+                AISettingsSection(service: app.ai, appName: "Maria", sent: CoachConsent.sent, notSent: CoachConsent.notSent) {
+                    CoachSettingsRows()
+                }
+            case .mind?: MindSettingsSection()
             case .sound?: soundSection
             case .sessions?: sessionSection
             case .focus?: focusSection
@@ -208,6 +222,8 @@ struct SettingsForm: View {
         }
         Section {
             pageRow(.voice, detail: voiceSummary)
+            pageRow(.coach, detail: app.ai.readiness == .ready ? tr("On", "Ein") : tr("Set up", "Einrichten"))
+            pageRow(.mind, detail: nil)
             pageRow(.sound, detail: nil)
             pageRow(.sessions, detail: nil)
         }
@@ -446,8 +462,8 @@ struct SettingsForm: View {
                         .confirmationDialog(Text(verbatim: tr("Remove the ElevenLabs key?", "ElevenLabs-Schlüssel entfernen?")), isPresented: $confirmRemoveKey, titleVisibility: .visible) {
                             Button(tr("Remove key", "Schlüssel entfernen"), role: .destructive) { app.voice.saveAPIKey("") }
                         } message: {
-                            Text(verbatim: tr("It is deleted from your iCloud Keychain; to use ElevenLabs again you paste it once more. Lines already generated stay on this device.",
-                                              "Er wird aus deinem iCloud-Schlüsselbund gelöscht; für ElevenLabs fügst du ihn danach neu ein. Bereits erzeugte Sätze bleiben auf diesem Gerät."))
+                            Text(verbatim: tr("It is deleted from your iCloud Keychain, for your other Binisoft apps too; to use ElevenLabs again you paste it once more. Lines already generated stay on this device.",
+                                              "Er wird aus deinem iCloud-Schlüsselbund gelöscht, auch für deine anderen Binisoft-Apps; für ElevenLabs fügst du ihn danach neu ein. Bereits erzeugte Sätze bleiben auf diesem Gerät."))
                         }
                 } else {
                     SecureField("ElevenLabs API key", text: $keyDraft)
@@ -493,7 +509,8 @@ struct SettingsForm: View {
         } header: {
             Text("Voice")
         } footer: {
-            Text("Your key is stored in the iCloud Keychain – never in the app’s data or on GitHub. Generated audio is cached on each device so every line costs credits only once per device.")
+            Text(verbatim: tr("Your key is stored in the iCloud Keychain – never in the app’s data or on GitHub. This key is also used by your other Binisoft apps. Removing it removes it there too. Generated audio is cached on each device so every line costs credits only once per device.",
+                              "Dein Schlüssel liegt im iCloud-Schlüsselbund – nie in den Daten der App oder auf GitHub. Deine anderen Binisoft-Apps nutzen denselben Schlüssel. Entfernst du ihn hier, fehlt er auch dort. Erzeugtes Audio wird auf jedem Gerät gespeichert, sodass jede Zeile pro Gerät nur einmal Guthaben kostet."))
         }
     }
 
@@ -670,7 +687,7 @@ struct SettingsForm: View {
                 Label("Export library as CSV", systemImage: "square.and.arrow.up")
             }
             ShareLink(item: LazyCSV(name: "maria-everything") { [context] in LibraryService.exportAll(in: context, includeJournal: true) }, preview: SharePreview("Maria – everything")) {
-                Label("Export everything (incl. journal)", systemImage: "archivebox")
+                Label("Export everything (incl. history)", systemImage: "archivebox")
             }
             Button { showRestoreConfirm = true } label: { Label("Restore built-in practices", systemImage: "arrow.counterclockwise") }
         } header: {

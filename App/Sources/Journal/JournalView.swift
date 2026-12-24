@@ -2,8 +2,9 @@ import SwiftUI
 import SwiftData
 import Charts
 import MariaCore
+import BinisoftKit
 
-/// The Tagebuch: your week, your rhythm, then every session by day. The numbers come from the shared journal digest
+/// The history (Verlauf): your week, your rhythm, then every session by day. The numbers come from the shared journal digest
 /// (made in the background); the list loads only the last weeks, with "Show earlier" for the rest.
 struct JournalView: View {
     @Environment(AppModel.self) private var app
@@ -94,7 +95,7 @@ struct JournalView: View {
         }
         .scrollContentBackground(.hidden)
         .pageBackground()
-        .navigationTitle("Journal")
+        .navigationTitle(Text(verbatim: MainTab.journal.title))
         .onAppear { refreshDay() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshDay() }
@@ -106,12 +107,12 @@ struct JournalView: View {
                         Text("All sources").tag(LogSource?.none)
                         ForEach(LogSource.allCases) { Label($0.title, systemImage: $0.symbol).tag(LogSource?.some($0)) }
                     }
-                    // Built when you share, from the whole journal (not only the weeks on screen).
-                    ShareLink(item: LazyCSV(name: "maria-journal") { [context] in
+                    // Built when you share, from the whole history (not only the weeks on screen).
+                    ShareLink(item: LazyCSV(name: "maria-history") { [context] in
                         let all = (try? context.fetch(FetchDescriptor<SessionLog>(sortBy: [SortDescriptor(\.startedAt)]))) ?? []
                         return MariaCSV.export(ImportBundle(logs: all.map(\.spec)))
-                    }, preview: SharePreview("Maria journal")) {
-                        Label("Export journal CSV", systemImage: "square.and.arrow.up")
+                    }, preview: SharePreview("Maria history")) {
+                        Label("Export history as CSV", systemImage: "square.and.arrow.up")
                     }
                 } label: { Image(systemName: sourceFilter == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
                 .accessibilityLabel(Text(verbatim: tr("Filter and export", "Filtern und exportieren")))

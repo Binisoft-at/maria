@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import MariaCore
+import BinisoftKit
 
 /// Today is a "Now" page: one card with the thing that fits this moment (Start right on it), your rituals, four
 /// quick starts, your rhythm – then what is planned and what you played lately. Favourites live in the Library.
@@ -36,6 +37,7 @@ struct TodayView: View {
                 quickTiles(checkIn: checkIn)
                 VStack(alignment: .leading, spacing: Gap.m) {
                     RhythmStrip()
+                    MindTodayCard()
                     if showsFocusCycle {
                         FocusCycleCard()
                     }
@@ -399,7 +401,7 @@ private struct RhythmStrip: View {
         }
         .buttonStyle(PressableCardStyle())
         .accessibilityLabel(accessibilityText(today: todayMinutes, streak: streak, week: weekMinutes, restarting: restarting))
-        .accessibilityHint(Text(verbatim: tr("Opens your journal", "Öffnet dein Tagebuch")))
+        .accessibilityHint(Text(verbatim: tr("Opens your history", "Öffnet deinen Verlauf")))
     }
 
     private var divider: some View {

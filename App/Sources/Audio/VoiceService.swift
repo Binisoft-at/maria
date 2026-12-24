@@ -39,6 +39,7 @@ enum VoiceChoice: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class VoiceService {
+    /// The ElevenLabs key – shared with the other Binisoft apps (`Keychain.sharedString`, service `at.binisoft.shared`).
     private static let keyAccount = "elevenlabs.apiKey"
 
     private(set) var hasAPIKey: Bool = false
@@ -69,6 +70,8 @@ final class VoiceService {
     @ObservationIgnored private var inFlight: [URL: Task<ClipOutcome, Never>] = [:]
     @ObservationIgnored private var activeFetches = 0
     @ObservationIgnored private var fetchWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Another Binisoft app may add or remove the shared key while Maria is in the background.
+    @ObservationIgnored private var activeObserver: NSObjectProtocol?
 
     init() {
         let d = UserDefaults.standard
@@ -78,13 +81,21 @@ final class VoiceService {
         alternateVoiceName = d.string(forKey: Prefs.alternateVoiceName) ?? ""
         modelID = d.string(forKey: Prefs.voiceModel) ?? ElevenLabsModel.multilingualV2.rawValue
         appleVoiceID = d.string(forKey: Prefs.appleVoiceID) ?? ""
-        hasAPIKey = !(Keychain.string(for: Self.keyAccount) ?? "").isEmpty
+        hasAPIKey = !(Keychain.sharedString(for: Self.keyAccount) ?? "").isEmpty
         // The finished object travels along: a callback that arrives after the next line has started must not end it.
         speechDelegate.onFinish = { [weak self] utterance in
             Task { @MainActor in self?.utteranceFinished(utterance) }
         }
         playerDelegate.onFinish = { [weak self] finished in
             Task { @MainActor in self?.clipFinished(finished) }
+        }
+        #if os(iOS)
+        let becameActive = UIApplication.didBecomeActiveNotification
+        #else
+        let becameActive = Notification.Name("NSApplicationDidBecomeActiveNotification")
+        #endif
+        activeObserver = NotificationCenter.default.addObserver(forName: becameActive, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.reloadKey() }
         }
     }
 
@@ -99,16 +110,27 @@ final class VoiceService {
     // MARK: Key & account
 
     private var apiKey: String? {
-        let key = Keychain.string(for: Self.keyAccount)
+        let key = Keychain.sharedString(for: Self.keyAccount)
         return (key?.isEmpty ?? true) ? nil : key
     }
 
+    /// Reads the key again (the app came to the front – another Binisoft app may have added or removed it).
+    func reloadKey() {
+        let has = apiKey != nil
+        guard has != hasAPIKey else { return }
+        hasAPIKey = has
+        voices = []
+        subscription = nil
+        syncToWatch()
+    }
+
+    /// Saves or (empty) removes the key – for the other Binisoft apps too, they share it.
     func saveAPIKey(_ key: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
-            Keychain.delete(Self.keyAccount)
+            Keychain.deleteShared(Self.keyAccount)
         } else {
-            Keychain.set(trimmed, for: Self.keyAccount)
+            Keychain.setShared(trimmed, for: Self.keyAccount)
         }
         hasAPIKey = !trimmed.isEmpty
         voices = []

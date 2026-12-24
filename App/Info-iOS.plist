@@ -90,6 +90,10 @@
 	<string>$(AppIdentifierPrefix)$(APP_BUNDLE_ID).widgets</string>
 	<key>SharedAppGroup</key>
 	<string>$(SHARED_APP_GROUP)</string>
+	<key>BinisoftSharedKeychainGroup</key>
+	<string>$(SHARED_KEYCHAIN_GROUP)</string>
+	<key>SharedKeychainGroup</key>
+	<string>$(SHARED_KEYCHAIN_GROUP)</string>
 	<key>NSAppleMusicUsageDescription</key>
 	<string>Maria starts a playlist or song from your Music app during a routine step you chose it for, and pauses it when the step is done.</string>
 	<key>NSHealthShareUsageDescription</key>

@@ -1,8 +1,9 @@
 import SwiftUI
 import SwiftData
 import MariaCore
+import BinisoftKit
 
-/// The last check-in and the recent ones (the Tagebuch shows them) live on this device only – UserDefaults, no
+/// The last check-in and the recent ones (the history shows them) live on this device only – UserDefaults, no
 /// iCloud schema involved.
 enum CheckInStore {
     static let key = "checkin.last"

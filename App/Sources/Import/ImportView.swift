@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 import MariaCore
+import BinisoftKit
 
 /// 1 · build a prompt for any AI → 2 · paste/choose the CSV it returns → 3 · preview & import.
 struct ImportView: View {
@@ -203,7 +204,7 @@ struct ImportView: View {
             HStack(spacing: 10) {
                 countTile(bundle.practices.count, "practices", "square.stack")
                 countTile(bundle.situations.count, "anchors", "lifepreserver")
-                countTile(bundle.logs.count, "journal", "book.closed")
+                countTile(bundle.logs.count, "history", "book.closed")
                 countTile(bundle.reminders.count, "reminders", "bell")
             }
             ForEach(bundle.practices) { practice in

@@ -67,12 +67,5 @@ extension View {
         #endif
     }
 
-    @ViewBuilder
-    func inlineNavigationTitle() -> some View {
-        #if os(iOS)
-        self.navigationBarTitleDisplayMode(.inline)
-        #else
-        self
-        #endif
-    }
+    // inlineNavigationTitle() comes from BinisoftKit (same behaviour: inline title on iPhone, no-op on the Mac).
 }

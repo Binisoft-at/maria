@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 import MariaCore
+import BinisoftKit
 
 // Your prayer list: prayers you paste or import as text (never shipped with the app), each one startable on its own
 // on iPhone, Mac and watch, with its own streak. The morning routine's prayer step can use one of them.
@@ -106,7 +107,7 @@ struct PrayerListView: View {
             } label: { Text(verbatim: tr("Delete", "Löschen")) }
             Button(role: .cancel) { pendingDelete = nil } label: { Text(verbatim: tr("Cancel", "Abbrechen")) }
         } message: {
-            Text(verbatim: tr("Your journal entries stay.", "Deine Tagebuch-Einträge bleiben."))
+            Text(verbatim: tr("Your history stays.", "Dein Verlauf bleibt."))
         }
     }
 

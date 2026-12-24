@@ -145,6 +145,19 @@ for appearance in light dark; do
   shoot "42-journal-empty-$appearance" 5 journal-empty
   shoot "43-prayers-empty-$appearance" 4 prayers-empty
   shoot "44-search-empty-$appearance" 4 search-empty -MariaSearchQuery "Trampolin"
+  # Mind & Soul, journal, weekly check, base and coach (MindDemo fills the demo journal, checks and check-ins;
+  # mind-empty takes them out again).
+  shoot "45-mind-$appearance" 4 mind
+  shoot "46-mind-score-$appearance" 4 mind-score
+  shoot "47-mind-soul-$appearance" 4 mind-soul
+  shoot "48-mind-journal-$appearance" 4 mind-journal
+  shoot "49-mind-write-$appearance" 4 mind-write
+  shoot "50-mind-privacy-$appearance" 5 mind-privacy
+  shoot "51-mind-weekly-$appearance" 4 mind-weekly
+  shoot "52-mind-profile-$appearance" 4 mind-profile
+  shoot "53-coach-$appearance" 5 coach
+  shoot "54-coach-setup-$appearance" 4 coach-setup
+  shoot "55-mind-empty-$appearance" 4 mind-empty
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

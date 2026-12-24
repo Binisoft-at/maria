@@ -10,9 +10,11 @@ import Security
 import UIKit
 #endif
 
-// Maria delivers facts to Thalia (Binisoft exchange, format v1 – docs/THALIA_EXCHANGE.md): one file per day in
-// <App Group>/Maria/exchange/days, always complete, rebuilt from the synced store. Never on the watch, never
-// from demo, screenshot, preview or in-memory stores, never values from Apple Health. Errors only go to the log.
+// Maria delivers facts to Thalia and Hera (Binisoft exchange, format v1 – docs/THALIA_EXCHANGE.md): one file per day
+// in <App Group>/Maria/exchange/days, always complete, rebuilt from the synced store (sessions with minutes and the
+// chosen moods) and the synced Mind and Soul numbers (`MindStore.scoresForExchange`, iCloud KVS). Never on the watch,
+// never from demo, screenshot, preview or in-memory stores, never values from Apple Health, never notes, journal texts
+// or chats. Errors only go to the log.
 
 /// Paths, catalog, the Darwin notification and the Mac entitlement check.
 enum ThaliaExchange {
@@ -56,12 +58,12 @@ enum ThaliaExchange {
     #endif
 
     /// Builds and writes everything; returns when something was written. Off the main thread.
-    static func write(sessions: [MariaExchangeSession], deliver: Bool, appVersion: String) -> Date? {
+    static func write(sessions: [MariaExchangeSession], scores: [MariaExchangeScore] = [], deliver: Bool, appVersion: String) -> Date? {
         guard let folder = appFolder() else { return nil }
         let now = Date()
         var changed = false
         do {
-            let facts = deliver ? MariaExchange.facts(from: sessions) : [:]
+            let facts = deliver ? MariaExchange.facts(from: sessions, scores: scores) : [:]
             changed = try ThaliaExchangeWriter.sync(facts, source: source, appFolder: folder, today: ExchangeDate.day(now), now: now)
             if deliver, try ThaliaExchangeWriter.writeSource(MariaExchange.sourceInfo(appVersion: appVersion, now: now), appFolder: folder) {
                 changed = true
@@ -74,7 +76,8 @@ enum ThaliaExchange {
     }
 }
 
-/// "An Thalia liefern" – synced through iCloud key-value storage (no schema change, not UserDefaults), on by default.
+/// "Mit Thalia und Hera teilen" (once "An Thalia liefern") – synced through iCloud key-value storage (no schema change,
+/// not UserDefaults), on by default. The key stays `thalia.deliver`.
 enum ThaliaSettings {
     static let deliverKey = "thalia.deliver"
     static let lastWrittenKey = "thalia.lastWritten"
@@ -193,6 +196,13 @@ final class ThaliaSync {
         let deliver = ThaliaSettings.deliver
         let imports = SyncMonitor.shared.importCount
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0"
+        // The finished Mind and Soul numbers per day – the same on every device (merged in iCloud KVS by MindStore),
+        // read here on the main actor; plain values from here on.
+        let scores: [MariaExchangeScore] = deliver ? MindStore.shared.scoresForExchange() : []
+        // Hera's score file (HeraScoreSync): this device's reports with the merged numbers. Left alone until Mind has
+        // worked out its scores once since the launch, so Hera's file isn't removed and rewritten at every start.
+        let heraReady = !deliver || MindStore.shared.lastRefresh != nil
+        let heraReports: [MindScoreReport] = deliver ? Self.heraReports(MindStore.shared.history, merged: scores) : []
         // The journal is read on its own context off the main thread (a fetch of a few hundred entries after every
         // save used to run on the main actor).
         let written = await Task.detached(priority: .utility) { () -> Date? in
@@ -206,33 +216,50 @@ final class ThaliaSync {
                 let cutoff = calendar.date(byAdding: .day, value: -(BinisoftExchange.keepDays + 1), to: calendar.startOfDay(for: Date())) ?? .distantPast
                 let descriptor = FetchDescriptor<SessionLog>(predicate: #Predicate { $0.startedAt >= cutoff })
                 let logs = (try? context.fetch(descriptor)) ?? []
+                // Moods 1…5 as chosen (0 = none, left out by MariaExchange); the note is never read here.
                 sessions = logs.map {
                     MariaExchangeSession(uuid: $0.uuid.uuidString, startedAt: $0.startedAt, durationSeconds: $0.durationSeconds,
-                                         kindRaw: $0.kindRaw, title: $0.title, completed: $0.completed, sourceRaw: $0.sourceRaw)
+                                         kindRaw: $0.kindRaw, title: $0.title, completed: $0.completed, sourceRaw: $0.sourceRaw,
+                                         moodBefore: $0.moodBefore, moodAfter: $0.moodAfter)
                 }
             }
-            return ThaliaExchange.write(sessions: sessions, deliver: deliver, appVersion: version)
+            if heraReady {
+                HeraScoreSync.write(reports: heraReports, deliver: deliver, appVersion: version)
+            }
+            return ThaliaExchange.write(sessions: sessions, scores: scores, deliver: deliver, appVersion: version)
         }.value
         if let written {
             lastWritten = written
             UserDefaults.standard.set(written, forKey: ThaliaSettings.lastWrittenKey)
         }
     }
+
+    /// The reports with the numbers every device delivers (`scoresForExchange`); a day without them keeps its own.
+    private static func heraReports(_ reports: [MindScoreReport], merged scores: [MariaExchangeScore]) -> [MindScoreReport] {
+        let byDay = Dictionary(scores.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
+        return reports.map { report in
+            guard let score = byDay[report.day] else { return report }
+            var shared = report
+            shared.mind.value = score.mind
+            shared.soul.value = score.soul
+            return shared
+        }
+    }
 }
 
-/// Settings → Thalia.
+/// Settings → Data: the switch for Thalia and Hera, and what goes out.
 struct ThaliaSettingsSection: View {
     @State private var deliver = ThaliaSettings.deliver
 
     var body: some View {
         Section {
-            Toggle(tr("Deliver to Thalia", "An Thalia liefern"), isOn: $deliver)
+            Toggle(tr("Share with Thalia and Hera", "Mit Thalia und Hera teilen"), isOn: $deliver)
             LabeledContent(tr("Last written", "Zuletzt geschrieben"), value: lastWrittenText)
         } header: {
-            Text(verbatim: "Thalia")
+            Text(verbatim: "Thalia & Hera")
         } footer: {
-            Text(verbatim: tr("Thalia picks up the values as soon as Thalia is opened on this device.",
-                              "Thalia übernimmt die Werte, sobald Thalia auf diesem Gerät geöffnet wird."))
+            Text(verbatim: tr("What goes out: each session with its title and minutes, your mood before and after when you chose one, and the daily Mind and Soul numbers. Never your notes, journal texts or chats. Thalia and Hera pick it up as soon as you open them on this device.",
+                              "Das geht hinaus: jede Sitzung mit Titel und Minuten, deine Stimmung davor und danach, wenn du eine gewählt hast, und die täglichen Mind- und Soul-Werte. Nie deine Notizen, Tagebuchtexte oder Chats. Thalia und Hera übernehmen es, sobald du sie auf diesem Gerät öffnest."))
         }
         .onChange(of: deliver) { _, on in
             guard on != ThaliaSettings.deliver else { return }

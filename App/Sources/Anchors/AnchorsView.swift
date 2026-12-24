@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import MariaCore
+import BinisoftKit
 
 /// "How are you right now?" – situations with the practices that help.
 struct AnchorsView: View {

@@ -26,6 +26,8 @@ settings:
 packages:
   MariaCore:
     path: Packages/MariaCore
+  BinisoftKit:
+    path: Vendor/BinisoftKit
 
 targets:
   Maria-iOS:
@@ -39,6 +41,8 @@ targets:
       - path: Widgets/Common
     dependencies:
       - package: MariaCore
+      - package: BinisoftKit
+        product: BinisoftKit
       - target: MariaWidgets
         embed: true
         codeSign: true
@@ -71,6 +75,8 @@ targets:
       - path: App/Resources
     dependencies:
       - package: MariaCore
+      - package: BinisoftKit
+        product: BinisoftKit
     settings:
       base:
         PRODUCT_NAME: Maria

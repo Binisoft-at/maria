@@ -19,7 +19,7 @@ struct ImportSummary: Equatable {
         if updatedPractices > 0 { parts.append(String(localized: "\(updatedPractices) updated")) }
         if situations > 0 { parts.append(String(localized: "\(situations) anchors")) }
         if collections > 0 { parts.append(String(localized: "\(collections) collections")) }
-        if logs > 0 { parts.append(String(localized: "\(logs) journal entries")) }
+        if logs > 0 { parts.append(String(localized: "\(logs) history entries")) }
         if reminders > 0 { parts.append(String(localized: "\(reminders) reminders")) }
         return parts.isEmpty ? String(localized: "Nothing changed") : parts.joined(separator: " · ")
     }

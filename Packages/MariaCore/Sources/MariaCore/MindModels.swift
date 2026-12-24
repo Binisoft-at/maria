@@ -611,3 +611,147 @@ public enum MindToolOutcome: Equatable, Sendable {
     /// A problem with the call, sent to the model as an error result.
     case failure(String)
 }
+
+// MARK: - Lenient decoding
+
+// The Mind files stay on the device for years, and later versions add fields. A field that is missing or can't be
+// read gets the same default as the memberwise init, so an older or partly broken record still loads. A record
+// without anything worth keeping (no date, no text) throws, and the lists that hold it skip just that one.
+
+/// Decodes one element of a list without failing the list: a broken element becomes nil.
+struct MindLossyElement<Element: Decodable>: Decodable {
+    let value: Element?
+
+    init(from decoder: Decoder) throws {
+        value = try? decoder.singleValueContainer().decode(Element.self)
+    }
+}
+
+/// A coding key for dictionaries with free keys.
+struct MindAnyKey: CodingKey {
+    var stringValue: String
+    var intValue: Int?
+
+    init(stringValue: String) {
+        self.stringValue = stringValue
+        intValue = nil
+    }
+
+    init(intValue: Int) {
+        stringValue = String(intValue)
+        self.intValue = intValue
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// The value for `key`, or nil when it is missing, null or of the wrong type.
+    fileprivate func mindValue<T: Decodable>(_ type: T.Type, _ key: Key) -> T? {
+        try? decodeIfPresent(type, forKey: key)
+    }
+
+    /// The readable elements of the list at `key`; broken elements are skipped, a missing list is empty.
+    fileprivate func mindList<T: Decodable>(_ type: T.Type, _ key: Key) -> [T] {
+        let elements: [MindLossyElement<T>]? = try? decodeIfPresent([MindLossyElement<T>].self, forKey: key)
+        return elements?.compactMap(\.value) ?? []
+    }
+
+    fileprivate func mindCorrupted(_ key: Key, _ reason: String) -> DecodingError {
+        DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: reason)
+    }
+}
+
+/// Noon of a "yyyy-MM-dd" day in the device time zone, for records that only kept the day.
+private func mindNoon(of day: String) -> Date? {
+    let parts = day.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3, MindDays.day(day, adding: 0) == day else { return nil }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+}
+
+extension MindJournalPart {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let text = c.mindValue(String.self, .text) else { throw c.mindCorrupted(.text, "A journal part needs its text.") }
+        self.init(id: c.mindValue(UUID.self, .id) ?? UUID(),
+                  promptID: c.mindValue(String.self, .promptID),
+                  text: text,
+                  // An unknown choice counts as undecided, which is private.
+                  sharing: c.mindValue(MindSharing.self, .sharing) ?? .undecided)
+    }
+}
+
+extension MindJournalEntry {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let created = c.mindValue(Date.self, .createdAt)
+        let updated = c.mindValue(Date.self, .updatedAt)
+        let parts = c.mindList(MindJournalPart.self, .parts)
+        guard created != nil || updated != nil || !parts.isEmpty else {
+            throw c.mindCorrupted(.createdAt, "A journal entry needs a date or a part.")
+        }
+        self.init(id: c.mindValue(UUID.self, .id) ?? UUID(),
+                  createdAt: created ?? updated ?? Date(timeIntervalSince1970: 0),
+                  updatedAt: updated,
+                  parts: parts,
+                  mood: c.mindValue(Int.self, .mood),
+                  meaning: c.mindValue(Int.self, .meaning))
+    }
+}
+
+extension MindWeeklyCheck {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let storedDate = c.mindValue(Date.self, .date)
+        let storedDay = c.mindValue(String.self, .day)
+        guard let date = storedDate ?? storedDay.flatMap(mindNoon(of:)) else {
+            throw c.mindCorrupted(.date, "A weekly check needs its date or day.")
+        }
+        var answers: [String: Int] = [:]
+        if let nested = try? c.nestedContainer(keyedBy: MindAnyKey.self, forKey: .answers) {
+            for key in nested.allKeys {
+                if let value = try? nested.decode(Int.self, forKey: key) { answers[key.stringValue] = value }
+            }
+        }
+        self.init(id: c.mindValue(UUID.self, .id) ?? UUID(),
+                  date: date,
+                  day: storedDay ?? MindDays.day(date),
+                  answers: answers)
+    }
+}
+
+extension MindGoal {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let title = c.mindValue(String.self, .title)
+        let why = c.mindValue(String.self, .why)
+        guard title != nil || why != nil else { throw c.mindCorrupted(.title, "A goal needs a title.") }
+        self.init(id: c.mindValue(UUID.self, .id) ?? UUID(),
+                  title: title ?? "",
+                  why: why ?? "",
+                  createdAt: c.mindValue(Date.self, .createdAt) ?? Date(timeIntervalSince1970: 0),
+                  doneAt: c.mindValue(Date.self, .doneAt))
+    }
+}
+
+extension MindMemoryNote {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let text = c.mindValue(String.self, .text) else { throw c.mindCorrupted(.text, "A memory note needs its text.") }
+        self.init(id: c.mindValue(UUID.self, .id) ?? UUID(),
+                  text: text,
+                  createdAt: c.mindValue(Date.self, .createdAt) ?? Date(timeIntervalSince1970: 0))
+    }
+}
+
+extension MindProfile {
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(baseText: c.mindValue(String.self, .baseText) ?? "",
+                  baseUpdatedAt: c.mindValue(Date.self, .baseUpdatedAt),
+                  shareBase: c.mindValue(Bool.self, .shareBase) ?? true,
+                  goals: c.mindList(MindGoal.self, .goals),
+                  memory: c.mindList(MindMemoryNote.self, .memory),
+                  style: c.mindValue(MindCoachStyle.self, .style) ?? .honest)
+    }
+}

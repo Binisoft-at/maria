@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 import MariaCore
+import BinisoftKit
 
 /// Your rituals in one place: the morning routine, your prayers and incantations (each one tap from starting, the
 /// lists one push away), the focus cycle – and one Add menu for new prayers, recordings and Maria files.

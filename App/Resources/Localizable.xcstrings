@@ -231,7 +231,7 @@
         }
       }
     },
-    "%lld journal entries" : {
+    "%lld history entries" : {
       "localizations" : {
         "de" : {
           "variations" : {
@@ -239,13 +239,31 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Tagebucheintrag"
+                  "value" : "%lld Eintrag im Verlauf"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Tagebucheinträge"
+                  "value" : "%lld Einträge im Verlauf"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld history entry"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld history entries"
                 }
               }
             }
@@ -594,7 +612,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**Was:** Trag Sitzungen aus Insight Timer, Calm, The Breathing App oder freies Sitzen in Sekunden ein (auch auf der Watch), oder lass eine KI einen Export in Tagebuchzeilen umwandeln.\n\n**Warum:** Du nutzt mehrere Apps. Serien und Auswertungen sagen nur etwas aus, wenn alles an einem Ort ist."
+            "value" : "**Was:** Trag Sitzungen aus Insight Timer, Calm, The Breathing App oder freies Sitzen in Sekunden ein (auch auf der Watch), oder lass eine KI einen Export in Zeilen für deinen Verlauf umwandeln.\n\n**Warum:** Du nutzt mehrere Apps. Serien und Auswertungen sagen nur etwas aus, wenn alles an einem Ort ist."
           }
         }
       }
@@ -614,7 +632,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "**Was:** ein Tipp vor und nach einer Sitzung (schwer → hell). Das Tagebuch zeigt dein durchschnittliches „Stimmungsplus“.\n\n**Warum:** So siehst du, welche Übungen dir in welchen Situationen wirklich helfen – nützlich, um Anker auszuwählen und eine KI zu bitten, sie zu verbessern."
+            "value" : "**Was:** ein Tipp vor und nach einer Sitzung (schwer → hell). Der Verlauf zeigt dein durchschnittliches „Stimmungsplus“.\n\n**Warum:** So siehst du, welche Übungen dir in welchen Situationen wirklich helfen – nützlich, um Anker auszuwählen und eine KI zu bitten, sie zu verbessern."
           }
         }
       }
@@ -694,7 +712,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Tippe auf **KI fragen**, wähle eine Vorlage (z. B. „Dokument in eine Sitzung verwandeln“) und beschreibe, was du möchtest.\n2. **Prompt kopieren** und in ChatGPT, Claude oder Gemini einfügen – häng dort dein PDF oder deine Notizen an.\n3. Kopiere die CSV aus der Antwort, komm zurück und tippe auf **Einfügen**.\n4. Prüfe die Vorschau (Fehler und Hinweise zum Timing werden angezeigt) und tippe auf **Importieren**. Maria baut die Übungen, Abläufe, Hinweise, Notizen, Anker, Erinnerungen und Tagebucheinträge – und kann die Stimme gleich erzeugen.\n\nWenn du dieselbe practice_id noch einmal importierst, wird die Übung aktualisiert statt verdoppelt. Das Format ist im Repo unter docs/CSV_FORMAT.md beschrieben."
+            "value" : "1. Tippe auf **KI fragen**, wähle eine Vorlage (z. B. „Dokument in eine Sitzung verwandeln“) und beschreibe, was du möchtest.\n2. **Prompt kopieren** und in ChatGPT, Claude oder Gemini einfügen – häng dort dein PDF oder deine Notizen an.\n3. Kopiere die CSV aus der Antwort, komm zurück und tippe auf **Einfügen**.\n4. Prüfe die Vorschau (Fehler und Hinweise zum Timing werden angezeigt) und tippe auf **Importieren**. Maria baut die Übungen, Abläufe, Hinweise, Notizen, Anker, Erinnerungen und Einträge im Verlauf – und kann die Stimme gleich erzeugen.\n\nWenn du dieselbe practice_id noch einmal importierst, wird die Übung aktualisiert statt verdoppelt. Das Format ist im Repo unter docs/CSV_FORMAT.md beschrieben."
           }
         }
       }
@@ -859,12 +877,12 @@
         }
       }
     },
-    "A note for your journal" : {
+    "A note on this session" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Notiz für dein Tagebuch"
+            "value" : "Eine Notiz zu dieser Sitzung"
           }
         }
       }
@@ -2351,12 +2369,12 @@
         }
       }
     },
-    "End and save to journal" : {
+    "End and save to history" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Beenden und ins Tagebuch eintragen"
+            "value" : "Beenden und im Verlauf speichern"
           }
         }
       }
@@ -2471,22 +2489,22 @@
         }
       }
     },
-    "Export everything (incl. journal)" : {
+    "Export everything (incl. history)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles exportieren (inkl. Tagebuch)"
+            "value" : "Alles exportieren (inkl. Verlauf)"
           }
         }
       }
     },
-    "Export journal CSV" : {
+    "Export history as CSV" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagebuch als CSV exportieren"
+            "value" : "Verlauf als CSV exportieren"
           }
         }
       }
@@ -3071,16 +3089,6 @@
         }
       }
     },
-    "Journal" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tagebuch"
-          }
-        }
-      }
-    },
     "Just a breath" : {
       "localizations" : {
         "de" : {
@@ -3481,12 +3489,12 @@
         }
       }
     },
-    "Maria journal" : {
+    "Maria history" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maria-Tagebuch"
+            "value" : "Maria-Verlauf"
           }
         }
       }
@@ -4136,7 +4144,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Tagebuch für alle Apps"
+            "value" : "Ein Verlauf für alle Apps"
           }
         }
       }
@@ -5061,12 +5069,12 @@
         }
       }
     },
-    "Shorter than 30 seconds – not added to your journal." : {
+    "Shorter than 30 seconds – not added to your history." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kürzer als 30 Sekunden – nicht ins Tagebuch eingetragen."
+            "value" : "Kürzer als 30 Sekunden – nicht im Verlauf gespeichert."
           }
         }
       }
@@ -5887,12 +5895,12 @@
         }
       }
     },
-    "Three bells close the session. Log sessions from other apps in the Journal." : {
+    "Three bells close the session. Log sessions from other apps in the History." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drei Klangschalen beenden die Sitzung. Sitzungen aus anderen Apps trägst du im Tagebuch ein."
+            "value" : "Drei Klangschalen beenden die Sitzung. Sitzungen aus anderen Apps trägst du im Verlauf ein."
           }
         }
       }
@@ -6731,6 +6739,16 @@
         }
       }
     },
+    "history" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf"
+          }
+        }
+      }
+    },
     "iCloud account" : {
       "localizations" : {
         "de" : {
@@ -6837,16 +6855,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "insgesamt"
-          }
-        }
-      }
-    },
-    "journal" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tagebuch"
           }
         }
       }

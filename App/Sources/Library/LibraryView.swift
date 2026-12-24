@@ -734,7 +734,7 @@ private struct JournalMatches: View {
 
     var body: some View {
         if !logs.isEmpty {
-            Section("Journal") {
+            Section(MainTab.journal.title) {
                 ForEach(logs) { log in
                     // Tone text: the row's primary text in textPrimary, its `.secondary` lines derive from it.
                     Button { app.sheet = .logEntry(log) } label: { LogRow(log: log).foregroundStyle(Tone.textPrimary) }

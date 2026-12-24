@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import UniformTypeIdentifiers
 import MariaCore
+import BinisoftKit
 
 /// The routine (or prayer of your list) being edited – every change is saved shortly after (UserDefaults + iCloud
 /// key-value store).

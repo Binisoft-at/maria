@@ -352,7 +352,7 @@ struct RoutineSummaryView: View {
                     .font(.title3)
                 MoodPicker(mood: $model.moodAfter)
             }
-            TextField(text: $model.note, prompt: Text(verbatim: tr("A note for your journal", "Eine Notiz für dein Tagebuch")).foregroundStyle(.white.opacity(0.5)), axis: .vertical) {
+            TextField(text: $model.note, prompt: Text(verbatim: tr("A note on this session", "Eine Notiz zu dieser Sitzung")).foregroundStyle(.white.opacity(0.5)), axis: .vertical) {
                 Text(verbatim: tr("Note", "Notiz"))
             }
             .textFieldStyle(.plain)
@@ -361,10 +361,10 @@ struct RoutineSummaryView: View {
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.12)))
             Text(verbatim: moodCheckIn
-                 ? tr("Mood and note go to your journal – the pulse stays in Apple Health.",
-                      "Stimmung und Notiz kommen ins Tagebuch – der Puls bleibt in Apple Health.")
-                 : tr("The note goes to your journal – the pulse stays in Apple Health.",
-                      "Die Notiz kommt ins Tagebuch – der Puls bleibt in Apple Health."))
+                 ? tr("Mood and note go to your history – the pulse stays in Apple Health.",
+                      "Stimmung und Notiz kommen in den Verlauf – der Puls bleibt in Apple Health.")
+                 : tr("The note goes to your history – the pulse stays in Apple Health.",
+                      "Die Notiz kommt in den Verlauf – der Puls bleibt in Apple Health."))
                 .font(.caption2)
                 .opacity(0.55)
         }

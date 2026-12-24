@@ -7,7 +7,8 @@ import MariaCore
 /// `-MariaDemoData` fills the journal and library with realistic sample data. Never part of TestFlight builds.
 /// The empty-state screens (`today-first-use`, `journal-empty`) take the journal out of the local screenshot store
 /// instead; the next screen with demo data puts it back (`ScreenshotDemo.insertLogs`). `search-empty` reads its query
-/// from `-MariaSearchQuery <text>` (the search screen picks it up in Debug builds).
+/// from `-MariaSearchQuery <text>` (the search screen picks it up in Debug builds). The Mind screens (`mind…`,
+/// `coach…`) fill their own demo data first (`MindDemo`); `mind-empty` takes it out again.
 enum ScreenshotMode {
     static var screen: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -53,7 +54,7 @@ enum ScreenshotMode {
             fillDemoPrayers()
             ScreenshotDemo.fillIncantations()
             app.openRituals()
-        case "journal": app.tab = .journal
+        case "journal": app.openJournal()
         case "search": app.tab = .search
         case "import": app.sheet = .aiPrompt(.fromDocument)
         case "breathe": app.sheet = .breathe
@@ -185,7 +186,7 @@ enum ScreenshotMode {
             fillDemoRoutine()
             app.tab = .today
         case "journal-empty":
-            app.tab = .journal
+            app.openJournal()
         case "prayers-empty":
             // The prayer list (and the incantations) before anything is imported.
             RoutineStore.shared.savePrayers([])
@@ -194,6 +195,54 @@ enum ScreenshotMode {
         case "search-empty":
             // A search that finds nothing; the query comes from -MariaSearchQuery.
             app.tab = .search
+        // Mind & Soul: every screen with the demo journal, weekly checks, base and check-ins (MindDemo).
+        case "mind":
+            await MindDemo.prepare(context: context)
+            app.openMind()
+        case "mind-score", "mind-soul":
+            await MindDemo.prepare(context: context)
+            let side: MindSide = screen == "mind-score" ? .mind : .soul
+            app.openMind(.score(side))
+        case "mind-journal":
+            await MindDemo.prepare(context: context)
+            app.openMind(.journal)
+        case "mind-write":
+            await MindDemo.prepare(context: context)
+            app.openMind()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            let promptID: String? = MindPrompts.prompt(id: "gratitude-three") != nil ? "gratitude-three" : MindPrompts.all.first?.id
+            app.sheet = .mindWrite(promptID)
+        case "mind-privacy":
+            // The newest entry in the editor's second step: "What may Maria read?"
+            await MindDemo.prepare(context: context)
+            app.openMind()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if let newest = MindStore.shared.entries.first {
+                MindDemo.openPrivacyStep = true
+                app.sheet = .mindEditEntry(newest.id)
+            }
+        case "mind-weekly":
+            await MindDemo.prepare(context: context)
+            app.openMind()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            app.sheet = .mindWeekly
+        case "mind-profile":
+            await MindDemo.prepare(context: context)
+            app.openMind(.profile)
+        case "coach":
+            // The made-up chat (MindDemo.coachTranscript).
+            await MindDemo.prepare(context: context)
+            app.openMind(.coach)
+        case "coach-setup":
+            // The chat before the first message, with the setup for the key.
+            await MindDemo.prepare(context: context)
+            MindDemo.coachEmpty = true
+            app.openMind(.coach)
+        case "mind-empty":
+            // Mind before anything is written or checked (the session history stays).
+            MindDemo.clear()
+            await MindStore.shared.refresh(context: context)
+            app.openMind()
         case "buddy-gallery", "buddy-components", "buddy-tokens":
             // The buddy design pieces in one sheet, page by page (figure; cards and buttons; tokens and states).
             app.sheet = .debugBuddyGallery(screen)
