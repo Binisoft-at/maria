@@ -442,7 +442,7 @@ public struct MindProfile: Codable, Equatable, Sendable {
     public var memory: [MindMemoryNote]
     public var style: MindCoachStyle
 
-    public init(baseText: String = "", baseUpdatedAt: Date? = nil, shareBase: Bool = true, goals: [MindGoal] = [],
+    public init(baseText: String = "", baseUpdatedAt: Date? = nil, shareBase: Bool = false, goals: [MindGoal] = [],
                 memory: [MindMemoryNote] = [], style: MindCoachStyle = .honest) {
         self.baseText = baseText
         self.baseUpdatedAt = baseUpdatedAt
@@ -749,7 +749,7 @@ extension MindProfile {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(baseText: c.mindValue(String.self, .baseText) ?? "",
                   baseUpdatedAt: c.mindValue(Date.self, .baseUpdatedAt),
-                  shareBase: c.mindValue(Bool.self, .shareBase) ?? true,
+                  shareBase: c.mindValue(Bool.self, .shareBase) ?? false,
                   goals: c.mindList(MindGoal.self, .goals),
                   memory: c.mindList(MindMemoryNote.self, .memory),
                   style: c.mindValue(MindCoachStyle.self, .style) ?? .honest)

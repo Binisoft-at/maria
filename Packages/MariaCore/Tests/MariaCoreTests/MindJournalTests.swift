@@ -282,7 +282,7 @@ final class MindJournalTests: XCTestCase {
     func testPartialProfile() {
         let partial = MindJournalBook.decodeProfile(Data(#"{"baseText": "Only the base"}"#.utf8))
         XCTAssertEqual(partial, MindProfile(baseText: "Only the base"))
-        XCTAssertTrue(partial.shareBase)
+        XCTAssertFalse(partial.shareBase, "The base stays private until the person allows it")
         XCTAssertEqual(partial.style, .honest)
 
         let json = """
