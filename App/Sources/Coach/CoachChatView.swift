@@ -22,11 +22,11 @@ struct CoachChatView: View {
     private var isReady: Bool { app.ai.readiness == .ready }
     /// Messages can go out: set up, and not the screenshot demo.
     private var canSend: Bool { isReady && !model.isDemo }
-    /// The field takes text (in the demo it only looks ready).
-    private var canType: Bool { canSend || model.isDemo }
+    /// The field takes text (in the demo chat it only looks ready; the setup shot shows it as before setup).
+    private var canType: Bool { canSend || (model.isDemo && !model.isDemoSetup) }
     private var canSendInput: Bool { canSend && !model.input.trimmed.isEmpty && !model.isWorking }
-    /// The screenshot demo shows the chat as it looks once set up.
-    private var showsSetup: Bool { !isReady && !model.isDemo }
+    /// The screenshot demo chat shows the coach as it looks once set up; the empty demo (`coach-setup`) shows the setup.
+    private var showsSetup: Bool { !isReady && (!model.isDemo || model.isDemoSetup) }
 
     var body: some View {
         ScrollViewReader { proxy in

@@ -125,7 +125,7 @@ struct MindWeeklyCheckView: View {
         .padding(.horizontal, Gap.page)
         .padding(.top, Gap.s)
         .padding(.bottom, Gap.xs)
-        .background(Tone.background.opacity(0.96))
+        .background(Tone.background.ignoresSafeArea(edges: .bottom))
     }
 
     // MARK: Result

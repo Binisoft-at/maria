@@ -50,7 +50,10 @@ struct MindHomeView: View {
             case .journal: MindJournalListView()
             case .entry(let id): MindEntryView(entryID: id)
             case .profile: MindProfileView()
-            case .history: JournalView()
+            case .history:
+                // Pushed from Mind: the inline title only (the large one sat half-collapsed over the first card).
+                JournalView()
+                    .inlineNavigationTitle()
             case .coach: CoachChatView()
             }
         }

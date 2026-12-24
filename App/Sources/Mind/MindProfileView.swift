@@ -83,6 +83,7 @@ struct MindProfileView: View {
                                  set: { value in MindStore.shared.updateProfile { $0.shareBase = value } })) {
                 Text(verbatim: tr("Maria may read the base", "Maria darf die Basis lesen"))
             }
+            .tint(Tone.actionFill)
             if let updated = profile.baseUpdatedAt, !profile.baseText.trimmed.isEmpty {
                 Text(verbatim: tr("Last changed \(MindUI.dayTitle(updated))", "Zuletzt geändert am \(MindUI.dayTitle(updated))"))
                     .font(.caption)

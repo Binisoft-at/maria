@@ -135,6 +135,8 @@ final class CoachChatModel {
     private(set) var isLoaded = false
     /// Screenshot runs: the demo transcript; nothing is read, written or sent.
     private(set) var isDemo = false
+    /// Screenshot runs: the empty demo that shows the chat before setup (`coach-setup`).
+    private(set) var isDemoSetup = false
     /// The text field. Kept here so a message that wasn't answered comes back into it.
     var input = ""
 
@@ -198,6 +200,7 @@ final class CoachChatModel {
                 items = wanted.map { CoachItem(kind: $0.fromPerson ? .person : .maria, text: $0.text) }
             }
             isDemo = true
+            isDemoSetup = MindDemo.coachEmpty
             canWrite = false
             isLoaded = true
             return
