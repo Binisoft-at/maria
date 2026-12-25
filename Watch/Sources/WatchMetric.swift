@@ -148,11 +148,14 @@ struct WatchMoodPage: View {
             HStack(spacing: 2) {
                 ForEach(Mood.allCases) { mood in
                     Button { pick(mood.rawValue) } label: {
+                        // Scaled to the slot: five symbols in one row fit the 40 mm screen, too.
                         Image(systemName: mood.symbol)
-                            .font(.title2)
+                            .resizable()
+                            .scaledToFit()
                             .symbolVariant(selected == mood.rawValue ? .fill : .none)
                             .foregroundStyle(selected == mood.rawValue ? mood.color : .white.opacity(0.7))
-                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .frame(height: 26)
+                            .frame(maxWidth: .infinity, minHeight: 52)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

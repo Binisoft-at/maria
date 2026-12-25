@@ -123,11 +123,14 @@ struct WatchRoutineSummary: View {
                 }
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(.yellow)
-            } else if seconds != nil && previous > 0 {
+            } else if let seconds, previous > 0 {
+                // The record to beat – a tie shows just the trophy, not the same number twice.
                 HStack(spacing: 3) {
                     Image(systemName: "trophy")
-                    Text(verbatim: TimeCode.clock(previous))
-                        .monospacedDigit()
+                    if Int(seconds) != Int(previous) {
+                        Text(verbatim: TimeCode.clock(previous))
+                            .monospacedDigit()
+                    }
                 }
                 .font(.footnote.weight(.semibold))
                 .opacity(0.7)
