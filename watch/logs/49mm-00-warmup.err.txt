@@ -1,0 +1,203 @@
+CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7/Library/Application Support/Maria-Screenshots.store', errno 2 / No such file or directory.
+CoreData: error: Executing as effective user 501
+CoreData: error: Failed to statfs file; errno 2 / No such file or directory.
+CoreData: error: Logging status information for directory path: /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7/Library/Application Support
+CoreData: error: Executing as effective user 501
+CoreData: error: Information for /
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		704 bytes
+CoreData: error:   File inode: 		2
+CoreData: error:   File user ID: 		0
+CoreData: error:   File group ID: 		0
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is not writeable with errno 30
+CoreData: error: Information for /Users
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File inode: 		12884919373
+CoreData: error:   File user ID: 		0
+CoreData: error:   File group ID: 		80
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is not writeable with errno 13
+CoreData: error: Information for /Users/runner
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		1184 bytes
+CoreData: error:   File inode: 		12884922555
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		2112 bytes
+CoreData: error:   File inode: 		12884922557
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File inode: 		12887009837
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File inode: 		12887009857
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		4160 bytes
+CoreData: error:   File inode: 		12887009894
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		160 bytes
+CoreData: error:   File inode: 		12887051791
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		320 bytes
+CoreData: error:   File inode: 		12887051792
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		224 bytes
+CoreData: error:   File inode: 		12888221707
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		192 bytes
+CoreData: error:   File inode: 		12888221731
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		1216 bytes
+CoreData: error:   File inode: 		12888222568
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		224 bytes
+CoreData: error:   File inode: 		12888228418
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Information for /Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7/Library
+CoreData: error:   File Device ID: 	0
+CoreData: error:   Device ID: 		16777220
+CoreData: error:   File Size: 		128 bytes
+CoreData: error:   File inode: 		12888228420
+CoreData: error:   File user ID: 		501
+CoreData: error:   File group ID: 		20
+CoreData: error:   File Permissions: 	
+CoreData: error: d
+CoreData: error:   755
+CoreData: error:   component is not a symbolic link
+CoreData: error:   component is readable
+CoreData: error:   component is writeable
+CoreData: error: Failed to stat path '/Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7/Library/Application Support', errno 2 / No such file or directory.
+CoreData: error:   Sandbox access to file-write-create denied
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (512)
+CoreData: error: userInfo:
+CoreData: error: 	reason : Failed to create file; code = 2
+CoreData: error: storeType: SQLite
+CoreData: error: configuration: Maria-Screenshots
+CoreData: error: URL: file:///Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7/Library/Application%20Support/Maria-Screenshots.store
+CoreData: annotation: options:
+CoreData: annotation: 	NSMigratePersistentStoresAutomaticallyOption : 1
+CoreData: annotation: 	NSInferMappingModelAutomaticallyOption : 1
+CoreData: annotation: 	NSPersistentStoreRemoteChangeNotificationOptionKey : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+CoreData: error: <NSPersistentStoreCoordinator: 0x10d565f00>: Attempting recovery from error encountered during addPersistentStore: 0x10d568ab0 Error Domain=NSCocoaErrorDomain Code=512 "The file couldn’t be saved." UserInfo={reason=Failed to create file; code = 2}
+CoreData: error: During recovery, parent directory path reported as missing
+CoreData: error: Recovery attempt while adding <NSPersistentStoreDescription: 0x10d568ab0> (type: SQLite, url: file:///Users/runner/Library/Developer/CoreSimulator/Devices/8057CEB9-3FE5-4B1C-BEE6-908124AF73AC/data/Containers/Data/Application/8286038E-4FF5-4904-B6A8-FAB73EA7B6D7/Library/Application%20Support/Maria-Screenshots.store) was successful!
