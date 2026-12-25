@@ -31,6 +31,8 @@ final class WatchSessionModel: Identifiable {
     let cueCycles: Int
     /// The latest pulse while measuring.
     private(set) var pulse: Int?
+    /// The first pulse of this session – the pulse page shows how far it has come since.
+    private(set) var firstPulse: Int?
     /// After the session: pulse at the start and end, average and curve (nil without readings).
     private(set) var heartRate: HeartRateSummary?
     /// Mood picked on the summary (0 = none yet).
@@ -105,7 +107,11 @@ final class WatchSessionModel: Identifiable {
         WatchRunState.began(id)
         // Measuring the pulse runs a workout session, which also keeps Maria going with the wrist down;
         // without it (switched off or not allowed) the mindfulness runtime session does that.
-        heart.onReading = { [weak self] bpm in self?.pulse = bpm }
+        heart.onReading = { [weak self] bpm in
+            guard let self else { return }
+            if self.firstPulse == nil { self.firstPulse = bpm }
+            self.pulse = bpm
+        }
         // The workout session failed or was ended by the system: keep running with the runtime session instead.
         heart.onFailure = { [weak self] in
             guard let self, !self.isFinished else { return }
@@ -463,6 +469,16 @@ struct WatchSessionView: View {
                         .tag(WatchRunPage.controls)
                     main
                         .tag(WatchRunPage.main)
+                    // One number per page: breathing keeps its seconds in the orb, so the time left gets its own page;
+                    // the pulse gets one as soon as there is a reading.
+                    if model.spec.hasBreathing {
+                        timePage
+                            .tag(WatchRunPage.time)
+                    }
+                    if model.pulse != nil {
+                        pulsePage
+                            .tag(WatchRunPage.pulse)
+                    }
                 }
                 .tabViewStyle(.page)
             }
@@ -525,6 +541,8 @@ struct WatchSessionView: View {
             .onAppear { crownOnVolume = true }
     }
 
+    /// One number on the page: the countdown, the seconds of the breath phase in the orb, or the time left. The
+    /// session's progress runs around it as a ring – no second number, no words.
     @ViewBuilder
     private var mainContent: some View {
         if let count = model.countdown {
@@ -534,47 +552,71 @@ struct WatchSessionView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
                     .animation(.easeOut(duration: 0.25), value: count)
-                Text(BreathPhase.inhale.title)
-                    .font(.caption)
-                    .opacity(0.8)
+                // The first breath goes in.
+                Image(systemName: BreathPhase.inhale.symbol)
+                    .font(.title3.weight(.semibold))
+                    .opacity(0.85)
+                    .accessibilityLabel(Text(BreathPhase.inhale.title))
             }
             .foregroundStyle(.white)
         } else {
-            VStack(spacing: 4) {
-                Spacer(minLength: 0)
-                if let breath = model.breath {
-                    orb(breath)
-                } else {
-                    Text(model.segment?.title ?? "")
-                        .font(.headline)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                    // Always-On: whole minutes – the seconds would stand still between two updates.
-                    Text(verbatim: dimmed ? TimeCode.minutes(model.segmentRemaining) : TimeCode.clock(model.segmentRemaining))
-                        .font(.system(size: 48, weight: .light, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
+            GoalRing(fraction: progress, lineWidth: 4, track: .white.opacity(0.18), tint: .white.opacity(dimmed ? 0.5 : 0.9)) {
+                Group {
+                    if let breath = model.breath {
+                        orb(breath)
+                            .padding(8)
+                    } else {
+                        timeLeft
+                    }
                 }
-                caption
-                Spacer(minLength: 0)
-                footer
             }
+            .animation(dimmed ? nil : .linear(duration: 1), value: progress)
             .foregroundStyle(.white)
-            .padding(.horizontal, 4)
+            .padding(4)
             .overlay {
                 if model.isPaused {
+                    // One tap – or the double tap – goes on; pausing is on the controls page.
                     PausedBadge { model.togglePause() }
+                        .handGestureShortcut(.primaryAction, isEnabled: page == .main)
                 }
             }
         }
     }
 
-    /// The orb as big as the screen allows: the phase in the middle, the seconds left in it below.
+    /// 0 … 1 through the whole session.
+    private var progress: Double {
+        let total = model.timeline.duration
+        return total > 0 ? min(1, max(0, model.elapsed / total)) : 0
+    }
+
+    /// A session without breathing: the time left as the one number, the part's name small above it.
+    private var timeLeft: some View {
+        VStack(spacing: 0) {
+            if let title = model.segment?.title, !title.isEmpty, model.spec.segments.count > 1 {
+                Text(verbatim: title)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .opacity(0.8)
+            }
+            // Always-On: whole minutes – the seconds would stand still between two updates.
+            Text(verbatim: dimmed ? WatchTime.minutes(model.remaining) : TimeCode.clock(model.remaining))
+                .font(.system(size: 46, weight: .light, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText(countsDown: true))
+        }
+        .padding(.horizontal, 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: tr("\(TimeCode.short(model.remaining)) left", "noch \(TimeCode.short(model.remaining))")))
+    }
+
+    /// The orb as big as the ring allows: the phase as a symbol, its seconds as the one number.
     private func orb(_ breath: BreathState) -> some View {
         let palette = model.spec.palette
         let still = model.isPaused || model.orbDuration <= 0
+        let showsSeconds = !dimmed && !model.isPaused
         return BreathOrb(scale: model.orbTarget,
                          animation: still ? nil : .easeInOut(duration: model.orbDuration),
                          animationValue: Double(model.orbKey),
@@ -582,20 +624,20 @@ struct WatchSessionView: View {
                          outer: palette.tint,
                          dimmed: dimmed) {
             VStack(spacing: 0) {
-                Text(breath.phase.title)
-                    .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                if !dimmed && !model.isPaused {
+                Image(systemName: breath.phase.symbol)
+                    .font(showsSeconds ? .footnote.weight(.bold) : .title2.weight(.bold))
+                if showsSeconds {
                     Text(verbatim: "\(max(1, Int(breath.remaining.rounded(.up))))")
-                        .font(.caption.monospacedDigit())
-                        .opacity(0.85)
+                        .font(.system(size: 40, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .contentTransition(.numericText(countsDown: true))
                 }
             }
             .padding(.horizontal, 8)
         }
-        .frame(minWidth: 70, maxWidth: 124, minHeight: 70, maxHeight: 124)
+        .frame(minWidth: 70, maxWidth: 132, minHeight: 70, maxHeight: 132)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(breath.phase.title))
         .accessibilityValue(Text(verbatim: breathValue(breath)))
@@ -607,55 +649,28 @@ struct WatchSessionView: View {
         return tr("breath \(number) of \(total)", "Atemzug \(number) von \(total)")
     }
 
-    /// After the first breath the count ("Breath 3/6"); before that, the segment's line.
-    @ViewBuilder
-    private var caption: some View {
-        if let breath = model.breath, breath.cycle >= 1, let total = model.breathCount {
-            Text(verbatim: tr("Breath \(min(total, breath.cycle + 1))/\(total)", "Atemzug \(min(total, breath.cycle + 1))/\(total)"))
-                .font(.caption2.monospacedDigit())
-                .opacity(0.85)
-                .contentTransition(.numericText())
-                .accessibilityHidden(true)
-        } else if !model.line.isEmpty {
-            Text(model.line)
-                .font(.caption2)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .opacity(0.85)
-        }
+    // MARK: One number per page (right of the session)
+
+    /// The time left – an hourglass instead of a unit.
+    private var timePage: some View {
+        WatchMetric(symbol: "hourglass", value: dimmed ? WatchTime.minutes(model.remaining) : TimeCode.clock(model.remaining),
+                    label: tr("\(TimeCode.short(model.remaining)) left", "noch \(TimeCode.short(model.remaining))"),
+                    countsDown: true)
+            .padding(.horizontal, 6)
     }
 
-    /// Pause on the left, pulse and the time left on the right. The double tap only resumes: thumb and finger touch in
-    /// many meditation hand positions, and a session that pauses itself on its own would break the sitting.
-    private var footer: some View {
-        HStack(spacing: 6) {
-            Button { model.togglePause() } label: {
-                Image(systemName: model.isPaused ? "play.fill" : "pause.fill")
-                    .font(.caption.weight(.bold))
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(.white.opacity(0.22)))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(model.countdown != nil)
-            .opacity(dimmed ? 0.3 : 1)
-            .handGestureShortcut(.primaryAction, isEnabled: page == .main && model.countdown == nil && model.isPaused)
-            .accessibilityLabel(Text(verbatim: model.isPaused ? tr("Resume", "Fortsetzen") : tr("Pause", "Pause")))
-            Spacer(minLength: 0)
-            if let pulse = model.pulse {
-                Label {
-                    Text(verbatim: "\(pulse)")
-                } icon: {
-                    Image(systemName: "heart.fill").foregroundStyle(.red)
+    /// The pulse right now, and how far it has come since the start (↓6 in green when it fell).
+    @ViewBuilder
+    private var pulsePage: some View {
+        if let pulse = model.pulse {
+            WatchMetric(symbol: "heart.fill", tint: .red, value: "\(pulse)",
+                        label: tr("Pulse \(pulse)", "Puls \(pulse)")) {
+                if let first = model.firstPulse {
+                    PulseTrend(change: pulse - first)
                 }
-                .labelStyle(.titleAndIcon)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: tr("Pulse \(pulse)", "Puls \(pulse)")))
             }
-            Text(verbatim: dimmed ? TimeCode.minutes(model.remaining) : "−" + TimeCode.clock(model.remaining))
-                .accessibilityLabel(Text(verbatim: tr("\(TimeCode.short(model.remaining)) left", "noch \(TimeCode.short(model.remaining))")))
+            .padding(.horizontal, 6)
         }
-        .font(.caption2.monospacedDigit())
     }
 
     // MARK: Controls (left page)
@@ -823,7 +838,15 @@ extension WatchSessionModel {
         running = false
         startedAt = Date().addingTimeInterval(-seconds)
         elapsed = seconds
+        // The simulator measures nothing: a made-up calm curve, so the pulse page has its "74→63".
+        heart.debugFill(seconds: seconds, from: 74, to: 63)
         finish(completed: true)
+    }
+
+    /// Screenshot mode: a pulse while it runs (the pulse page).
+    func debugPulse(first: Int, now: Int) {
+        firstPulse = first
+        pulse = now
     }
 }
 #endif

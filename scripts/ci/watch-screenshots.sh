@@ -127,6 +127,17 @@ echo "$devices" | while read -r udid size; do
   shoot "36-theater-help" 3 theater-help
   # The Today page before the first session (an empty journal): Maria's still line, no zero counters.
   shoot "37-today-empty" 3 today-empty
+  # One number per page: the breathing rhythm, a run's time and pulse pages, the summaries' pulse (from → to), mood
+  # and fact pages (-MariaPage turns to the page; the pulse is made up – the simulator measures nothing).
+  shoot "38-breathe-rhythm" 3 breathe-setup -MariaPage rhythm
+  shoot "39-session-time" 5 session-breath -MariaPage time
+  shoot "40-session-pulse" 5 session-breath -MariaPage pulse
+  shoot "41-session-summary-pulse" 4 session-summary -MariaPage pulse
+  shoot "42-session-summary-mood" 4 session-summary -MariaPage mood
+  shoot "43-routine-pulse" 4 routine-plank -MariaPage pulse
+  shoot "44-routine-summary-fact" 4 routine-summary -MariaPage fact-plank
+  shoot "45-routine-summary-pulse" 4 routine-summary -MariaPage pulse
+  shoot "46-routine-summary-more" 4 routine-summary -MariaPage more
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 ls -la "$out"

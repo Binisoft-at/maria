@@ -40,6 +40,11 @@ struct WatchRoutineView: View {
                         .tag(WatchRunPage.controls)
                     stepScreen(step, look: look)
                         .tag(WatchRunPage.main)
+                    // The pulse on a page of its own – the step keeps its one number.
+                    if model.pulse != nil {
+                        pulsePage
+                            .tag(WatchRunPage.pulse)
+                    }
                     if hasSequence {
                         sequencePage
                             .tag(WatchRunPage.upNext)
@@ -247,7 +252,6 @@ struct WatchRoutineView: View {
                         .opacity(0.8)
                         .accessibilityHidden(true)
                 }
-                pulseBadge
             }
             // The undo banner or the volume sits right here – the name steps aside instead of showing through.
             .opacity(bannerShown ? 0 : 1)
@@ -258,16 +262,16 @@ struct WatchRoutineView: View {
         }
     }
 
+    /// The pulse right now, and how far it has come since the routine began (↑ during the plank, ↓ after breathing).
     @ViewBuilder
-    private var pulseBadge: some View {
+    private var pulsePage: some View {
         if let pulse = model.pulse {
-            HStack(spacing: 2) {
-                Image(systemName: "heart.fill").foregroundStyle(.red)
-                Text(verbatim: "\(pulse)")
+            WatchMetric(symbol: "heart.fill", tint: .red, value: "\(pulse)", label: tr("Pulse \(pulse)", "Puls \(pulse)")) {
+                if let first = model.firstPulse {
+                    PulseTrend(change: pulse - first)
+                }
             }
-            .font(.caption2.weight(.semibold).monospacedDigit())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: tr("Pulse \(pulse)", "Puls \(pulse)")))
+            .padding(.horizontal, 6)
         }
     }
 
@@ -290,9 +294,6 @@ struct WatchRoutineView: View {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.uturn.backward")
                     .font(.caption.weight(.bold))
-                Text(verbatim: tr("Undo", "Rückgängig"))
-                    .font(.footnote.weight(.bold))
-                    .fixedSize()
                 Text(verbatim: offer.title)
                     .font(.caption2)
                     .opacity(0.85)
@@ -325,11 +326,13 @@ struct WatchRoutineView: View {
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(verbatim: momentLine(moment))
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .opacity(0.85)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                if !momentLine(moment).isEmpty {
+                    Text(verbatim: momentLine(moment))
+                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .opacity(0.9)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
             }
             .foregroundStyle(.white)
             .padding(10)
@@ -343,14 +346,16 @@ struct WatchRoutineView: View {
             .contentShape(Rectangle())
             .onTapGesture { model.dismissMoment() }
             .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.scale(scale: 0.85).combined(with: .opacity))
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: moment.isDone
+                                     ? tr("\(moment.title) done", "\(moment.title) erledigt") + (moment.seconds >= 1 ? ", \(TimeCode.short(moment.seconds))" : "")
+                                     : tr("\(moment.title) skipped", "\(moment.title) übersprungen")))
         }
     }
 
+    /// The step's time – the symbol above already says done or skipped.
     private func momentLine(_ moment: WatchRoutineModel.StepMoment) -> String {
-        guard moment.isDone else { return tr("Skipped", "Übersprungen") }
-        let done = tr("Done", "Erledigt")
-        return moment.seconds >= 1 ? "\(done) · \(TimeCode.clock(moment.seconds))" : done
+        moment.isDone && moment.seconds >= 1 ? TimeCode.clock(moment.seconds) : ""
     }
 
     @ViewBuilder
@@ -402,19 +407,29 @@ struct WatchRoutineView: View {
     private func countdown(_ count: Int, look: RoutineLook) -> some View {
         VStack(spacing: 0) {
             HeroDigits(text: "\(count)", fill: look.digits, dimmed: dimmed, label: "\(count)")
-            Text(verbatim: countdownCaption)
-                .font(.caption2.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.8)
-                .opacity(0.85)
+            switch model.mode {
+            case .timer, .challenge:
+                // The goal as a flag – the countdown stays the one number.
+                Image(systemName: "flag.checkered")
+                    .font(.footnote.weight(.semibold))
+                    .opacity(0.85)
+                    .accessibilityLabel(Text(verbatim: tr("Goal \(TimeCode.short(Double(model.target)))", "Ziel \(TimeCode.short(Double(model.target)))")))
+            default:
+                Text(verbatim: countdownCaption)
+                    .font(.caption2.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
+                    .opacity(0.85)
+            }
         }
     }
 
+    /// Before Wim Hof breathing: where it is safe, and what to do when you feel dizzy – safety keeps its words.
     private var countdownCaption: String {
         switch model.mode {
         case .timer, .challenge:
-            return tr("Goal \(TimeCode.clock(Double(model.target)))", "Ziel \(TimeCode.clock(Double(model.target)))")
+            return ""
         case .breathing:
             // Before the breathing: where it is safe, and what to do when you feel dizzy – two short lines.
             return tr("Sit or lie down · no water, no driving\nDizzy? Breathe normally.", "Sitzen oder liegen · nie im Wasser, nie am Steuer\nSchwindel? Normal atmen.")
@@ -460,11 +475,13 @@ struct WatchRoutineView: View {
         HStack(spacing: 3) {
             if let old = model.restored, old.isDone {
                 Image(systemName: "arrow.uturn.backward")
-                Text(verbatim: old.seconds >= 1 ? tr("Was \(TimeCode.clock(old.seconds))", "War \(TimeCode.clock(old.seconds))")
-                                                : tr("Was done", "War erledigt"))
+                if old.seconds >= 1 {
+                    Text(verbatim: TimeCode.clock(old.seconds)).monospacedDigit()
+                } else {
+                    Image(systemName: "checkmark")
+                }
             } else {
                 Image(systemName: "flag.fill")
-                Text(verbatim: tr("Ready", "Bereit"))
             }
         }
         .font(.caption2.weight(.bold))
@@ -473,6 +490,13 @@ struct WatchRoutineView: View {
         .background(Capsule().fill(.black.opacity(0.3)))
         .overlay(Capsule().strokeBorder(LinearGradient(colors: [.yellow, .orange, .pink, .cyan], startPoint: .leading, endPoint: .trailing),
                                         lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: readyTagLabel))
+    }
+
+    private var readyTagLabel: String {
+        guard let old = model.restored, old.isDone else { return tr("Ready", "Bereit") }
+        return old.seconds >= 1 ? tr("Was \(TimeCode.short(old.seconds))", "War \(TimeCode.short(old.seconds))") : tr("Was done", "War erledigt")
     }
 
     /// How much the ready screen shows: everything, without decoration and notes, or just the essentials.
@@ -488,27 +512,21 @@ struct WatchRoutineView: View {
                 if !compact {
                     Image(systemName: step.prayer.mode.symbol).font(.system(size: 30, weight: .semibold))
                 }
-                Text(verbatim: "\(step.prayer.mode.title) · " + tr("\(model.partCount) parts", "\(model.partCount) Teile"))
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                symbolCount("list.bullet", model.partCount,
+                            label: "\(step.prayer.mode.title) · " + tr("\(model.partCount) parts", "\(model.partCount) Teile"))
             case .audio:
                 if !compact {
                     Image(systemName: "waveform").font(.system(size: 30, weight: .semibold))
                 }
-                Text(verbatim: audioSummary(step))
-                    .font(.footnote)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.7)
+                audioCounts(step)
             case .breathing:
                 if !compact {
                     Image(systemName: "wind").font(.system(size: 30, weight: .semibold))
                 }
-                Text(verbatim: tr("\(model.rounds) rounds · × \(model.breathsPerRound)", "\(model.rounds) Runden · × \(model.breathsPerRound)"))
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                HStack(spacing: 10) {
+                    symbolCount("arrow.triangle.2.circlepath", model.rounds, label: tr("\(model.rounds) rounds", "\(model.rounds) Runden"))
+                    symbolCount("wind", model.breathsPerRound, label: tr("\(model.breathsPerRound) breaths each", "je \(model.breathsPerRound) Atemzüge"))
+                }
             case .check, .timer, .challenge:
                 if !compact {
                     Image(systemName: step.symbol)
@@ -541,8 +559,8 @@ struct WatchRoutineView: View {
                 VStack(spacing: 0) {
                     HeroDigits(text: "\(model.rounds)", fill: look.digits, countsDown: false, dimmed: dimmed,
                                label: model.rounds == 1 ? tr("1 round", "1 Runde") : tr("\(model.rounds) rounds", "\(model.rounds) Runden"))
-                    Text(verbatim: model.rounds == 1 ? tr("round", "Runde") : tr("rounds", "Runden"))
-                        .font(.caption2)
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.caption2.weight(.semibold))
                         .opacity(0.8)
                 }
                 .padding(.horizontal, 4)
@@ -562,13 +580,9 @@ struct WatchRoutineView: View {
                 }
                 roundButton(1)
             }
-            HStack(spacing: 6) {
-                Text(verbatim: "× \(model.breathsPerRound) · \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))")
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                record
-            }
-            .font(.caption2)
+            symbolCount("wind", model.breathsPerRound,
+                        label: tr("\(model.breathsPerRound) breaths each, \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))",
+                                  "je \(model.breathsPerRound) Atemzüge, \(WimHofOptions.paceTitle(step.breathing.secondsPerBreath))"))
         }
     }
 
@@ -589,28 +603,50 @@ struct WatchRoutineView: View {
     @ViewBuilder
     private var record: some View {
         if model.best > 0 {
-            Label {
-                Text(verbatim: tr("Record \(TimeCode.clock(model.best))", "Rekord \(TimeCode.clock(model.best))"))
-            } icon: {
+            HStack(spacing: 3) {
                 Image(systemName: "trophy.fill")
+                Text(verbatim: TimeCode.clock(model.best)).monospacedDigit()
             }
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.yellow)
             .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: tr("Record \(TimeCode.short(model.best))", "Rekord \(TimeCode.short(model.best))")))
         }
     }
 
-    private func audioSummary(_ step: RoutineStep) -> String {
-        var parts: [String] = []
-        let files = model.audioItems.filter { if case .file = $0 { return true } else { return false } }.count
-        if files > 0 { parts.append(files == 1 ? tr("1 recording", "1 Aufnahme") : tr("\(files) recordings", "\(files) Aufnahmen")) }
-        let lines = step.affirmations.lines.count
-        if lines > 0 {
-            var text = lines == 1 ? tr("1 affirmation", "1 Affirmation") : tr("\(lines) affirmations", "\(lines) Affirmationen")
-            if step.affirmations.repeats > 1 { text += " × \(step.affirmations.repeats)" }
-            parts.append(text)
+    /// A symbol and a small number ("≡ 4") – VoiceOver reads `label`.
+    private func symbolCount(_ symbol: String, _ count: Int, label: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+            Text(verbatim: "\(count)").monospacedDigit()
         }
-        return parts.joined(separator: " · ")
+        .font(.footnote.weight(.semibold))
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: label))
+    }
+
+    /// Recordings and affirmations as symbols: waveform 1, speech 3 × 2.
+    private func audioCounts(_ step: RoutineStep) -> some View {
+        let files = model.audioItems.filter { if case .file = $0 { return true } else { return false } }.count
+        let lines = step.affirmations.lines.count
+        let repeats = step.affirmations.repeats
+        return HStack(spacing: 10) {
+            if files > 0 {
+                symbolCount("waveform", files, label: files == 1 ? tr("1 recording", "1 Aufnahme") : tr("\(files) recordings", "\(files) Aufnahmen"))
+            }
+            if lines > 0 {
+                HStack(spacing: 3) {
+                    symbolCount("text.bubble", lines, label: lines == 1 ? tr("1 affirmation", "1 Affirmation") : tr("\(lines) affirmations", "\(lines) Affirmationen"))
+                    if repeats > 1 {
+                        Text(verbatim: "× \(repeats)")
+                            .font(.footnote.weight(.semibold).monospacedDigit())
+                            .accessibilityLabel(Text(verbatim: tr("\(repeats) times", "\(repeats)-mal")))
+                    }
+                }
+            }
+        }
     }
 
     // MARK: While it runs
@@ -669,16 +705,11 @@ struct WatchRoutineView: View {
         return VStack(spacing: 1) {
             HeroDigits(text: model.clockText, fill: look.digits, countsDown: !overtime, dimmed: dimmed, live: goalLive,
                        label: goalLabel)
-            HStack(spacing: 3) {
-                if challenge && overtime {
-                    Image(systemName: "flame.fill")
-                        .foregroundStyle(LinearGradient(colors: [.yellow, .orange, .red], startPoint: .top, endPoint: .bottom))
-                }
-                Text(verbatim: goalCaption(stage: stage, challenge: challenge, overtime: overtime))
-            }
-            .font(.footnote.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            goalCaption(stage: stage, challenge: challenge, overtime: overtime)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityHidden(true)
         }
     }
 
@@ -693,24 +724,52 @@ struct WatchRoutineView: View {
         return tr("\(TimeCode.short(over)) past the goal", "\(TimeCode.short(over)) über dem Ziel")
     }
 
-    private func goalCaption(stage: ChallengeStage, challenge: Bool, overtime: Bool) -> String {
+    /// Below the time: on the plank its stage as an emoji (and the whole time past the goal), past a timer's goal a
+    /// tick with the whole time – before the goal nothing: the frame shows how far it is.
+    @ViewBuilder
+    private func goalCaption(stage: ChallengeStage, challenge: Bool, overtime: Bool) -> some View {
         let total = TimeCode.clock(model.elapsed.rounded(.down))
-        if challenge { return overtime ? "\(stage.headline) · \(total)" : stage.headline }
-        if overtime { return "\(RoutineSpeech.done) · \(total)" }
-        return tr("of \(TimeCode.clock(Double(model.target)))", "von \(TimeCode.clock(Double(model.target)))")
+        if challenge {
+            HStack(spacing: 4) {
+                Text(verbatim: Self.stageEmoji(stage, over: model.elapsed - Double(model.target)))
+                if overtime {
+                    Text(verbatim: total).monospacedDigit()
+                }
+            }
+        } else if overtime {
+            HStack(spacing: 3) {
+                Image(systemName: "checkmark")
+                Text(verbatim: total).monospacedDigit()
+            }
+        }
+    }
+
+    /// The plank's stages as emojis: settling in, steady, strong, powerful, almost there – then fire, more fire, a crown.
+    static func stageEmoji(_ stage: ChallengeStage, over: TimeInterval) -> String {
+        if stage.isOvertime {
+            if over >= 120 { return "👑" }
+            if over >= 60 { return "🔥🔥" }
+            return "🔥"
+        }
+        switch stage.stage {
+        case 0: return "🙂"
+        case 1: return "💪"
+        case 2: return "💪💪"
+        case 3: return "⚡️"
+        default: return "🏁"
+        }
     }
 
     /// Wim Hof: the breath count, the hold time or the recovery seconds as the hero – the frame breathes with you.
     private func breathing(_ look: RoutineLook) -> some View {
         let round = model.block?.round ?? 1
-        let roundText = tr("Round \(round)/\(model.rounds)", "Runde \(round)/\(model.rounds)")
-        return VStack(spacing: 1) {
+        return VStack(spacing: 2) {
             switch model.block {
             case .breaths?:
                 if let breath = model.breath {
                     HeroDigits(text: "\(breath.number)", fill: look.digits, countsDown: false, dimmed: dimmed,
                                label: tr("Breath \(breath.number) of \(model.breathsPerRound)", "Atemzug \(breath.number) von \(model.breathsPerRound)"))
-                    caption("\(breath.phase.title) · \(breath.number)/\(model.breathsPerRound)")
+                    symbolCaption(breath.phase.symbol)
                 } else {
                     bigWord(model.line.isEmpty ? BreathPhase.inhale.title : model.line)
                 }
@@ -721,32 +780,38 @@ struct WatchRoutineView: View {
                     .contentShape(Rectangle())
                     // Eyes closed: a tap anywhere on the time ends the hold.
                     .onTapGesture { model.breathe() }
-                caption(tr("Hold – tap to breathe", "Halten – tippen zum Atmen"))
+                // Tap anywhere on the time to breathe again.
+                symbolCaption("hand.tap.fill")
             case .recovery?:
                 if let left = recoveryHoldLeft {
                     HeroDigits(text: "\(left)", fill: look.digits, dimmed: dimmed, label: "\(recoveryWord) \(left)")
+                    symbolCaption(recoveryPhase.symbol)
                 } else {
-                    bigWord(recoveryWord)
+                    // Breathe in, let go: the phase itself as the big sign.
+                    Image(systemName: recoveryPhase.symbol)
+                        .font(.system(size: 56, weight: .heavy, design: .rounded))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel(Text(verbatim: recoveryWord))
                 }
-                caption(recoveryWord)
             case .rest?:
                 HeroDigits(text: "\(Int((model.blockRemaining ?? 0).rounded(.up)))", fill: look.digits, dimmed: dimmed,
                            label: tr("Breathe normally", "Normal atmen"))
-                caption(tr("Breathe normally", "Normal atmen"))
+                symbolCaption("wind")
             case nil:
                 EmptyView()
             }
-            Text(verbatim: roundText)
-                .font(.caption2.monospacedDigit())
-                .opacity(0.8)
+            // The rounds as dots – no number beside the one above.
+            WatchRoundDots(current: round, total: model.rounds)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(verbatim: tr("Round \(round) of \(model.rounds)", "Runde \(round) von \(model.rounds)")))
     }
 
-    private func caption(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(.footnote.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+    private func symbolCaption(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.headline.weight(.bold))
+            .opacity(0.9)
+            .accessibilityHidden(true)
     }
 
     private func bigWord(_ text: String) -> some View {
@@ -759,12 +824,14 @@ struct WatchRoutineView: View {
     }
 
     /// Recovery: breathe in, hold (counting down), let go.
-    private var recoveryWord: String {
+    private var recoveryPhase: BreathPhase {
         let total = (model.blockRemaining ?? 0) + model.blockElapsed
-        if model.blockElapsed < WimHofPlan.recoveryBreath { return BreathPhase.inhale.title }
-        if model.blockElapsed < total - WimHofPlan.recoveryBreath { return BreathPhase.holdIn.title }
-        return BreathPhase.holdOut.title
+        if model.blockElapsed < WimHofPlan.recoveryBreath { return .inhale }
+        if model.blockElapsed < total - WimHofPlan.recoveryBreath { return .holdIn }
+        return .holdOut
     }
+
+    private var recoveryWord: String { recoveryPhase.title }
 
     private var recoveryHoldLeft: Int? {
         guard let remaining = model.blockRemaining else { return nil }
@@ -936,24 +1003,21 @@ struct WatchRoutineView: View {
             Button {
                 model.begin()
             } label: {
-                Label {
-                    Text(verbatim: tr("Start", "Starten"))
-                } icon: {
-                    Image(systemName: "play.fill")
-                }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+                Image(systemName: "play.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(.green)
             .handGestureShortcut(.primaryAction, isEnabled: doubleTapEnabled)
+            .accessibilityLabel(Text(verbatim: tr("Start", "Starten")))
         }
     }
 
     /// Timer quick choices (1 min / 2 min) – the one you picked last time stands out, and the double tap takes it.
     @ViewBuilder
     private func choiceButton(_ seconds: Int) -> some View {
-        let title = seconds % 60 == 0 ? tr("\(seconds / 60) min", "\(seconds / 60) Min.") : TimeCode.clock(Double(seconds))
+        let title = seconds % 60 == 0 ? "\(seconds / 60)′" : TimeCode.clock(Double(seconds))
         if seconds == model.preferredChoice {
             Button { model.begin(target: seconds) } label: {
                 Text(verbatim: title).font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
@@ -1000,11 +1064,19 @@ struct WatchRoutineView: View {
         let current = model.mode == .prayer ? model.partIndex + 1 : model.audioIndex + 1
         let count = model.mode == .prayer ? model.partCount : model.audioItems.count
         return HStack(spacing: 6) {
-            Text(verbatim: "\(min(current, count))/\(count)")
-                .font(.footnote.weight(.semibold).monospacedDigit())
-                .opacity(0.85)
-                .contentTransition(.numericText())
-                .accessibilityLabel(Text(verbatim: tr("Part \(min(current, count)) of \(count)", "Teil \(min(current, count)) von \(count)")))
+            // Where you are as dots (up to eight parts), the count beyond that.
+            Group {
+                if count <= 8 {
+                    WatchRoundDots(current: min(current, count), total: count)
+                } else {
+                    Text(verbatim: "\(min(current, count))/\(count)")
+                        .font(.footnote.weight(.semibold).monospacedDigit())
+                        .opacity(0.85)
+                        .contentTransition(.numericText())
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: tr("Part \(min(current, count)) of \(count)", "Teil \(min(current, count)) von \(count)")))
             Spacer(minLength: 0)
             Button { model.next() } label: {
                 Image(systemName: last ? "checkmark" : "forward.fill")
@@ -1030,17 +1102,23 @@ struct WatchRoutineView: View {
                 .font(.system(size: 40, weight: .bold))
                 .foregroundStyle(LinearGradient(colors: [.yellow, .orange, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
                 .accessibilityHidden(true)
-            Text(verbatim: tr("All steps done", "Alle Schritte geschafft"))
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
             if let last = model.results.last {
-                Text(verbatim: "\(last.title) · " + (last.isDone ? TimeCode.clock(last.seconds) : tr("skipped", "übersprungen")))
-                    .font(.caption2.monospacedDigit())
-                    .opacity(0.8)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                // The last step: its name, and its time or the skip symbol.
+                HStack(spacing: 4) {
+                    Text(verbatim: last.title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if last.isDone {
+                        Text(verbatim: TimeCode.clock(last.seconds)).monospacedDigit()
+                    } else {
+                        Image(systemName: "forward.end.fill")
+                    }
+                }
+                .font(.footnote.weight(.semibold))
+                .opacity(0.85)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: tr("All steps done. ", "Alle Schritte geschafft. ") + last.title + " "
+                                         + (last.isDone ? TimeCode.short(last.seconds) : tr("skipped", "übersprungen"))))
             }
             Spacer(minLength: 0)
             HStack(spacing: 6) {
@@ -1206,7 +1284,7 @@ struct WatchRoutineView: View {
         let result = i < model.results.count ? model.results[i] : nil
         // A step done before you went back to an earlier one shows what it had – it comes back with it.
         let earlier = result ?? model.parked[i]
-        let detail = earlier.map { $0.isDone && $0.seconds >= 1 ? TimeCode.clock($0.seconds) : "" } ?? TimeCode.minutes(step.estimatedSeconds)
+        let detail = earlier.map { $0.isDone && $0.seconds >= 1 ? TimeCode.clock($0.seconds) : "" } ?? WatchTime.minutes(step.estimatedSeconds)
         let row = WatchSequenceRow(symbol: step.symbol, number: i + 1, title: step.displayTitle,
                                    detail: detail.isEmpty ? nil : detail, dot: dot, canReturn: result != nil)
         if result != nil {

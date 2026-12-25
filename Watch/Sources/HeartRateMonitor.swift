@@ -146,3 +146,23 @@ extension HeartRateMonitor: HKLiveWorkoutBuilderDelegate {
         Task { @MainActor in self.record(bpm, at: date) }
     }
 }
+
+#if DEBUG
+extension HeartRateMonitor {
+    /// Screenshot runs: made-up readings (the simulator measures nothing) – a calm curve from `start` to `end` over
+    /// `seconds`, one every 5 seconds, with a bump at each of `peaks` (seconds, beats added).
+    func debugFill(seconds: TimeInterval, from start: Double, to end: Double, peaks: [(t: TimeInterval, bpm: Double)] = []) {
+        guard seconds > 0 else { return }
+        readings = stride(from: 0.0, through: seconds, by: 5).map { t in
+            let x = t / seconds
+            let eased = x * x * (3 - 2 * x)
+            var bpm = start + (end - start) * eased + 1.5 * sin(t / 23)
+            for peak in peaks {
+                let d = (t - peak.t) / 40
+                bpm += peak.bpm * exp(-d * d)
+            }
+            return HeartRateSample(t: t, bpm: bpm)
+        }
+    }
+}
+#endif

@@ -1,42 +1,57 @@
 import SwiftUI
-import Charts
 import MariaCore
 
-/// After the routine – the first screen says it all: the headline, time · steps · streak, the records you beat (plank
-/// and cold – a breath hold is a plain value, never a record); then how you feel, your numbers, the pulse with its top
-/// peaks and what research says about it (one line each, tap for the details). Done sits top right (double tap).
+/// After the routine, one number per page – swipe or turn the crown down: the time (with steps, streak and records as
+/// small symbols), then each number of the morning on its own page (cold, plank, breaths, the longest hold), the pulse
+/// from → to with its curve and top peaks, how you feel, and at the end what research says (tap for the details) and a
+/// note. Done sits top right (double tap) on every page.
 struct WatchRoutineSummary: View {
     let model: WatchRoutineModel
     let onClose: () -> Void
     @State private var note = ""
+    @State private var page = "time"
 
-    /// The numbers worth a tile (time, steps and streak are in the row at the top).
+    /// The numbers worth a page of their own (time, steps and streak are on the first page).
     private static let tileIDs = ["cold", "plank", "breaths", "hold"]
 
+    private var tiles: [RoutineFact] { model.hardFacts.filter { Self.tileIDs.contains($0.id) } }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                if let run = model.run {
-                    header(run)
-                    statsRow(run)
-                }
-                records
-                if model.hasLog {
-                    moodRow
-                }
-                factGrid
-                if let heartRate = model.heartRate {
-                    pulseCard(heartRate)
-                }
-                softFacts
-                if model.hasLog {
-                    TextField(tr("Add a note", "Notiz hinzufügen"), text: $note)
-                        .onSubmit { model.setNote(note) }
-                }
+        let background = WatchHues.gradient(WatchHues.finished)
+        return TabView(selection: $page) {
+            if let run = model.run {
+                timePage(run)
+                    .tag("time")
+                    .containerBackground(background, for: .tabView)
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 4)
+            ForEach(tiles) { fact in
+                factPage(fact)
+                    .tag("fact-\(fact.id)")
+                    .containerBackground(background, for: .tabView)
+            }
+            if let heartRate = model.heartRate {
+                WatchPulsePage(heartRate: heartRate, marks: topPeaks.map { HeartRateSample(t: $0.t, bpm: Double($0.bpm)) })
+                    .tag("pulse")
+                    .containerBackground(background, for: .tabView)
+            }
+            if model.hasLog {
+                WatchMoodPage(selected: model.moodAfter) { model.setMood($0) }
+                    .padding(.horizontal, 4)
+                    .tag("mood")
+                    .containerBackground(background, for: .tabView)
+            }
+            if model.hasLog || !model.rankedSoftFacts.isEmpty {
+                morePage
+                    .tag("more")
+                    .containerBackground(background, for: .tabView)
+            }
         }
+        .tabViewStyle(.verticalPage)
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .mariaDebugShowPage)) { note in
+            if let name = note.object as? String, name != "main" { page = name }
+        }
+        #endif
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -52,144 +67,79 @@ struct WatchRoutineSummary: View {
         }
     }
 
-    private func header(_ run: RoutineRun) -> some View {
+    // MARK: Pages
+
+    /// The time as the one number under the sun; steps, streak and records as small symbols below.
+    private func timePage(_ run: RoutineRun) -> some View {
         let complete = run.doneCount >= run.steps.count && !run.steps.isEmpty
-        return VStack(spacing: 2) {
-            Image(systemName: complete ? "sun.max.fill" : "sunrise.fill")
-                .font(.title3)
+        let records = tiles.filter { $0.id != "hold" && model.isRecord($0) }.count
+        let headline = RoutineReport.headline(run, isPrayer: model.routine.isPrayer, isIncantation: model.routine.isIncantation)
+        var label = "\(headline) \(TimeCode.short(run.seconds))"
+        if run.steps.count > 1 { label += tr(", \(run.doneCount) of \(run.steps.count) steps", ", \(run.doneCount) von \(run.steps.count) Schritten") }
+        if model.streak > 0 { label += ", " + (model.streak == 1 ? tr("1-day streak", "1 Tag in Folge") : tr("\(model.streak)-day streak", "\(model.streak) Tage in Folge")) }
+        if records > 0 { label += ", " + tr("new record", "neuer Rekord") }
+        return WatchMetric(symbol: complete ? "sun.max.fill" : "sunrise.fill", tint: .yellow, value: TimeCode.clock(run.seconds),
+                           label: label) {
+            HStack(spacing: 10) {
+                if run.steps.count > 1 {
+                    chip("checkmark.circle.fill", "\(run.doneCount)/\(run.steps.count)", tint: .green)
+                }
+                if model.streak > 0 {
+                    chip("flame.fill", "\(model.streak)", tint: .orange)
+                }
+                if records > 0 {
+                    chip("trophy.fill", records > 1 ? "\(records)" : "", tint: .yellow)
+                }
+            }
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private func chip(_ symbol: String, _ value: String, tint: Color) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            if !value.isEmpty {
+                Text(verbatim: value).monospacedDigit()
+            }
+        }
+        .font(.footnote.weight(.semibold))
+        .lineLimit(1)
+    }
+
+    /// One number of the morning: its symbol, the value, and below it a gold trophy with the gain on a new record,
+    /// the record to beat (faint), or a spark the first time. The longest breath hold is a plain value – never a record.
+    private func factPage(_ fact: RoutineFact) -> some View {
+        let isRecord = fact.id != "hold" && model.isRecord(fact)
+        let effect: RoutineEffect? = fact.id == "cold" ? .cold : fact.id == "plank" ? .plank : nil
+        let seconds: TimeInterval? = effect.flatMap { model.run?.done($0)?.seconds }
+        let previous: TimeInterval = effect == .cold ? model.bests.cold : effect == .plank ? model.bests.plank : 0
+        let label = fact.detail.isEmpty ? "\(fact.title) \(fact.value)" : "\(fact.title) \(fact.value), \(fact.detail)"
+        return WatchMetric(symbol: fact.symbol, tint: isRecord ? .yellow : .white, value: fact.value, label: label) {
+            if let seconds, isRecord {
+                HStack(spacing: 3) {
+                    Image(systemName: "trophy.fill")
+                    Text(verbatim: "+" + TimeCode.clock(max(0, seconds - previous)))
+                        .monospacedDigit()
+                }
+                .font(.footnote.weight(.bold))
                 .foregroundStyle(.yellow)
-                .accessibilityHidden(true)
-            Text(verbatim: RoutineReport.headline(run, isPrayer: model.routine.isPrayer, isIncantation: model.routine.isIncantation))
-                .font(.system(.headline, design: .rounded).weight(.bold))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.8)
-            Text(verbatim: model.routine.displayTitle)
-                .font(.caption2)
-                .opacity(0.75)
-                .lineLimit(1)
-        }
-    }
-
-    /// Time · steps · streak in one row.
-    private func statsRow(_ run: RoutineRun) -> some View {
-        HStack(spacing: 4) {
-            stat(TimeCode.clock(run.seconds), label: tr("Time", "Dauer"), symbol: "clock")
-            stat("\(run.doneCount)/\(run.steps.count)", label: tr("Steps", "Schritte"), symbol: "checkmark.circle")
-            // No flame with a 0.
-            if model.streak > 0 {
-                stat("\(model.streak)", label: tr("Streak", "Serie"), symbol: "flame.fill", tint: .orange)
-            }
-        }
-    }
-
-    private func stat(_ value: String, label: String, symbol: String, tint: Color = .white) -> some View {
-        VStack(spacing: 1) {
-            Text(verbatim: value)
-                .font(.headline.monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            HStack(spacing: 2) {
-                Image(systemName: symbol).foregroundStyle(tint)
-                Text(verbatim: label).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .font(.caption2)
-            .opacity(0.8)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.3)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(label) \(value)"))
-    }
-
-    /// The records beaten this morning – right on the first screen (never the breath hold).
-    @ViewBuilder
-    private var records: some View {
-        let beaten = model.hardFacts.filter { $0.id != "hold" && model.isRecord($0) }
-        if !beaten.isEmpty {
-            VStack(spacing: 4) {
-                ForEach(beaten) { fact in
-                    HStack(spacing: 4) {
-                        Image(systemName: "trophy.fill")
-                        Text(verbatim: tr("New record", "Neuer Rekord"))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Spacer(minLength: 2)
-                        Image(systemName: fact.symbol)
-                        Text(verbatim: fact.value)
-                            .monospacedDigit()
-                    }
+            } else if seconds != nil && previous > 0 {
+                HStack(spacing: 3) {
+                    Image(systemName: "trophy")
+                    Text(verbatim: TimeCode.clock(previous))
+                        .monospacedDigit()
+                }
+                .font(.footnote.weight(.semibold))
+                .opacity(0.7)
+            } else if seconds != nil {
+                // The first time: nothing to beat yet.
+                Image(systemName: "sparkles")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.yellow)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(.yellow.opacity(0.18)))
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: tr("New record: \(fact.title) \(fact.value)", "Neuer Rekord: \(fact.title) \(fact.value)")))
-                }
             }
         }
+        .padding(.horizontal, 6)
     }
-
-    // MARK: Numbers
-
-    @ViewBuilder
-    private var factGrid: some View {
-        let tiles = model.hardFacts.filter { Self.tileIDs.contains($0.id) }
-        if !tiles.isEmpty {
-            let rows = stride(from: 0, to: tiles.count, by: 2).map { Array(tiles[$0..<min($0 + 2, tiles.count)]) }
-            Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                ForEach(rows.indices, id: \.self) { r in
-                    GridRow {
-                        ForEach(rows[r]) { fact in
-                            factTile(fact)
-                        }
-                        if rows[r].count == 1 {
-                            Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// One number: its name, the value and how it compares (the record itself is in the row above).
-    private func factTile(_ fact: RoutineFact) -> some View {
-        // The longest breath hold is shown as a plain value – no trophy, no gold.
-        let isRecord = fact.id != "hold" && model.isRecord(fact)
-        return VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 3) {
-                Image(systemName: fact.symbol)
-                Text(verbatim: fact.title)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .font(.caption2)
-            .opacity(0.8)
-            Text(verbatim: fact.value)
-                .font(.system(.headline, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            if !fact.detail.isEmpty {
-                HStack(spacing: 2) {
-                    if isRecord { Image(systemName: "trophy.fill") }
-                    Text(verbatim: fact.detail)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .font(.caption2.weight(isRecord ? .semibold : .regular))
-                .foregroundStyle(isRecord ? Color.yellow : Color.white.opacity(0.7))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(6)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.black.opacity(0.3)))
-        .accessibilityElement(children: .combine)
-    }
-
-    // MARK: Pulse
 
     /// The three highest peaks, in the order they happened.
     private var topPeaks: [RoutinePeak] {
@@ -197,126 +147,56 @@ struct WatchRoutineSummary: View {
         return model.peaks.filter { top.contains($0.id) }
     }
 
-    private func pulseCard(_ heartRate: HeartRateSummary) -> some View {
-        let peaks = topPeaks
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Image(systemName: "heart.fill").foregroundStyle(.red).font(.footnote)
-                Text(verbatim: "\(heartRate.start) → \(heartRate.high) → \(heartRate.end)")
-                    .font(.system(.headline, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            Text(verbatim: tr("Average \(heartRate.average) · \(heartRate.low)–\(heartRate.high) bpm",
-                              "Ø \(heartRate.average) · \(heartRate.low)–\(heartRate.high) S/min"))
-                .font(.caption2)
-                .opacity(0.8)
-            if heartRate.samples.count >= 2 {
-                Chart {
-                    ForEach(Array(heartRate.samples.enumerated()), id: \.offset) { _, sample in
-                        LineMark(x: .value("t", sample.t), y: .value("bpm", sample.bpm))
-                            .interpolationMethod(.catmullRom)
-                            .foregroundStyle(.red)
-                    }
-                    ForEach(peaks) { peak in
-                        PointMark(x: .value("t", peak.t), y: .value("bpm", Double(peak.bpm)))
-                            .symbolSize(22)
-                            .foregroundStyle(.white)
-                    }
-                }
-                .chartXAxis(.hidden)
-                .chartYAxis(.hidden)
-                .chartYScale(domain: Double(heartRate.low - 4)...Double(max(heartRate.high, peaks.map(\.bpm).max() ?? 0) + 4))
-                .frame(height: 54)
-                .accessibilityLabel(Text(verbatim: tr("Heart rate curve", "Pulskurve")))
-            }
-            // The top peaks, by step.
-            ForEach(peaks) { peak in
-                HStack(spacing: 4) {
-                    Image(systemName: peak.symbol)
-                        .frame(width: 16)
-                    Text(verbatim: peak.title)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 2)
-                    Text(verbatim: "↑\(peak.bpm)")
-                        .monospacedDigit()
-                        .fontWeight(.semibold)
-                }
-                .font(.caption2)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: tr("\(peak.title): up to \(peak.bpm)", "\(peak.title): bis \(peak.bpm)")))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.3)))
-    }
-
     // MARK: What it did
 
-    /// One line per effect – the studies and your numbers one tap away.
-    @ViewBuilder
-    private var softFacts: some View {
-        let facts = model.rankedSoftFacts
-        if !facts.isEmpty {
+    /// What research says, one line per effect – the studies and your numbers one tap away – and a note.
+    private var morePage: some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: tr("Research", "Forschung"))
-                    .font(.footnote.weight(.semibold))
-                    .opacity(0.8)
-                ForEach(facts) { fact in
-                    NavigationLink {
-                        WatchFactDetail(fact: fact)
-                    } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Image(systemName: fact.symbol)
-                                .font(.caption)
-                                .foregroundStyle(.yellow)
-                                .frame(width: 16)
-                            Text(verbatim: fact.title)
-                                .font(.footnote)
-                                .multilineTextAlignment(.leading)
-                                .lineLimit(3)
-                            Spacer(minLength: 2)
-                            Image(systemName: "chevron.forward")
-                                .font(.caption2.weight(.semibold))
-                                .opacity(0.5)
+                let facts = model.rankedSoftFacts
+                if !facts.isEmpty {
+                    Image(systemName: "book.fill")
+                        .font(.footnote.weight(.semibold))
+                        .opacity(0.8)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(Text(verbatim: tr("Research", "Forschung")))
+                    ForEach(facts) { fact in
+                        NavigationLink {
+                            WatchFactDetail(fact: fact)
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Image(systemName: fact.symbol)
+                                    .font(.caption)
+                                    .foregroundStyle(.yellow)
+                                    .frame(width: 16)
+                                Text(verbatim: fact.title)
+                                    .font(.footnote)
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(3)
+                                Spacer(minLength: 2)
+                                Image(systemName: "chevron.forward")
+                                    .font(.caption2.weight(.semibold))
+                                    .opacity(0.5)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.3)))
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(8)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.3)))
-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                }
+                if model.hasLog {
+                    // A pencil as the placeholder – VoiceOver reads the words.
+                    TextField(text: $note, prompt: Text(Image(systemName: "square.and.pencil"))) {
+                        Text(verbatim: tr("Add a note", "Notiz hinzufügen"))
+                    }
+                    .onSubmit { model.setNote(note) }
+                    .padding(.top, 4)
                 }
             }
-        }
-    }
-
-    // MARK: Mood
-
-    private var moodRow: some View {
-        VStack(spacing: 4) {
-            Text(verbatim: tr("How do you feel?", "Wie fühlst du dich?")).font(.caption2).opacity(0.8)
-            HStack(spacing: 4) {
-                ForEach(Mood.allCases) { mood in
-                    Button {
-                        model.setMood(mood.rawValue)
-                    } label: {
-                        // The whole cell is the button – five icons alone were too small to hit on 40 mm.
-                        Image(systemName: mood.symbol)
-                            .font(.title3)
-                            .symbolVariant(model.moodAfter == mood.rawValue ? .fill : .none)
-                            .foregroundStyle(model.moodAfter == mood.rawValue ? mood.color : .white.opacity(0.7))
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(verbatim: mood.title))
-                    .accessibilityAddTraits(model.moodAfter == mood.rawValue ? .isSelected : [])
-                }
-            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
         }
     }
 }

@@ -3,8 +3,9 @@ import WatchKit
 import MariaCore
 
 /// The pages of a run on the wrist, laid out like the Workout app: controls on the left, the run itself in the
-/// middle (where every run starts), what comes next on the right.
-enum WatchRunPage: Hashable { case controls, main, upNext }
+/// middle (where every run starts), then one number per page to the right – the time left, the pulse – and what
+/// comes next.
+enum WatchRunPage: Hashable { case controls, main, time, pulse, upNext }
 
 /// The colours of the routine's moments – shared by the run's backdrop and the home screen's cards, so a prayer
 /// looks the same before and while it runs.
@@ -95,7 +96,7 @@ struct PausedBadge: View {
     }
 }
 
-/// One control on a run's controls page: a big tinted pill with its symbol and the word below – like the Workout app.
+/// One control on a run's controls page: a big tinted pill with its symbol – like the Workout app, without the words.
 struct WatchRunControl: View {
     let title: String
     let symbol: String
@@ -105,20 +106,15 @@ struct WatchRunControl: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: symbol)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 46)
-                    .background(Capsule().fill(tint.opacity(0.22)))
-                Text(verbatim: title)
-                    .font(.caption2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .contentShape(Rectangle())
-            .opacity(isEnabled ? 1 : 0.35)
+            // The symbol alone in its colour – the word is for VoiceOver.
+            Image(systemName: symbol)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(Capsule().fill(tint.opacity(0.22)))
+                .contentShape(Capsule())
+                .opacity(isEnabled ? 1 : 0.35)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -184,9 +180,6 @@ struct WatchVolumeRow: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            Text(verbatim: tr("Volume", "Lautstärke"))
-                .font(.caption2)
-                .opacity(0.8)
             HStack(spacing: 6) {
                 stepButton(-0.1, symbol: "speaker.wave.1.fill")
                 GeometryReader { geo in
@@ -288,25 +281,15 @@ struct GoalRing<Center: View>: View {
     }
 }
 
-/// Symbol and word – or just the symbol when the word doesn't fit (three buttons side by side on 40 / 41 mm).
-/// VoiceOver always reads the word.
+/// A button's symbol alone – the symbols say it on the wrist; VoiceOver reads the word.
 struct FittingLabel: View {
     let title: String
     let symbol: String
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Label {
-                Text(verbatim: title)
-            } icon: {
-                Image(systemName: symbol)
-            }
-            .lineLimit(1)
-            .fixedSize()
-            Image(systemName: symbol)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: title))
+        Image(systemName: symbol)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: title))
     }
 }
 

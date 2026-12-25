@@ -10,7 +10,9 @@ struct WatchBreathePicker: View {
                 NavigationLink(value: WatchRoute.setup(preset.id)) {
                     VStack(alignment: .leading) {
                         Label(preset.name, systemImage: preset.symbol)
-                        Text(preset.pattern.summary).font(.caption2).foregroundStyle(.secondary)
+                        BreathRhythmRow(pattern: preset.pattern, compact: true)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -19,8 +21,9 @@ struct WatchBreathePicker: View {
     }
 }
 
-/// Minutes with the crown or − / +, then Start (always in view, double tap works too): no intro – a 3-second
-/// countdown and straight into the first inhale.
+/// Two pages, one number each: the minutes (crown or − / +) with Start below – always in view, double tap works too –
+/// and, one swipe down, the rhythm as symbols (↑4 ⏸7 ↓8) with the breaths it makes. No intro: a 3-second countdown
+/// and straight into the first inhale.
 struct WatchBreatheSetup: View {
     static let everyCycleKey = "watch.breathe.everyCycle"
 
@@ -30,6 +33,7 @@ struct WatchBreatheSetup: View {
     let preset: NamedBreathPattern
     let onStart: (PracticeSpec) -> Void
     @State private var minutes = 5.0
+    @State private var page = 0
     @FocusState private var crownOnMinutes: Bool
     @AppStorage(WatchBreatheSetup.everyCycleKey) private var everyCycle = true
     @AppStorage(WatchSound.enabledKey) private var soundOn = true
@@ -63,72 +67,20 @@ struct WatchBreatheSetup: View {
     }
 
     var body: some View {
-        VStack(spacing: 2) {
-            HStack(spacing: 4) {
-                Button { setMinutes(Int(minutes) - 1) } label: { Image(systemName: "minus").font(.headline) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .frame(width: 38, height: 38)
-                    .disabled(minutes <= 1)
-                    .accessibilityLabel(Text(verbatim: tr("One minute less", "Eine Minute weniger")))
-                // The crown turns the number (tap it if the crown has moved on).
-                Text(verbatim: "\(Int(minutes))")
-                    .font(.system(size: 52, weight: .light, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .contentTransition(.numericText())
-                    .frame(minWidth: 60)
-                    .padding(.horizontal, 2)
-                    .background(RoundedRectangle(cornerRadius: 12).strokeBorder(crownOnMinutes ? Color.green : Color.clear, lineWidth: 1.5))
-                    .focusable()
-                    .focused($crownOnMinutes)
-                    .digitalCrownRotation($minutes, from: 1, through: 30, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-                    .onTapGesture { crownOnMinutes = true }
-                    .accessibilityLabel(Text(verbatim: tr("\(Int(minutes)) minutes", "\(Int(minutes)) Minuten")))
-                    .accessibilityAdjustableAction { direction in
-                        switch direction {
-                        case .increment: setMinutes(Int(minutes) + 1)
-                        case .decrement: setMinutes(Int(minutes) - 1)
-                        @unknown default: break
-                        }
-                    }
-                Button { setMinutes(Int(minutes) + 1) } label: { Image(systemName: "plus").font(.headline) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .frame(width: 38, height: 38)
-                    .disabled(minutes >= 30)
-                    .accessibilityLabel(Text(verbatim: tr("One minute more", "Eine Minute mehr")))
-            }
-            Text(verbatim: tr("min · \(cycles) breaths", "Min. · \(cycles) Atemzüge"))
-                .font(.caption2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(preset.pattern.summary)
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+        TabView(selection: $page) {
+            minutesPage
+                .tag(0)
+                .containerBackground(WatchHues.gradient(WatchHues.palette(.ocean)), for: .tabView)
+            rhythmPage
+                .tag(1)
+                .containerBackground(WatchHues.gradient(WatchHues.palette(.ocean)), for: .tabView)
         }
-        .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                UserDefaults.standard.set(Int(minutes), forKey: Self.minutesKey(preset))
-                onStart(Self.spec(for: preset, cycles: cycles))
-            } label: {
-                Label {
-                    Text(verbatim: tr("Start", "Starten"))
-                } icon: {
-                    Image(systemName: "play.fill")
-                }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .tint(Palette.ocean.tint)
-            .handGestureShortcut(.primaryAction)
+        .tabViewStyle(.verticalPage)
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .mariaDebugShowPage)) { note in
+            if (note.object as? String) == "rhythm" { page = 1 }
         }
+        #endif
         .containerBackground(WatchHues.gradient(WatchHues.palette(.ocean)), for: .navigation)
         .navigationTitle(preset.name)
         .toolbar {
@@ -150,6 +102,94 @@ struct WatchBreatheSetup: View {
             minutes = Double(Self.savedMinutes(for: preset))
             crownOnMinutes = true
         }
+        // Back on the minutes, the crown turns them again.
+        .onChange(of: page) { _, newPage in crownOnMinutes = newPage == 0 }
+    }
+
+    /// The minutes – the one number – between − and +, a timer above it instead of a unit; Start below.
+    private var minutesPage: some View {
+        VStack(spacing: 2) {
+            Image(systemName: "timer")
+                .font(.title3.weight(.semibold))
+                .opacity(0.85)
+                .accessibilityHidden(true)
+            HStack(spacing: 4) {
+                Button { setMinutes(Int(minutes) - 1) } label: { Image(systemName: "minus").font(.headline) }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .frame(width: 38, height: 38)
+                    .disabled(minutes <= 1)
+                    .accessibilityLabel(Text(verbatim: tr("One minute less", "Eine Minute weniger")))
+                // The crown turns the number (tap it if the crown has moved on).
+                Text(verbatim: "\(Int(minutes))")
+                    .font(.system(size: 60, weight: .light, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .contentTransition(.numericText())
+                    .frame(minWidth: 64)
+                    .padding(.horizontal, 2)
+                    .background(RoundedRectangle(cornerRadius: 12).strokeBorder(crownOnMinutes ? Color.green : Color.clear, lineWidth: 1.5))
+                    .focusable()
+                    .focused($crownOnMinutes)
+                    .digitalCrownRotation($minutes, from: 1, through: 30, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                    .onTapGesture { crownOnMinutes = true }
+                    .accessibilityLabel(Text(verbatim: tr("\(Int(minutes)) minutes, \(cycles) breaths", "\(Int(minutes)) Minuten, \(cycles) Atemzüge")))
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: setMinutes(Int(minutes) + 1)
+                        case .decrement: setMinutes(Int(minutes) - 1)
+                        @unknown default: break
+                        }
+                    }
+                Button { setMinutes(Int(minutes) + 1) } label: { Image(systemName: "plus").font(.headline) }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.circle)
+                    .frame(width: 38, height: 38)
+                    .disabled(minutes >= 30)
+                    .accessibilityLabel(Text(verbatim: tr("One minute more", "Eine Minute mehr")))
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom) { startButton(onPage: 0) }
+    }
+
+    /// The rhythm as symbols and seconds, and the breaths the minutes make (wind × 30).
+    private var rhythmPage: some View {
+        VStack(spacing: 8) {
+            BreathRhythmRow(pattern: preset.pattern)
+            HStack(spacing: 4) {
+                Image(systemName: "wind")
+                Text(verbatim: "× \(cycles)")
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+            }
+            .font(.footnote.weight(.semibold))
+            .opacity(0.85)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: tr("\(cycles) breaths", "\(cycles) Atemzüge")))
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .bottom) { startButton(onPage: 1) }
+    }
+
+    /// Start on both pages – the double tap only on the one on screen.
+    private func startButton(onPage index: Int) -> some View {
+        Button {
+            UserDefaults.standard.set(Int(minutes), forKey: Self.minutesKey(preset))
+            onStart(Self.spec(for: preset, cycles: cycles))
+        } label: {
+            Image(systemName: "play.fill")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Palette.ocean.tint)
+        .handGestureShortcut(.primaryAction, isEnabled: page == index)
+        .accessibilityLabel(Text(verbatim: tr("Start", "Starten")))
+        .accessibilityHint(Text(verbatim: tr("\(Int(minutes)) minutes", "\(Int(minutes)) Minuten")))
     }
 
     /// Only the breathing itself – no intro, no closing words; a bowl marks the end.
@@ -261,7 +301,7 @@ struct WatchLibraryView: View {
                                 Image(systemName: spec.symbol).foregroundStyle(spec.palette.tint)
                                 VStack(alignment: .leading) {
                                     Text(spec.title).lineLimit(2)
-                                    Text(TimeCode.minutes(spec.duration)).font(.caption2).foregroundStyle(.secondary)
+                                    Text(verbatim: WatchTime.minutes(spec.duration)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                                 }
                             }
                         }

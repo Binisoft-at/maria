@@ -47,11 +47,6 @@ struct WatchNowCard: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: eyebrow.uppercased())
-                .font(.caption2.weight(.semibold))
-                .opacity(0.75)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
             HStack(spacing: 8) {
                 Image(systemName: symbol)
                     .font(.title3.weight(.semibold))
@@ -64,30 +59,29 @@ struct WatchNowCard: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.75)
             }
-            HStack(spacing: 6) {
-                Text(verbatim: detail)
-                    .font(.footnote)
-                    .opacity(0.85)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+            HStack(spacing: 10) {
+                detailRow
                 Spacer(minLength: 0)
                 if streak > 0 {
                     StreakChip(days: streak)
                 }
             }
+            .font(.footnote.weight(.semibold))
+            .opacity(0.9)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(verbatim: eyebrow + ", " + detail))
             Spacer(minLength: 0)
             Button(action: start) {
-                Label {
-                    Text(verbatim: tr("Start", "Starten"))
-                } icon: {
-                    Image(systemName: "play.fill")
-                }
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+                Image(systemName: "play.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(buttonTint)
             .handGestureShortcut(.primaryAction, isEnabled: isFront)
+            .accessibilityLabel(Text(verbatim: tr("Start", "Starten")))
             .accessibilityHint(Text(verbatim: tr("Starts \(title)", "Startet \(title)")))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -97,11 +91,6 @@ struct WatchNowCard: View {
     /// the words) – a big ring on its own line pushed the button off the 40 mm screen.
     private var allDone: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: tr("DONE FOR TODAY", "FÜR HEUTE ERLEDIGT"))
-                .font(.caption2.weight(.semibold))
-                .opacity(0.75)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
             HStack(spacing: 8) {
                 GoalRing(fraction: 1, lineWidth: 4, tint: .green) {
                     Image(systemName: "checkmark")
@@ -115,21 +104,24 @@ struct WatchNowCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
-            Text(verbatim: tr("\(Int(snapshot.todaySeconds / 60)) of \(goal) min today", "\(Int(snapshot.todaySeconds / 60)) von \(goal) Min. heute"))
-                .font(.footnote)
-                .opacity(0.85)
+            // Today's minutes as the one number.
+            Text(verbatim: "\(Int(snapshot.todaySeconds / 60))′")
+                .font(.system(size: 40, weight: .semibold, design: .rounded).monospacedDigit())
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text(verbatim: tr("\(Int(snapshot.todaySeconds / 60)) of \(goal) minutes today",
+                                                      "\(Int(snapshot.todaySeconds / 60)) von \(goal) Minuten heute")))
             Spacer(minLength: 0)
             Button(action: breatheShort) {
-                Label {
-                    Text(verbatim: tr("Breathe 3 min", "3 Min. atmen"))
-                } icon: {
+                HStack(spacing: 4) {
                     Image(systemName: "wind")
+                    Text(verbatim: "3′")
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glass)
+            .accessibilityLabel(Text(verbatim: tr("Breathe 3 min", "3 Min. atmen")))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -163,6 +155,36 @@ struct WatchNowCard: View {
             return "\(preset.name) · \(WatchBreatheSetup.savedMinutes(for: preset)) \(tr("min", "Min."))"
         case .allDone:
             return ""
+        }
+    }
+
+    /// The card's numbers as symbols: steps and minutes – the breathing's name stays a word.
+    @ViewBuilder
+    private var detailRow: some View {
+        switch pick {
+        case .routine(let routine):
+            let minutes = max(1, Int((routine.estimatedSeconds / 60).rounded()))
+            if routine.activeSteps.count > 1 {
+                HStack(spacing: 2) {
+                    Image(systemName: "list.bullet")
+                    Text(verbatim: "\(routine.activeSteps.count)").monospacedDigit()
+                }
+            }
+            minutesChip(minutes)
+        case .prayer(let routine), .incantation(let routine):
+            minutesChip(max(1, Int((routine.estimatedSeconds / 60).rounded())))
+        case .breathe(let preset):
+            Text(verbatim: preset.name)
+            minutesChip(WatchBreatheSetup.savedMinutes(for: preset))
+        case .allDone:
+            EmptyView()
+        }
+    }
+
+    private func minutesChip(_ minutes: Int) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: "timer")
+            Text(verbatim: "\(minutes)′").monospacedDigit()
         }
     }
 
@@ -240,26 +262,32 @@ struct WatchBreatheCard: View {
                                 StreakChip(days: streak, tint: .cyan)
                             }
                         }
-                        Text(verbatim: "\(preset.name) · \(minutes) \(tr("min", "Min."))")
-                            .font(.footnote)
-                            .opacity(0.85)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.75)
+                        HStack(spacing: 6) {
+                            Text(verbatim: preset.name)
+                                .lineLimit(1)
+                            HStack(spacing: 2) {
+                                Image(systemName: "timer")
+                                Text(verbatim: "\(minutes)′").monospacedDigit()
+                            }
+                            .fixedSize()
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .opacity(0.85)
+                        .minimumScaleFactor(0.75)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: tr("\(preset.name), \(minutes) minutes", "\(preset.name), \(minutes) Minuten")))
                     }
                 }
                 Spacer(minLength: 0)
                 Button(action: start) {
-                    Label {
-                        Text(verbatim: tr("Start", "Starten"))
-                    } icon: {
-                        Image(systemName: "play.fill")
-                    }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
+                    Image(systemName: "play.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Palette.ocean.tint)
                 .handGestureShortcut(.primaryAction, isEnabled: isFront)
+                .accessibilityLabel(Text(verbatim: tr("Start", "Starten")))
                 .accessibilityHint(Text(verbatim: tr("Starts \(preset.name) for \(minutes) minutes", "Startet \(preset.name) für \(minutes) Minuten")))
                 HStack(spacing: 6) {
                     smallButton(tr("Adjust", "Anpassen"), symbol: "slider.horizontal.3", action: adjust)
@@ -364,9 +392,10 @@ struct WatchPrayersPage: View {
                 Text(verbatim: prayer.displayTitle)
                     .font(.headline)
                     .lineLimit(1)
-                Text(verbatim: TimeCode.minutes(prayer.estimatedSeconds))
-                    .font(.caption2)
+                Text(verbatim: WatchTime.minutes(prayer.estimatedSeconds))
+                    .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
+                    .accessibilityLabel(Text(verbatim: TimeCode.minutes(prayer.estimatedSeconds)))
             }
         }
         .accessibilityElement(children: .combine)
@@ -381,7 +410,7 @@ struct WatchPrayersPage: View {
         } else if !ready {
             caption = tr("Coming from your iPhone …", "Kommt vom iPhone …")
         } else {
-            caption = TimeCode.minutes(incantation.estimatedSeconds)
+            caption = WatchTime.minutes(incantation.estimatedSeconds)
         }
         return HStack(spacing: 8) {
             Image(systemName: done ? "checkmark.circle.fill" : (ready ? "megaphone.fill" : "iphone.and.arrow.forward"))
@@ -640,8 +669,8 @@ struct WatchTodayPage: View {
                     ForEach(recent) { log in
                         VStack(alignment: .leading) {
                             Text(log.title).font(.footnote).lineLimit(1)
-                            Text("\(TimeCode.minutes(log.durationSeconds)) · \(log.startedAt.formatted(.relative(presentation: .named)))")
-                                .font(.caption2).foregroundStyle(.secondary)
+                            Text("\(WatchTime.minutes(log.durationSeconds)) · \(log.startedAt.formatted(.relative(presentation: .named)))")
+                                .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -678,21 +707,19 @@ struct TodayRing: View {
         let minutes = Int(seconds / 60)
         VStack(spacing: 4) {
             GoalRing(fraction: fraction, lineWidth: 8, track: Palette.stillwater.middle.opacity(0.35), tint: Palette.stillwater.bottom) {
-                VStack(spacing: 0) {
-                    Text(verbatim: "\(minutes)")
-                        .font(.title2.weight(.semibold).monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(verbatim: tr("min", "Min."))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+                Text(verbatim: "\(minutes)′")
+                    .font(.title2.weight(.semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
             .frame(width: 76, height: 76)
-            Text("of \(goalMinutes) min today")
-                .font(.footnote)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+            HStack(spacing: 3) {
+                Image(systemName: "target")
+                Text(verbatim: "\(goalMinutes)′").monospacedDigit()
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: streak > 0

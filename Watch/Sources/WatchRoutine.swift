@@ -75,6 +75,8 @@ final class WatchRoutineModel: Identifiable {
     private(set) var line = ""
     /// The latest pulse while measuring.
     private(set) var pulse: Int?
+    /// The first pulse of this run – the pulse page shows how far it has come since.
+    private(set) var firstPulse: Int?
     private(set) var isWaterLocked = false
     /// One per finished step, in order.
     private(set) var results: [RoutineStepResult] = []
@@ -412,7 +414,11 @@ final class WatchRoutineModel: Identifiable {
         WatchRunState.began(id, routineID: routine.id)
         // Measuring the pulse runs a workout session, which keeps the routine going with the wrist down (and allows
         // the water lock); without it the mindfulness runtime session does that.
-        heart.onReading = { [weak self] bpm in self?.pulse = bpm }
+        heart.onReading = { [weak self] bpm in
+            guard let self else { return }
+            if self.firstPulse == nil { self.firstPulse = bpm }
+            self.pulse = bpm
+        }
         // The workout session failed or was ended by the system: keep running with the runtime session instead.
         heart.onFailure = { [weak self] in
             guard let self, !self.isFinished else { return }
@@ -1488,7 +1494,22 @@ extension WatchRoutineModel {
                                      holds: step.kind == .breathing ? [64, 81, 97] : [])
         }
         index = steps.count
+        // The simulator measures nothing: a made-up curve that climbs in the plank and the cold and settles after.
+        let peaks: [(t: TimeInterval, bpm: Double)] = results.compactMap { result in
+            switch result.effect {
+            case .plank: return (result.start + result.seconds * 0.8, 38)
+            case .cold: return (result.start + result.seconds * 0.4, 30)
+            default: return nil
+            }
+        }
+        heart.debugFill(seconds: total, from: 68, to: 61, peaks: peaks)
         finishRoutine(endedEarly: false)
+    }
+
+    /// Screenshot mode: a pulse while it runs (the pulse page).
+    func debugPulse(first: Int, now: Int) {
+        firstPulse = first
+        pulse = now
     }
 }
 #endif

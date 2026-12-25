@@ -5,7 +5,8 @@ import MariaCore
 
 /// Debug-only hooks for `scripts/ci/watch-screenshots.sh`: `-MariaScreenshot <screen>` opens a watch screen,
 /// `-MariaDemoData` fills the journal, the routine and the prayer list with made-up sample data, `-MariaHour <h>`
-/// sets the hour the home screen picks for and `-MariaDimmed YES` shows the screen as in Always-On.
+/// sets the hour the home screen picks for, `-MariaDimmed YES` shows the screen as in Always-On and `-MariaPage <name>`
+/// turns a run, the breathing setup or a summary to one of its pages (time, pulse, mood, more, rhythm, fact-cold …).
 /// Never part of TestFlight builds.
 extension Notification.Name {
     /// Screenshot runs: the running routine shows its "End the routine?" question.
@@ -21,6 +22,8 @@ extension WatchRunPage {
         switch name {
         case "controls": return .controls
         case "upNext": return .upNext
+        case "time": return .time
+        case "pulse": return .pulse
         default: return .main
         }
     }
@@ -35,6 +38,9 @@ enum WatchScreenshotMode {
 
     /// Always-On: the wrist is down.
     static var dimmed: Bool { UserDefaults.standard.bool(forKey: "MariaDimmed") }
+
+    /// The page a shot turns to, if any.
+    static var page: String? { UserDefaults.standard.string(forKey: "MariaPage") }
 }
 
 /// The screen a screenshot run asked for, in place of the normal root.
@@ -121,11 +127,16 @@ struct WatchScreenshotView: View {
         switch screen {
         case "session":
             if let spec = WatchLibrary.builtIn("ultra-rest-short") {
-                session = WatchSessionModel(spec: spec, practice: nil, context: context)
+                let model = WatchSessionModel(spec: spec, practice: nil, context: context)
+                session = model
+                // The simulator measures nothing: a pulse that has settled a little (the pulse page).
+                model.debugPulse(first: 74, now: 66)
             }
         case "session-breath":
             let spec = WatchBreatheSetup.spec(for: BreathPattern.presets[0], cycles: 6)
-            session = WatchSessionModel(spec: spec, practice: nil, context: context, cueCycles: Int.max)
+            let model = WatchSessionModel(spec: spec, practice: nil, context: context, cueCycles: Int.max)
+            session = model
+            model.debugPulse(first: 74, now: 66)
         case "session-controls":
             if let spec = WatchLibrary.builtIn("ultra-rest-short") {
                 session = WatchSessionModel(spec: spec, practice: nil, context: context)
@@ -145,7 +156,9 @@ struct WatchScreenshotView: View {
             routine = model
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             switch screen {
-            case "routine-plank": model.debugJump(to: "plank", running: true, elapsed: 95)
+            case "routine-plank":
+                model.debugJump(to: "plank", running: true, elapsed: 95)
+                model.debugPulse(first: 64, now: 92)
             case "routine-wimhof": model.debugJump(to: "breathing", running: false)
             case "routine-prayer": model.debugJump(to: "prayer", running: true, elapsed: 4)
             case "routine-check": model.debugJump(to: "water", running: true, elapsed: 7)
@@ -208,6 +221,10 @@ struct WatchScreenshotView: View {
             }
         default:
             break
+        }
+        if let page = WatchScreenshotMode.page {
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            NotificationCenter.default.post(name: .mariaDebugShowPage, object: page)
         }
         try? await Task.sleep(nanoseconds: 1_000_000_000)
         ScreenshotDemo.signalReady(screen)
