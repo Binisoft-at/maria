@@ -209,7 +209,7 @@ enum RoutineGlowRenderer {
     /// The frame's glow layers, from wide and faint inside to narrow and bright at the edge.
     private static let layers: [(share: Double, opacity: Double)] = [(1, 0.14), (0.68, 0.2), (0.42, 0.3), (0.22, 0.5)]
     /// How much of the light the part of the frame still to come keeps.
-    private static let trackShare = 0.28
+    private static let trackShare = 0.2
 
     static func draw(_ context: inout GraphicsContext, size: CGSize, glow: RoutineGlow, colors: [Color], now: Date?, quiet: Bool) {
         guard size.width > 20, size.height > 20, let first = colors.first else { return }
