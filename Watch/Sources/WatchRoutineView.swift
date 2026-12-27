@@ -4,8 +4,9 @@ import MariaCore
 
 /// The routine on the wrist. The middle page belongs to the step alone – the time as large as the screen allows, the
 /// step's words, and the one button it needs (double tap presses it) – readable at a glance, usable with wet hands.
-/// The motion lives in the frame (`RoutineStage`): light around the display's edge moving inward with the progress,
-/// the breath and the last seconds; nothing pulses in the middle. Pause, back, skip and end are one swipe to the right
+/// The frame (`RoutineStage`) is the step's clock: light around the display's edge that fills from 12 o'clock towards
+/// the step's goal or the time it is expected to take – and swells with the breath and in the last seconds; nothing
+/// pulses in the middle. Pause, back, skip and end are one swipe to the right
 /// away (with Maria's volume), the whole sequence one swipe to the left – a finished step there is one tap from coming
 /// back. There is no close button: a run ends on the controls page, and only after a second question.
 struct WatchRoutineView: View {
@@ -165,15 +166,13 @@ struct WatchRoutineView: View {
         case .running:
             g.isCalm = model.isPaused
             g.isFrozen = model.isPaused
+            // The frame is the step's clock: full at its goal or at the time it is expected to take.
+            g.measure = model.timeMeasure
+            g.anchor = model.ringAnchor
+            g.elapsed = model.ringElapsed
             switch model.mode {
             case .timer, .challenge:
-                if model.target > 0 && !model.isOvertime {
-                    g.showsProgress = true
-                    g.progress = model.progress
-                    g.progressLength = Double(model.target)
-                    g.progressStart = model.runAnchor
-                    g.finalUntil = model.goalDate
-                }
+                if model.target > 0 && !model.isOvertime { g.finalUntil = model.goalDate }
                 if model.mode == .challenge && model.isOvertime { g.heat = max(0.25, model.stage.fire) }
             case .breathing:
                 if let plan = model.plan, let block = model.block {

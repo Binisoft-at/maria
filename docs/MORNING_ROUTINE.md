@@ -30,6 +30,14 @@ Arten (Abhaken, Timer, Challenge, Wim-Hof-Atmung, Gebet, Audio & Affirmationen).
   atmet bei Wim Hof mit (ein = nach innen, aus = zurück), flackert in den letzten 10 Sekunden einmal pro Sekunde
   und dreht seine Farben, solange die Routine läuft (in der Pause steht es). Mit „Bewegung reduzieren“: ein ruhiger
   Verlauf, der den Fortschritt trotzdem zeigt.
+- **Auf der Watch ist der farbige Rahmen die Uhr des Schritts** (`RoutineTimeRing` in MariaCore, getestet;
+  gezeichnet in `Watch/Sources/WatchRoutineStage.swift`): er füllt sich ab 12 Uhr im Uhrzeigersinn, der Rest bleibt
+  schwach. Voll ist er beim **Soll** (Ziel von Kaltdusche/Plank – Kerbe bei 12 Uhr, danach eine zweite Runde in
+  Weißgold, der Rekord als goldener Punkt, bis du ihn überholst) bzw. bei der **erwarteten Zeit** (Median deiner
+  letzten 7 Läufe dieses Schritts auf der Uhr, sonst die Schätzung; Gebet und Incantations Teil für Teil nach ihrer
+  Länge – der Ring springt mit, wenn du früher weitergehst, und wartet am Ende des Teils). Über der erwarteten Zeit
+  bleibt er einfach voll (keine Frist). Wim Hof: jede Atemrunde und die Erholung füllen den Ring, das Luftanhalten
+  hat kein Soll und daher keinen Ring. Vor dem Start und beim Anhalten leuchtet der Rahmen gleichmäßig und ruhig.
 - **Farbwelten je Schritt** (`VividPalette`): Kälte eisig Cyan → Blau → Violett, Plank Feuer Orange → Magenta → Gold,
   Atmung Türkis → Grün → Limette, Gebet Morgenrot → Bernstein → Lavendel, Abhaken Minze → Himmelblau; dahinter ein
   langsam ziehendes 4×4-Mesh.

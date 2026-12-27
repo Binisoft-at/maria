@@ -138,6 +138,8 @@ echo "$devices" | while read -r udid size; do
   shoot "44-routine-summary-fact" 4 routine-summary -MariaPage fact-plank
   shoot "45-routine-summary-pulse" 4 routine-summary -MariaPage pulse
   shoot "46-routine-summary-more" 4 routine-summary -MariaPage more
+  # The frame as the step's clock past the goal: the second lap and the record waiting on it.
+  shoot "47-routine-plank-over" 4 routine-plank-over
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
 done
 ls -la "$out"

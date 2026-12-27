@@ -105,7 +105,7 @@ struct WatchScreenshotView: View {
         "session", "session-breath", "session-summary", "session-controls", "routine-start", "routine-plank",
         "routine-wimhof", "routine-prayer", "routine-summary", "prayer-run", "incantation-run", "routine-end-confirm",
         "routine-controls", "routine-sequence", "routine-check", "routine-shower", "routine-shower-final", "routine-done",
-        "routine-undo", "routine-back", "routine-breathing-run", "routine-volume", "routine-wrapup",
+        "routine-undo", "routine-back", "routine-breathing-run", "routine-volume", "routine-wrapup", "routine-plank-over",
     ]
 
     private var morning: WatchRoutineModel {
@@ -179,7 +179,7 @@ struct WatchScreenshotView: View {
             try? await Task.sleep(nanoseconds: 500_000_000)
             NotificationCenter.default.post(name: .mariaDebugAskToEnd, object: nil)
         case "routine-shower", "routine-shower-final", "routine-done", "routine-undo", "routine-back",
-             "routine-breathing-run", "routine-wrapup":
+             "routine-breathing-run", "routine-wrapup", "routine-plank-over":
             let model = morning
             routine = model
             try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -193,6 +193,8 @@ struct WatchScreenshotView: View {
             // Back at the plank after going on: its time paused on the clock, Resume or Restart.
             case "routine-back": model.debugReturn(to: "plank", after: 95)
             case "routine-breathing-run": model.debugJump(to: "breathing", running: true, elapsed: 20)
+            // The plank 30 s past a 3-minute goal: the frame full, the second lap begun, the record ahead on it.
+            case "routine-plank-over": model.debugTimer("plank", goal: 180, left: -30)
             // The last step done by a tap: a few seconds to take it back before the summary.
             default: model.debugWrapUp()
             }

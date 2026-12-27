@@ -2,9 +2,11 @@ import SwiftUI
 import MariaCore
 
 // The routine's stage on the wrist: a slowly moving mesh of colours behind everything, and light around the frame of
-// the display that carries the motion – it reaches further in as the goal comes closer, swells in with every inhale,
-// flares in once a second in the last seconds and sends a band of light inward when a step begins, ends or comes
-// back. Nothing pulses in the middle: the middle belongs to the time.
+// the display that is a clock: it fills clockwise from 12 o'clock as the step's time passes – full when the step
+// reaches what it should take (its goal) or is expected to take (your usual time, else the estimate), see
+// `RoutineTimeRing`. Past a goal a second lap runs; your record waits on the frame as a gold mark. The light still
+// swells with every Wim Hof breath, flares in once a second in the last seconds and sends a band inward when a step
+// begins, ends or comes back. Nothing pulses in the middle: the middle belongs to the time.
 
 /// The colours of one moment of the routine.
 struct RoutineLook {
@@ -106,21 +108,19 @@ struct RoutineLook {
 struct RoutineGlow {
     /// Paused: everything holds still.
     var isFrozen = false
-    /// Waiting (ready, paused, done): thin and slow.
+    /// Waiting (ready, paused, done): thin.
     var isCalm = true
-    /// 0 … 1 towards the goal at the last whole second.
-    var progress: Double = 0
-    /// While it runs: when the progress was 0 and how long 0 → 1 takes (smooth in between).
-    var progressStart: Date?
-    var progressLength: TimeInterval = 0
-    /// A trace along the frame shows the progress.
-    var showsProgress = false
+    /// What the frame measures the step against (nil = nothing to measure: no ring, just the faint frame).
+    var measure: RoutineTimeRing.Measure?
+    /// When the step's clock read 0 (nil while paused – then it stays at `elapsed`).
+    var anchor: Date?
+    var elapsed: TimeInterval = 0
     /// The last `finalSeconds` before this date flare inward once a second (the goal, the end of 3 … 2 … 1).
     var finalUntil: Date?
     var finalSeconds: TimeInterval = 10
     /// Wim Hof: the light reaches in with the inhale and recedes with the exhale.
     var breath: Breath?
-    /// 0 … 1: the plank past its goal – thicker, hotter, faster.
+    /// 0 … 1: the plank past its goal – thicker, hotter.
     var heat: Double = 0
     var flash: WatchRoutineModel.Flash?
 
@@ -130,6 +130,14 @@ struct RoutineGlow {
         /// When the block began (nil while paused – then `frozen` seconds into it).
         let anchor: Date?
         let frozen: TimeInterval
+    }
+
+    /// The ring at `now` (smooth between the whole seconds while it runs).
+    func ring(at now: Date?) -> RoutineTimeRing? {
+        guard let measure else { return nil }
+        var seconds = elapsed
+        if let anchor, let now { seconds = max(0, now.timeIntervalSince(anchor)) }
+        return RoutineTimeRing.at(measure, elapsed: seconds)
     }
 }
 
@@ -192,10 +200,16 @@ struct RoutineStage: View {
 }
 
 /// Draws the frame's light with a few stroked rounded rectangles in a conic gradient – wide and faint inside, narrow
-/// and bright at the edge – instead of a blur.
+/// and bright at the edge – instead of a blur. The part of the frame the step's time has covered shines, the rest stays
+/// faint.
 enum RoutineGlowRenderer {
     /// The display's rounded corners, roughly (the screen itself clips the outside).
     static func cornerRadius(_ size: CGSize) -> CGFloat { min(size.width, size.height) * 0.2 }
+
+    /// The frame's glow layers, from wide and faint inside to narrow and bright at the edge.
+    private static let layers: [(share: Double, opacity: Double)] = [(1, 0.14), (0.68, 0.2), (0.42, 0.3), (0.22, 0.5)]
+    /// How much of the light the part of the frame still to come keeps.
+    private static let trackShare = 0.28
 
     static func draw(_ context: inout GraphicsContext, size: CGSize, glow: RoutineGlow, colors: [Color], now: Date?, quiet: Bool) {
         guard size.width > 20, size.height > 20, let first = colors.first else { return }
@@ -203,14 +217,13 @@ enum RoutineGlowRenderer {
         let unit = Double(min(size.width, size.height))
         let radius = cornerRadius(size)
         let center = CGPoint(x: rect.midX, y: rect.midY)
-        let gradient = Gradient(colors: colors + [first])
+        // The colours run once around the frame from 12 o'clock, standing still: where the light has got to is the time.
+        let shading = GraphicsContext.Shading.conicGradient(Gradient(colors: colors + [first]), center: center,
+                                                             angle: .degrees(-90))
+        let ring = glow.ring(at: now)
 
-        var progress = glow.progress
-        if let start = glow.progressStart, let now, glow.progressLength > 0 {
-            progress = min(1, max(0, now.timeIntervalSince(start) / glow.progressLength))
-        }
         // How far the light reaches in (points).
-        var depth: Double = unit * (glow.isCalm ? 0.07 : 0.085 + 0.08 * progress)
+        var depth: Double = unit * (glow.isCalm ? 0.07 : 0.09)
         if let breath = glow.breath {
             var seconds = breath.frozen
             if let anchor = breath.anchor, let now { seconds = now.timeIntervalSince(anchor) }
@@ -229,28 +242,32 @@ enum RoutineGlowRenderer {
         }
         if quiet { depth *= 0.6 }
         let alpha: Double = quiet ? 0.7 : 1
+        let rimWidth = CGFloat(max(2.5, unit * 0.018))
 
-        // The colours travel around the frame: slowly while waiting, faster while it runs, fast in the fire.
-        let period: Double = glow.heat > 0 ? 6 : glow.isCalm ? 40 : 14
-        var turn: Double = 0
-        if let now { turn = (now.timeIntervalSinceReferenceDate / period).truncatingRemainder(dividingBy: 1) }
-        let shading = GraphicsContext.Shading.conicGradient(gradient, center: center, angle: .radians(turn * 2 * Double.pi))
-
-        let layers: [(share: Double, opacity: Double)] = [(1, 0.14), (0.68, 0.2), (0.42, 0.3), (0.22, 0.5)]
+        // Nothing to measure (ready, a breath hold): the whole frame in its colours, calm. Otherwise the time still to
+        // come keeps a faint glow and the time gone shines.
+        let filled = ring?.fraction ?? 1
+        let track = ring == nil ? 0.55 : trackShare
         for item in layers {
             let width = CGFloat(max(2, depth * item.share))
             var layer = context
-            layer.opacity = item.opacity * alpha
-            layer.stroke(frame(rect, inset: width / 2, radius: radius), with: shading, lineWidth: width)
+            layer.opacity = item.opacity * alpha * track
+            // The same line as the lit part (`trace`), so the two lie exactly on top of each other in the corners.
+            layer.stroke(trace(rect, inset: width / 2, radius: radius), with: shading, lineWidth: width)
+            if ring != nil, filled > 0.001 {
+                var lit = context
+                lit.opacity = item.opacity * alpha
+                lit.stroke(trace(rect, inset: width / 2, radius: radius).trimmedPath(from: 0, to: filled), with: shading,
+                           style: StrokeStyle(lineWidth: width, lineCap: .butt))
+            }
         }
-        let rimWidth = CGFloat(max(2.5, unit * 0.018))
         var rim = context
-        rim.opacity = 0.95 * alpha
-        rim.stroke(frame(rect, inset: rimWidth / 2, radius: radius), with: shading, lineWidth: rimWidth)
-
-        if glow.showsProgress {
-            drawProgress(&context, rect: rect, radius: radius, inset: rimWidth + 3, progress: progress, alpha: alpha)
+        rim.opacity = 0.95 * alpha * (ring == nil ? 0.5 : track)
+        rim.stroke(trace(rect, inset: rimWidth / 2, radius: radius), with: shading, lineWidth: rimWidth)
+        if let ring {
+            drawRing(&context, ring, rect: rect, radius: radius, rimWidth: rimWidth, shading: shading, alpha: alpha)
         }
+
         // Once a second in the last seconds: a band of light moving inward.
         if let beat {
             band(context, rect: rect, radius: radius, travel: CGFloat(unit * 0.3 * beat), width: CGFloat(unit * 0.07 * (1 - beat) + 2),
@@ -267,32 +284,75 @@ enum RoutineGlowRenderer {
         }
     }
 
-    /// Always-On: a thin still frame and the progress, nothing else.
+    /// Always-On: the faint frame and the time gone in its colours, nothing moving.
     static func drawDimmed(_ context: inout GraphicsContext, size: CGSize, glow: RoutineGlow, colors: [Color]) {
         guard size.width > 20, size.height > 20, let first = colors.first else { return }
         let rect = CGRect(origin: .zero, size: size)
         let radius = cornerRadius(size)
         let shading = GraphicsContext.Shading.conicGradient(Gradient(colors: colors + [first]),
-                                                             center: CGPoint(x: rect.midX, y: rect.midY))
+                                                             center: CGPoint(x: rect.midX, y: rect.midY), angle: .degrees(-90))
+        let ring = glow.ring(at: nil)
         var rim = context
-        rim.opacity = 0.45
-        rim.stroke(frame(rect, inset: 1, radius: radius), with: shading, lineWidth: 2)
-        if glow.showsProgress {
-            drawProgress(&context, rect: rect, radius: radius, inset: 5, progress: glow.progress, alpha: 0.6)
+        rim.opacity = ring == nil ? 0.45 : 0.2
+        rim.stroke(trace(rect, inset: 1.5, radius: radius), with: shading, lineWidth: 3)
+        if let ring {
+            drawRing(&context, ring, rect: rect, radius: radius, rimWidth: 3, shading: shading, alpha: 0.6)
         }
     }
 
-    private static func drawProgress(_ context: inout GraphicsContext, rect: CGRect, radius: CGFloat, inset: CGFloat,
-                                     progress: Double, alpha: Double) {
-        let path = trace(rect, inset: inset, radius: radius)
-        var track = context
-        track.opacity = 0.22 * alpha
-        track.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 3, lineCap: .round))
-        guard progress > 0.002 else { return }
-        var bar = context
-        bar.opacity = alpha
-        bar.stroke(path.trimmedPath(from: 0, to: min(1, progress)), with: .color(.white),
-                   style: StrokeStyle(lineWidth: 3, lineCap: .round))
+    /// The time gone along the edge: the first lap bright in the step's colours with a white tip where the time is now,
+    /// the goal as a notch at 12 o'clock, a second lap in white gold past it, the record as a gold dot.
+    private static func drawRing(_ context: inout GraphicsContext, _ ring: RoutineTimeRing, rect: CGRect, radius: CGFloat,
+                                 rimWidth: CGFloat, shading: GraphicsContext.Shading, alpha: Double) {
+        let path = trace(rect, inset: rimWidth / 2, radius: radius)
+        if ring.fraction > 0.001 {
+            var lit = context
+            lit.opacity = alpha
+            lit.stroke(path.trimmedPath(from: 0, to: ring.fraction), with: shading,
+                       style: StrokeStyle(lineWidth: rimWidth + 1, lineCap: .butt))
+        }
+        if ring.isGoal {
+            // The goal: a short white notch across the frame at 12 o'clock.
+            let r = rect.insetBy(dx: rimWidth / 2, dy: rimWidth / 2)
+            var notch = Path()
+            notch.move(to: CGPoint(x: r.midX, y: r.minY - rimWidth))
+            notch.addLine(to: CGPoint(x: r.midX, y: r.minY + rimWidth * 3))
+            var mark = context
+            mark.opacity = 0.9 * alpha
+            mark.stroke(notch, with: .color(.white), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+        if ring.overtime > 0.001 {
+            let lap = trace(rect, inset: rimWidth * 1.6, radius: radius).trimmedPath(from: 0, to: ring.overtime)
+            var hot = context
+            hot.opacity = alpha
+            hot.stroke(lap, with: .linearGradient(Gradient(colors: [.white, .yellow, .orange]),
+                                                  startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY)),
+                       style: StrokeStyle(lineWidth: rimWidth, lineCap: .round))
+        }
+        // A record past the goal appears once the second lap begins.
+        if let mark = ring.mark, !ring.markOnSecondLap || ring.overtime > 0 {
+            let inset = ring.markOnSecondLap ? rimWidth * 1.6 : rimWidth / 2
+            let point = trace(rect, inset: inset, radius: radius).trimmedPath(from: 0, to: max(0.001, mark)).currentPoint
+            if let point {
+                let size = rimWidth * 2.2
+                var gold = context
+                gold.opacity = alpha
+                gold.fill(Path(ellipseIn: CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)),
+                          with: .color(.yellow))
+            }
+        }
+        // Where the time is now: a white tip on the lap that runs.
+        let running = ring.overtime > 0.001 ? ring.overtime : ring.fraction
+        if running > 0.001, running < 0.999 {
+            let inset = ring.overtime > 0.001 ? rimWidth * 1.6 : rimWidth / 2
+            if let point = trace(rect, inset: inset, radius: radius).trimmedPath(from: 0, to: running).currentPoint {
+                let size = rimWidth * 1.8
+                var tip = context
+                tip.opacity = alpha
+                tip.fill(Path(ellipseIn: CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)),
+                         with: .color(.white))
+            }
+        }
     }
 
     private static func band(_ context: GraphicsContext, rect: CGRect, radius: CGFloat, travel: CGFloat, width: CGFloat,

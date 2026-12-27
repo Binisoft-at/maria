@@ -62,6 +62,8 @@ final class WatchRoutineModel: Identifiable {
     let steps: [RoutineStep]
     /// Your records before this run (shown before a step, compared after the routine).
     let bests: RoutineBests
+    /// How long each step usually takes you (median of your last runs on this watch) – what the frame expects.
+    let usual: [String: TimeInterval]
 
     private(set) var index = 0
     private(set) var state: StepState = .ready
@@ -181,7 +183,9 @@ final class WatchRoutineModel: Identifiable {
         self.routine = routine
         self.steps = routine.activeSteps
         self.context = context
-        self.bests = RoutineHistory.bests(for: routine.id)
+        let history = RoutineHistory.load().filter { $0.routineID == routine.id }
+        self.bests = RoutineBests.from(history)
+        self.usual = RoutineTimeRing.usualSeconds(history)
         self.autoBegin = autoBegin
     }
 
@@ -260,6 +264,48 @@ final class WatchRoutineModel: Identifiable {
         guard (mode == .timer || mode == .challenge), state == .running, target > 0, !isOvertime else { return nil }
         return max(0, Int((Double(target) - elapsed).rounded(.up)))
     }
+
+    /// What the frame measures the running step against: its goal (should) – or what it is expected to take: your usual
+    /// time, else the estimate; a prayer or incantation part by part; a Wim Hof block by its length. nil before the
+    /// step runs and while you hold your breath (no goal for that).
+    var timeMeasure: RoutineTimeRing.Measure? {
+        guard let step, state == .running else { return nil }
+        let expected = RoutineTimeRing.Measure.expected(usual[step.id] ?? step.estimatedSeconds)
+        switch mode {
+        case .timer, .challenge:
+            return target > 0 ? .goal(Double(target), record: best) : expected
+        case .check:
+            return expected
+        case .breathing:
+            guard let plan, let block, let length = plan.duration(of: block) else { return nil }
+            return .expected(length)
+        case .prayer:
+            let parts = step.prayer.parts.map(\.seconds)
+            return parts.isEmpty ? expected : .parts(parts, current: partIndex)
+        case .audio:
+            let lengths = audioLengths(step)
+            return lengths.isEmpty ? expected : .parts(lengths, current: audioIndex)
+        }
+    }
+
+    /// The seconds each incantation item takes: a recording its length, an affirmation its reading time and the pause.
+    private func audioLengths(_ step: RoutineStep) -> [TimeInterval] {
+        let gap = max(0, step.affirmations.gap)
+        return audioItems.map { item in
+            switch item {
+            case .file(_, let url):
+                let seconds = step.affirmations.files.first { RoutineAudio.url($0.id) == url }?.seconds ?? 0
+                return seconds > 0 ? seconds : 60
+            case .line(let text):
+                return PrayerText.estimatedSeconds(text) + gap
+            }
+        }
+    }
+
+    /// The seconds the frame counts from: the step's clock – or the block's, in Wim Hof breathing.
+    var ringElapsed: TimeInterval { mode == .breathing ? blockElapsed : elapsed }
+    /// When that clock read 0 (nil while paused or before it runs).
+    var ringAnchor: Date? { mode == .breathing ? blockAnchor : runAnchor }
 
     /// The last ten seconds before the goal: the look turns warm, the frame flares in once a second.
     var isFinalSeconds: Bool { (secondsLeft ?? 99) <= 10 }
