@@ -158,6 +158,8 @@ for appearance in light dark; do
   shoot "53-coach-$appearance" 5 coach
   shoot "54-coach-setup-$appearance" 4 coach-setup
   shoot "55-mind-empty-$appearance" 4 mind-empty
+  # The test notes the floating feedback button opens (made-up entries).
+  shoot "56-test-feedback-$appearance" 4 test-feedback
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

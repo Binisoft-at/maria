@@ -126,6 +126,8 @@ struct SettingsForm: View {
     @AppStorage(Prefs.mixWithOthers) private var mixWithOthers = false
     @AppStorage(Prefs.breathChimes) private var breathChimes = true
     @AppStorage(Prefs.moodCheckIn) private var moodCheckIn = true
+    @AppStorage(TestFeedbackStore.bubbleKey) private var testFeedbackBubble = TestFeedbackStore.isBetaBuild
+    @State private var showsTestFeedback = false
     @AppStorage(Prefs.haptics) private var haptics = true
     @AppStorage(Prefs.countdown) private var countdown = 3
     @AppStorage(Prefs.autoDim) private var autoDim = true
@@ -357,6 +359,16 @@ struct SettingsForm: View {
                 Label("Guide & tutorial", systemImage: "book")
             }
             Button { onboardingDone = false } label: { Label("Show welcome again", systemImage: "sparkles") }
+            Button { showsTestFeedback = true } label: {
+                Label(tr("Test feedback…", "Test-Feedback …"), systemImage: "ladybug")
+            }
+            .sheet(isPresented: $showsTestFeedback) { TestFeedbackView() }
+            #if os(iOS)
+            Toggle(isOn: $testFeedbackBubble) {
+                Label(tr("Feedback button on every screen", "Feedback-Knopf auf jedem Bildschirm"), systemImage: "ladybug.fill")
+            }
+            .onChange(of: testFeedbackBubble) { _, _ in TestFeedbackBubble.refresh() }
+            #endif
             LabeledContent("Version", value: AppConfig.version)
             #if DEBUG
             Button("Initialize iCloud schema (development)") {

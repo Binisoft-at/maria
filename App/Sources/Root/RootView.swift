@@ -222,6 +222,9 @@ struct RootView: View {
     private func startUp() async {
         #if os(iOS)
         WatchBridge.shared.syncRoutine()
+        // The floating test-feedback button (TestFlight and Debug builds, or switched on in Settings › About).
+        TestFeedbackBubble.place = { [app] in app.feedbackPlace }
+        TestFeedbackBubble.refresh()
         #endif
         // Mind's journal, base and weekly checks (device-only files): read once, before a Mind screen needs them.
         MindStore.shared.load()

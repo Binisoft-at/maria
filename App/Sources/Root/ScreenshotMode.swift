@@ -238,6 +238,12 @@ enum ScreenshotMode {
             await MindDemo.prepare(context: context)
             MindDemo.coachEmpty = true
             app.openMind(.coach)
+        case "test-feedback":
+            // The test notes with made-up entries (in memory), opened like the floating button opens them.
+            #if os(iOS)
+            TestFeedbackStore.shared.showDemo()
+            TestFeedbackBubble.present()
+            #endif
         case "mind-empty":
             // Mind before anything is written or checked (the session history stays).
             MindDemo.clear()

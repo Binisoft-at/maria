@@ -55,6 +55,12 @@ struct MariaApp: App {
         #endif
 
         #if os(macOS)
+        // Test notes in a window of their own, beside the app (Help › Test Feedback…).
+        Window(tr("Test Feedback", "Test-Feedback"), id: "test-feedback") {
+            TestFeedbackView()
+        }
+        .defaultSize(width: 600, height: 700)
+
         Settings {
             SettingsView(embedded: true)
                 .environment(app)
@@ -78,6 +84,7 @@ struct MariaApp: App {
 struct MariaCommands: Commands {
     let app: AppModel
     let container: ModelContainer
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -109,6 +116,13 @@ struct MariaCommands: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Maria Guide") { app.present(.guide) }
+            Divider()
+            // A picture of the main window goes into a new test note.
+            Button(tr("Test Feedback…", "Test-Feedback …")) {
+                TestFeedbackStore.shared.startDraft(with: TestFeedbackCapture.screen(), place: app.feedbackPlace)
+                openWindow(id: "test-feedback")
+            }
+            .keyboardShortcut("f", modifiers: [.command, .option])
         }
     }
 }
