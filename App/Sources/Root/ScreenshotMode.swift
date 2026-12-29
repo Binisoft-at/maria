@@ -238,6 +238,12 @@ enum ScreenshotMode {
             await MindDemo.prepare(context: context)
             MindDemo.coachEmpty = true
             app.openMind(.coach)
+        case "today-feedback-button":
+            // Today with the floating feedback button (one note waiting to be exported).
+            #if os(iOS)
+            TestFeedbackStore.shared.showDemo()
+            TestFeedbackBubble.showForScreenshot()
+            #endif
         case "test-feedback":
             // The test notes with made-up entries (in memory), opened like the floating button opens them.
             #if os(iOS)

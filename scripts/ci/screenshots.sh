@@ -160,6 +160,7 @@ for appearance in light dark; do
   shoot "55-mind-empty-$appearance" 4 mind-empty
   # The test notes the floating feedback button opens (made-up entries).
   shoot "56-test-feedback-$appearance" 4 test-feedback
+  shoot "57-feedback-button-$appearance" 4 today-feedback-button
 done
 ls -la "$out"
 echo "===== Maria log (last 3 min, errors and faults) ====="

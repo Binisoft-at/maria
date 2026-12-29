@@ -40,6 +40,13 @@ enum TestFeedbackBubble {
         if !suspended { (window?.rootViewController as? BubbleController)?.updateBadge() }
     }
 
+    #if DEBUG
+    /// Screenshot runs: the button over the screen (never there otherwise in those runs).
+    static func showForScreenshot() {
+        install()
+    }
+    #endif
+
     static func hide() {
         UserDefaults.standard.set(false, forKey: TestFeedbackStore.bubbleKey)
         refresh()
