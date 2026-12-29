@@ -35,8 +35,8 @@ struct TestFeedbackView: View {
         NavigationStack {
             Form {
                 composer
-                collected
                 sending
+                collected
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
