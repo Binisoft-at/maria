@@ -92,10 +92,11 @@ private struct RoutineFireLeaf: View {
     }
 }
 
-/// The edge glow of the current moment, in its own 30 fps timeline: it grows inward with the step's progress,
-/// swells with each breath, flares once a second in the last ten seconds and once more when a step is done; its
-/// colours turn around the frame while the routine runs and stand still while paused. With Reduce Motion it is a
-/// still gradient that still shows the progress (redrawn once a second).
+/// The edge glow of the current moment, in its own 30 fps timeline. It is the step's clock: it fills clockwise from
+/// 12 o'clock towards what the step should take (its goal) or is expected to take (your usual time, else the estimate
+/// – `RoutineRunModel.timeMeasure`), and runs a second lap past a goal. On top it swells with each breath, flares once
+/// a second in the last ten seconds and once more when a step is done. With Reduce Motion it is drawn still and
+/// still shows the time (redrawn once a second).
 struct RoutineGlowLeaf: View {
     let model: RoutineRunModel
     let palette: VividPalette
@@ -116,9 +117,8 @@ struct RoutineGlowLeaf: View {
 
     private func glow(at date: Date, seconds: TimeInterval, smooth: Bool) -> some View {
         let level = Self.level(model, at: date, seconds: seconds, smooth: smooth)
-        // Degrees: a full turn of the colours in about half a minute; frozen while paused, still with Reduce Motion.
-        let phase = reduceMotion ? 0 : model.routineSeconds(at: date) * 12
-        return MariaEdgeGlow(palette: palette, reach: level.reach, intensity: level.intensity, phase: phase,
+        let ring = model.timeMeasure.map { RoutineTimeRing.at($0, elapsed: model.ringSeconds(at: date, smooth: smooth)) }
+        return MariaEdgeGlow(palette: palette, reach: level.reach, intensity: level.intensity, ring: ring,
                              cornerRadius: Self.cornerRadius, layers: Self.layers)
     }
 
@@ -189,7 +189,8 @@ struct RoutineGlowLeaf: View {
                 swell = smooth ? 0.07 * (1 + sin(t * 2 * .pi / 7)) : 0
             }
         }
-        let reach = 0.05 + 0.26 * progress + 0.42 * swell + 0.32 * flare
+        // The time shows as the fill along the frame; a finished step still reaches in a little further.
+        let reach = 0.1 + 0.08 * progress + 0.42 * swell + 0.32 * flare
         return (min(1, reach), intensity)
     }
 

@@ -200,6 +200,8 @@ final class RoutineRunModel: Identifiable {
 
     /// Bests of earlier runs on this device (the plank shows its record while you hold).
     private(set) var records = RoutineBests()
+    /// How long each step usually takes you (median of your last runs on this device) – what the frame expects.
+    private(set) var usual: [String: TimeInterval] = [:]
 
     // Summary
     private(set) var run: RoutineRun?
@@ -270,7 +272,9 @@ final class RoutineRunModel: Identifiable {
         if let first = steps.first {
             chosenTarget = Self.rememberedTarget(for: first)
         }
-        records = RoutineHistory.bests(for: routine.id)
+        let history = RoutineHistory.load().filter { $0.routineID == routine.id }
+        records = RoutineBests.from(history)
+        usual = RoutineTimeRing.usualSeconds(history)
     }
 
     // MARK: Derived
@@ -731,6 +735,67 @@ final class RoutineRunModel: Identifiable {
     private func publishStepClock() {
         let whole = stepNow.rounded(.down)
         if whole != stepElapsed { stepElapsed = whole }
+    }
+
+    // MARK: The frame as the step's clock
+
+    /// What the edge glow measures the running step against: its goal (should) – or what it is expected to take:
+    /// your usual time, else the estimate; a prayer or incantation part by part; a Wim Hof block by its length. nil
+    /// before the step runs and while you hold your breath (no goal for that).
+    var timeMeasure: RoutineTimeRing.Measure? {
+        guard phase == .running, stepState == .running, let step = currentStep, !step.isEmpty else { return nil }
+        let expected = RoutineTimeRing.Measure.expected(usual[step.id] ?? step.estimatedSeconds)
+        switch step.kind {
+        case .timer, .challenge:
+            return .goal(Double(target), record: record(for: step))
+        case .check:
+            return expected
+        case .breathing:
+            guard let length = blockDuration else { return nil }
+            return .expected(length)
+        case .prayer:
+            let parts = step.prayer.parts.map(\.seconds)
+            return parts.isEmpty ? expected : .parts(parts, current: partIndex)
+        case .audio:
+            let lengths = audioLengths(step)
+            guard !lengths.isEmpty else { return expected }
+            return .parts(lengths, current: audioItemIndex(lines: step.affirmations.lines.count, total: lengths.count))
+        }
+    }
+
+    /// The seconds the frame counts at `date`: the step's clock – or the block's, in Wim Hof breathing.
+    func ringSeconds(at date: Date, smooth: Bool) -> TimeInterval {
+        guard currentStep?.kind == .breathing else { return smooth ? stepSeconds(at: date) : stepElapsed }
+        return smooth ? blockSeconds(at: date) : blockElapsed
+    }
+
+    /// Your record for this step (plank, cold shower), 0 without one.
+    private func record(for step: RoutineStep) -> TimeInterval {
+        switch step.effect {
+        case .plank: return records.plank
+        case .cold: return records.cold
+        default: return 0
+        }
+    }
+
+    /// The seconds of each item an incantation plays: recordings their length, affirmations their reading time and
+    /// the pause, in every round.
+    private func audioLengths(_ step: RoutineStep) -> [TimeInterval] {
+        let files = step.affirmations.files.filter { RoutineAudio.exists($0.id) }.map { $0.seconds > 0 ? $0.seconds : 60 }
+        let gap = max(0, step.affirmations.gap)
+        let lines = step.affirmations.lines.map { PrayerText.estimatedSeconds($0) + gap }
+        let rounds = lines.isEmpty ? 0 : max(1, step.affirmations.repeats)
+        return files + Array(repeating: lines, count: rounds).flatMap { $0 }
+    }
+
+    /// Which of those items plays now.
+    private func audioItemIndex(lines: Int, total: Int) -> Int {
+        switch audioStage {
+        case .idle: return 0
+        case .file(let i): return i
+        case .line(let i, let round), .gap(let i, let round, _): return min(total - 1, audioFiles.count + round * lines + i)
+        case .finished: return total - 1
+        }
     }
 
     // MARK: Smooth values for views (read inside a TimelineView)

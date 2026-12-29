@@ -189,57 +189,147 @@ struct VividBackdrop: View {
     }
 }
 
-/// The glow along the screen's edge that carries all motion of a routine step – like light bleeding inward from the
-/// frame: several stacked strokes of turning, many-coloured angular gradients, fading towards the middle.
-/// `reach` says how far it comes in (progress, a breath, the last seconds); `phase` turns its colours (frozen while
-/// paused). No blur: the soft fall-off comes from overlapping strokes.
+/// The glow along the screen's edge that carries all motion of a routine step – light bleeding inward from the
+/// frame, and the step's clock: with a `ring` it fills clockwise from 12 o'clock as the step's time passes (full at
+/// what the step should or is expected to take, see `RoutineTimeRing`), the rest stays faint; past a goal a second lap
+/// runs inside it and the record waits as a gold dot. Without a ring the whole frame glows evenly. `reach` says how
+/// far it comes in (a breath, the last seconds, a step done). The colours stand still: where the light has got to is
+/// the time. No blur: the soft fall-off comes from overlapping strokes.
 struct MariaEdgeGlow: View {
     var palette: VividPalette
     /// 0 … 1: how far inward the glow reaches.
     var reach: Double
     /// 0 … 1: brightness.
     var intensity: Double = 1
-    /// Turns the colours around the frame (degrees).
-    var phase: Double = 0
+    /// The step's time against its goal or expected length (nil: nothing to measure – the whole frame glows).
+    var ring: RoutineTimeRing?
     /// The display's corner radius.
     var cornerRadius: CGFloat = 54
     /// Strokes stacked inward; fewer on small screens.
     var layers: Int = 14
 
+    /// How much of the light the part of the frame still to come keeps.
+    static let trackShare = 0.22
+
     var body: some View {
-        GeometryReader { geo in
-            let unit: CGFloat = min(geo.size.width, geo.size.height)
-            let clamped = CGFloat(max(0, min(1, reach)))
-            let depth: CGFloat = unit * (0.03 + 0.30 * clamped)
-            let count = max(4, layers)
-            let primary = AngularGradient(gradient: Gradient(colors: palette.edge), center: .center, angle: .degrees(phase))
-            let counter = AngularGradient(gradient: Gradient(colors: palette.edgeCounter), center: .center, angle: .degrees(-phase * 0.7 + 40))
-            let level: Double = max(0, min(1, intensity))
-            ZStack {
-                ForEach(0..<count, id: \.self) { i in
-                    let f = CGFloat(i) / CGFloat(count)
-                    let inset: CGFloat = depth * f
-                    // Each stroke overlaps the next two: the fall-off is smooth, not stepped.
-                    let width: CGFloat = depth / CGFloat(count) * 2.6 + 1
-                    let fade: Double = pow(1 - Double(f), 1.8)
-                    RoundedRectangle(cornerRadius: max(2, cornerRadius - inset), style: .continuous)
-                        .strokeBorder(i.isMultiple(of: 2) ? primary : counter, lineWidth: width)
-                        .padding(inset)
-                        .opacity(level * 0.5 * fade)
-                }
-                // The bright rim right at the edge.
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(primary, lineWidth: 2 + 3 * clamped)
-                    .opacity(0.55 + 0.45 * level)
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(.white.opacity(0.35 * level), lineWidth: 1)
-                    .blendMode(.plusLighter)
-            }
-            // One Metal-drawn layer instead of a stack of translucent full-screen layers to composite every frame.
-            .drawingGroup()
+        Canvas { context, size in
+            draw(&context, size: size)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func draw(_ context: inout GraphicsContext, size: CGSize) {
+        guard size.width > 20, size.height > 20 else { return }
+        let rect = CGRect(origin: .zero, size: size)
+        let unit = min(size.width, size.height)
+        let clamped = CGFloat(max(0, min(1, reach)))
+        let depth = unit * (0.03 + 0.30 * clamped)
+        let count = max(4, layers)
+        let level = max(0, min(1, intensity))
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        // Both colour loops start at 12 o'clock and stand still.
+        let primary = GraphicsContext.Shading.conicGradient(Gradient(colors: palette.edge), center: center, angle: .degrees(-90))
+        let counter = GraphicsContext.Shading.conicGradient(Gradient(colors: palette.edgeCounter), center: center, angle: .degrees(-50))
+        let filled = ring.map { max(0, min(1, $0.fraction)) } ?? 1
+        let track = ring == nil ? 1 : Self.trackShare
+
+        for i in 0..<count {
+            let f = CGFloat(i) / CGFloat(count)
+            // Each stroke overlaps the next two: the fall-off is smooth, not stepped.
+            let width = depth / CGFloat(count) * 2.6 + 1
+            let path = Self.trace(rect, inset: depth * f + width / 2, radius: cornerRadius)
+            let fade = pow(1 - Double(f), 1.8)
+            let shading = i.isMultiple(of: 2) ? primary : counter
+            var faint = context
+            faint.opacity = level * 0.5 * fade * track
+            faint.stroke(path, with: shading, lineWidth: width)
+            if ring != nil, filled > 0.001 {
+                var lit = context
+                lit.opacity = level * 0.5 * fade
+                lit.stroke(path.trimmedPath(from: 0, to: filled), with: shading, style: StrokeStyle(lineWidth: width, lineCap: .butt))
+            }
+        }
+        // The bright rim right at the edge.
+        let rimWidth = 2 + 3 * clamped
+        let rim = Self.trace(rect, inset: rimWidth / 2, radius: cornerRadius)
+        var faintRim = context
+        faintRim.opacity = (0.55 + 0.45 * level) * track
+        faintRim.stroke(rim, with: primary, lineWidth: rimWidth)
+        if let ring {
+            drawRing(&context, ring, rect: rect, rim: rim, rimWidth: rimWidth, primary: primary, level: level)
+        } else {
+            var hairline = context
+            hairline.blendMode = .plusLighter
+            hairline.stroke(Self.trace(rect, inset: 0.5, radius: cornerRadius), with: .color(.white.opacity(0.35 * level)), lineWidth: 1)
+        }
+    }
+
+    /// The time gone along the edge: the rim bright in the step's colours up to now with a white tip, the goal as a
+    /// notch at 12 o'clock, a second lap in white gold inside it, the record as a gold dot.
+    private func drawRing(_ context: inout GraphicsContext, _ ring: RoutineTimeRing, rect: CGRect, rim: Path, rimWidth: CGFloat,
+                          primary: GraphicsContext.Shading, level: Double) {
+        let fraction = max(0, min(1, ring.fraction))
+        if fraction > 0.001 {
+            var lit = context
+            lit.opacity = 0.55 + 0.45 * level
+            lit.stroke(rim.trimmedPath(from: 0, to: fraction), with: primary, style: StrokeStyle(lineWidth: rimWidth + 1, lineCap: .butt))
+            var hairline = context
+            hairline.blendMode = .plusLighter
+            hairline.stroke(Self.trace(rect, inset: 0.5, radius: cornerRadius).trimmedPath(from: 0, to: fraction),
+                            with: .color(.white.opacity(0.35 * level)), lineWidth: 1)
+        }
+        let lapInset = rimWidth + 6
+        if ring.isGoal {
+            // The goal: a short white notch across the frame at 12 o'clock.
+            var notch = Path()
+            notch.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            notch.addLine(to: CGPoint(x: rect.midX, y: rect.minY + lapInset + rimWidth * 2))
+            var mark = context
+            mark.opacity = 0.9
+            mark.stroke(notch, with: .color(.white), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+        }
+        let overtime = max(0, min(1, ring.overtime))
+        if overtime > 0.001 {
+            let lap = Self.trace(rect, inset: lapInset, radius: cornerRadius).trimmedPath(from: 0, to: overtime)
+            context.stroke(lap, with: .linearGradient(Gradient(colors: [.white, .yellow, .orange]),
+                                                      startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY)),
+                           style: StrokeStyle(lineWidth: rimWidth + 1, lineCap: .round))
+        }
+        // The record: a gold dot where it lies – one past the goal shows once the second lap has begun.
+        if let mark = ring.mark, !ring.markOnSecondLap || overtime > 0 {
+            let inset = ring.markOnSecondLap ? lapInset : rimWidth / 2
+            if let point = Self.trace(rect, inset: inset, radius: cornerRadius).trimmedPath(from: 0, to: max(0.001, mark)).currentPoint {
+                Self.dot(&context, at: point, size: rimWidth * 2 + 6, color: .yellow)
+            }
+        }
+        // Where the time is now: a white tip on the lap that runs.
+        let running = overtime > 0.001 ? overtime : fraction
+        if running > 0.001, running < 0.999 {
+            let inset = overtime > 0.001 ? lapInset : rimWidth / 2
+            if let point = Self.trace(rect, inset: inset, radius: cornerRadius).trimmedPath(from: 0, to: running).currentPoint {
+                Self.dot(&context, at: point, size: rimWidth * 2 + 4, color: .white)
+            }
+        }
+    }
+
+    private static func dot(_ context: inout GraphicsContext, at point: CGPoint, size: CGFloat, color: Color) {
+        context.fill(Path(ellipseIn: CGRect(x: point.x - size / 2, y: point.y - size / 2, width: size, height: size)), with: .color(color))
+    }
+
+    /// The frame `inset` points inside the edge as one line from 12 o'clock, clockwise – the way the time runs.
+    static func trace(_ rect: CGRect, inset: CGFloat, radius: CGFloat) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        guard r.width > 1, r.height > 1 else { return Path() }
+        let corner = max(0, min(radius - inset, min(r.width, r.height) / 2))
+        var path = Path()
+        path.move(to: CGPoint(x: r.midX, y: r.minY))
+        path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: corner)
+        path.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.maxY), radius: corner)
+        path.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.minY), radius: corner)
+        path.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: corner)
+        path.addLine(to: CGPoint(x: r.midX, y: r.minY))
+        return path
     }
 }
