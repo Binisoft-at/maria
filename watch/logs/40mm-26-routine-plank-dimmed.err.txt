@@ -1,0 +1,18 @@
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+=== AttributeGraph: cycle detected through attribute 35352 ===
+=== AttributeGraph: cycle detected through attribute 31852 ===
+=== AttributeGraph: cycle detected through attribute 31852 ===
+=== AttributeGraph: cycle detected through attribute 48664 ===
+=== AttributeGraph: cycle detected through attribute 48664 ===
+=== AttributeGraph: cycle detected through attribute 48664 ===
+=== AttributeGraph: cycle detected through attribute 48664 ===
+=== AttributeGraph: cycle detected through attribute 47472 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 47472 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
+=== AttributeGraph: cycle detected through attribute 46952 ===
