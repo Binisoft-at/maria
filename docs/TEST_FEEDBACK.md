@@ -1,6 +1,6 @@
 # Test-Feedback
 
-Notizen beim Testen sammeln – mit Bildern – und am Ende alle auf einmal exportieren.
+Notizen beim Testen sammeln – mit Bildern – und am Ende alle auf einmal senden oder exportieren.
 
 ## Wo
 
@@ -23,6 +23,32 @@ Notizen beim Testen sammeln – mit Bildern – und am Ende alle auf einmal expo
 - Nur auf dem Gerät: `Application Support/TestFeedback` (JSON + JPEG, max. 1600 px). Kein SwiftData, kein iCloud,
   nichts auf der Watch.
 
+## Senden ans Test-Postfach
+
+„Ans Test-Postfach senden“ (Knopf unter der Liste, auch im Export-Menü) schickt alle neuen Notizen samt Bildern in
+ein **privates** GitHub-Repository (`MARIA_FEEDBACK_REPO` in `Config/Base.xcconfig`, `App/Sources/Feedback/TestFeedbackInbox.swift`):
+
+- Ein Senden = ein Commit auf dem Zweig `inbox`: `inbox/<Datum-Zeit>-<Gerät>-<4 Zeichen>/feedback.md` + `01-1.jpg` …
+  (genau wie die ZIP-Datei).
+- Danach derselbe Text als Kommentar im offenen Pull Request `inbox → main` dieses Repositorys. Die Entwicklungs-Session
+  folgt diesem Pull Request – der Kommentar kommt dort als Nachricht an, als wäre er im Chat getippt. Folgt gerade
+  keine Session, liegt alles im Repository, bis jemand „Feedback“ sagt.
+- Gesendete Notizen bekommen den Haken. Sind alle schon draußen, sendet der Knopf alle noch einmal.
+- Kein Netz, abgelaufener Schlüssel: Meldung, die Notizen bleiben auf dem Gerät.
+
+Einrichtung (einmal):
+1. Privates Repository `Binisoft-at/maria-feedback` mit Zweig `main` (README), Zweig `inbox` und offenem Pull Request
+   `inbox → main` („Test-Feedback-Postfach“, nie mergen).
+2. Fein abgestufter GitHub-Token (Fine-grained PAT) nur für dieses Repository: *Contents* Lesen/Schreiben,
+   *Pull requests* Lesen/Schreiben.
+3. Den Token als Repository-Secret `FEEDBACK_GITHUB_TOKEN` in `Binisoft-at/maria` speichern. Der nächste
+   TestFlight-Build hat ihn (`scripts/ci/testflight.sh` schreibt ihn als Hex in das git-ignorierte
+   `Config/Feedback.xcconfig`, nie auf die Kommandozeile – die Logs werden als Artefakt hochgeladen).
+
+Ohne Secret (Debug, CI, Screenshots) gibt es den Knopf nicht. Der Token steckt im TestFlight-Build und könnte aus ihm
+gelesen werden – er darf nur dieses eine Postfach. **Vor einem App-Store-Release das Secret löschen** (oder den Token
+widerrufen); die App bietet das Senden ohnehin nur in TestFlight- und Debug-Builds an.
+
 ## Export
 
 - **Als Text kopieren:** eine Nachricht im Chat-Format (`TestFeedbackReport` in MariaCore, getestet) – direkt in den
@@ -32,5 +58,4 @@ Notizen beim Testen sammeln – mit Bildern – und am Ende alle auf einmal expo
 - **Als ZIP-Datei** (Teilen auf dem iPhone, Sichern am Mac): `feedback.md` + Bilder unter genau diesen Namen.
 - Exportierte Notizen bekommen einen Haken; „Exportierte löschen“ räumt sie weg.
 
-Automatisch an den Chat schickt die App noch nichts: das bräuchte einen Empfänger außerhalb des Geräts (siehe
-offene Frage im Bericht) – bis dahin Text kopieren bzw. ZIP teilen.
+Senden und Export schließen sich nicht aus: ohne Netz oder in einem Build ohne Postfach bleibt „Als Text kopieren“.

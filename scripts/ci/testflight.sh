@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Archive + upload to App Store Connect / TestFlight with automatic signing.
 # Usage: scripts/ci/testflight.sh ios|macos
-# Env: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (contents of the .p8, raw or base64), BUILD_NUMBER
+# Env: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (contents of the .p8, raw or base64), BUILD_NUMBER,
+#      FEEDBACK_GITHUB_TOKEN (optional: lets the build send test notes to the inbox, docs/TEST_FEEDBACK.md)
 set -euo pipefail
 platform="${1:?usage: testflight.sh ios|macos}"
 case "$platform" in
@@ -42,6 +43,7 @@ cleanup() {
   security list-keychains -d user -s $original_keychains || true
   security delete-keychain "$keychain" || true
   rm -rf "$work/cert"
+  rm -f Config/Feedback.xcconfig
 }
 trap cleanup EXIT
 
@@ -63,6 +65,16 @@ auth=(-allowProvisioningUpdates
       -authenticationKeyPath "$key_path"
       -authenticationKeyID "$ASC_KEY_ID"
       -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+
+# Test feedback inbox: the token goes in through a git-ignored xcconfig (hex, never on the command line – xcodebuild
+# prints its command line into the archive log, and the logs are uploaded as an artifact).
+if [ -n "${FEEDBACK_GITHUB_TOKEN:-}" ]; then
+  printf 'MARIA_FEEDBACK_TOKEN = %s\n' "$(printf '%s' "$FEEDBACK_GITHUB_TOKEN" | od -An -v -tx1 | tr -d ' \n')" > Config/Feedback.xcconfig
+  echo "Test feedback: this build can send to the inbox."
+else
+  rm -f Config/Feedback.xcconfig
+  echo "Test feedback: no FEEDBACK_GITHUB_TOKEN secret – the build only exports."
+fi
 
 archive="build/$scheme.xcarchive"
 export_dir="build/export-$platform"

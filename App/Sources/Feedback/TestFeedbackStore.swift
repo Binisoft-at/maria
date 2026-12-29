@@ -204,10 +204,49 @@ final class TestFeedbackStore {
 
     var pictureCount: Int { notes.reduce(0) { $0 + $1.images.count } + draftImages.count }
 
-    func markExported() {
+    func markExported(_ ids: Set<UUID>? = nil) {
         let now = Date()
-        for i in notes.indices where notes[i].exportedAt == nil { notes[i].exportedAt = now }
+        for i in notes.indices where notes[i].exportedAt == nil && (ids?.contains(notes[i].id) ?? true) {
+            notes[i].exportedAt = now
+        }
         persist()
+    }
+
+    // MARK: Sending to the test inbox
+
+    /// A send is running (the button shows it and waits).
+    private(set) var isSending = false
+
+    /// This build can send to the test inbox (TestFlight builds with the token; the screenshot shows the button).
+    var canSend: Bool { isDemo || TestFeedbackInbox.isAvailable }
+
+    /// What a send takes: the notes not exported yet – or all of them again when every one went out already.
+    var sendCount: Int {
+        let fresh = newCount + (canSaveDraft ? 1 : 0)
+        return fresh > 0 ? fresh : notes.count
+    }
+
+    /// Sends the notes (text and pictures) to the test inbox and marks them exported.
+    func send() async throws -> TestFeedbackInbox.Sent {
+        guard !isSending else { throw CancellationError() }
+        let all = exportNotes
+        let fresh = all.filter { $0.exportedAt == nil }
+        let ordered = fresh.isEmpty ? all : fresh
+        guard !ordered.isEmpty else { throw CancellationError() }
+        if isDemo { return TestFeedbackInbox.Sent(folder: "inbox/demo", commented: true) }
+        isSending = true
+        defer { isSending = false }
+        let text = TestFeedbackReport.markdown(ordered, device: Self.deviceLine, exportedAt: Date())
+        var pictures: [(name: String, data: Data)] = []
+        for (i, note) in ordered.enumerated() {
+            for (j, name) in note.images.enumerated() {
+                guard let data = try? Data(contentsOf: url(of: name)) else { continue }
+                pictures.append((TestFeedbackReport.imageName(note: i, image: j), data))
+            }
+        }
+        let sent = try await TestFeedbackInbox.send(text: text, pictures: pictures, noteCount: ordered.count)
+        markExported(Set(ordered.map(\.id)))
+        return sent
     }
 
     private var exportFolder: URL {

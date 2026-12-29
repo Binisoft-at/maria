@@ -9,8 +9,9 @@ import UniformTypeIdentifiers
 #endif
 
 /// The list of test notes: write what you noticed (the picture of the screen you came from is already in), add
-/// pictures from Photos or files, collect as many notes as you like – and export them all at once: as text to paste
-/// into the chat, text and pictures through the share sheet, or one zip file.
+/// pictures from Photos or files, collect as many notes as you like – and send them all at once to the test inbox
+/// (TestFlight builds), or export them: as text to paste into the chat, text and pictures through the share sheet,
+/// or one zip file.
 struct TestFeedbackView: View {
     /// Closes the list when it was opened by the floating button (a UIKit sheet); otherwise the environment's dismiss.
     var onClose: (() -> Void)?
@@ -32,6 +33,7 @@ struct TestFeedbackView: View {
             Form {
                 composer
                 collected
+                sending
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
@@ -69,7 +71,7 @@ struct TestFeedbackView: View {
         } message: {
             Text(tr("The notes and their pictures are removed from this device.", "Die Notizen und ihre Bilder werden von diesem Gerät entfernt."))
         }
-        .alert(tr("Export failed", "Export fehlgeschlagen"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert(tr("That didn't work", "Hat nicht geklappt"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
@@ -166,10 +168,62 @@ struct TestFeedbackView: View {
         }
     }
 
+    // MARK: Sending
+
+    /// One button: everything new goes to the test inbox – text and pictures, read from there in the coding chat.
+    @ViewBuilder private var sending: some View {
+        if store.canSend {
+            Section {
+                Button { send() } label: {
+                    HStack(spacing: 8) {
+                        if store.isSending {
+                            ProgressView().controlSize(.small)
+                            Text(tr("Sending…", "Wird gesendet …"))
+                        } else {
+                            Image(systemName: "paperplane.fill")
+                            Text(tr("Send to the test inbox", "Ans Test-Postfach senden") + " · \(store.sendCount)")
+                        }
+                    }
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(store.isSending || (store.notes.isEmpty && !store.canSaveDraft))
+            } footer: {
+                Text(store.newCount == 0 && !store.canSaveDraft && !store.notes.isEmpty
+                     ? tr("Everything went out already – this sends all notes again.",
+                          "Alles ist schon draußen – das sendet alle Notizen noch einmal.")
+                     : tr("Text and pictures go to the private test inbox on GitHub and arrive in the coding chat from there.",
+                          "Text und Bilder gehen ins private Test-Postfach auf GitHub und kommen von dort in den Entwicklungs-Chat."))
+            }
+        }
+    }
+
+    private func send() {
+        writing = false
+        Task {
+            do {
+                let count = store.sendCount
+                _ = try await store.send()
+                show(count == 1 ? tr("Sent ✓", "Gesendet ✓") : tr("\(count) notes sent ✓", "\(count) Notizen gesendet ✓"))
+            } catch is CancellationError {
+                // Nothing to send, or a send is already running.
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
     // MARK: Export
 
     private var exportMenu: some View {
         Menu {
+            if store.canSend {
+                Button { send() } label: {
+                    Label(tr("Send to the test inbox", "Ans Test-Postfach senden"), systemImage: "paperplane")
+                }
+                .disabled(store.isSending)
+                Divider()
+            }
             Button { copyText() } label: {
                 Label(tr("Copy as text", "Als Text kopieren"), systemImage: "doc.on.doc")
             }

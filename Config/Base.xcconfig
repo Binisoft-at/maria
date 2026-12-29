@@ -12,4 +12,11 @@ SHARED_KEYCHAIN_GROUP = $(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).shared
 MARKETING_VERSION = 1.1.0
 CURRENT_PROJECT_VERSION = 1
 
+// Test feedback inbox (docs/TEST_FEEDBACK.md): the private repository the notes are sent to. The token is never here:
+// TestFlight builds get it from the repository secret FEEDBACK_GITHUB_TOKEN – scripts/ci/testflight.sh writes it (hex)
+// into Config/Feedback.xcconfig, which is git-ignored. Without it the app only exports.
+MARIA_FEEDBACK_REPO = Binisoft-at/maria-feedback
+MARIA_FEEDBACK_TOKEN =
+#include? "Feedback.xcconfig"
+
 #include? "Local.xcconfig"

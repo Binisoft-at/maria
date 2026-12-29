@@ -77,6 +77,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          FEEDBACK_GITHUB_TOKEN: ${{ secrets.FEEDBACK_GITHUB_TOKEN }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: scripts/ci/testflight.sh ${{ matrix.platform }}
       - name: Revoke CI certificate if the run was interrupted
