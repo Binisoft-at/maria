@@ -4,55 +4,86 @@ import MariaCore
 import UIKit
 #endif
 
-/// "Send to the test inbox": the collected notes go to a private GitHub repository. One send is one commit on the
-/// branch `inbox` (feedback.md and the pictures in `inbox/<time>-<device>/`), then the text as a comment on the open
-/// pull request of that branch – the coding chat that follows the pull request gets it as a message.
+/// "Send to the test inbox": the collected notes go to the private repository all Binisoft apps share for test notes
+/// (rules: README.md of Binisoft-at/test-notes, version 1).
 ///
-/// Only TestFlight builds carry the token: the repository secret FEEDBACK_GITHUB_TOKEN, written by
-/// scripts/ci/testflight.sh into Config/Feedback.xcconfig (git-ignored) and from there into Info.plist (hex, so the
-/// xcconfig never sees "//"). Debug builds and builds without the secret don't offer sending.
+/// - One send is one commit on the branch `inbox-maria`: `maria/<yyyy-MM-dd-HHmmss>/notes.md`, the pictures and
+///   `log.txt`, then one comment on the open pull request of that branch – the coding chat follows it and gets the
+///   notes as a message. Without that pull request the commit alone is the send.
+/// - Before every send GitHub is asked whether the repository is private; if not, nothing goes out.
+/// - Repository and token are one keychain item for all Binisoft apps (service `at.binisoft.test-notes`, account
+///   `github`, shared group, synchronizable): connected in one app, connected in all; disconnecting works the same.
 enum TestFeedbackInbox {
-    static let branch = "inbox"
+    static let app = "maria"
+    static let branch = "inbox-maria"
+    static let defaultRepository = "Binisoft-at/test-notes"
+    private static let keychainService = "at.binisoft.test-notes"
+    private static let keychainAccount = "github"
 
-    struct Config: Sendable {
-        let repo: String
+    struct Connection: Codable, Sendable {
+        let repository: String
         let token: String
     }
 
-    static var config: Config? {
-        guard TestFeedbackStore.isBetaBuild,
-              let repo = info("MariaFeedbackRepo"), repo.split(separator: "/").count == 2,
-              let hex = info("MariaFeedbackToken"), let token = fromHex(hex), !token.isEmpty else { return nil }
-        return Config(repo: repo, token: token)
+    static var connection: Connection? {
+        guard let json = Keychain.sharedItem(service: keychainService, account: keychainAccount),
+              let value = try? JSONDecoder().decode(Connection.self, from: Data(json.utf8)),
+              value.repository.split(separator: "/").count == 2, !value.token.isEmpty else { return nil }
+        return value
     }
 
-    static var isAvailable: Bool { config != nil }
+    static var isConnected: Bool { connection != nil }
+
+    /// Checks the token against the repository (it has to answer, and to be private) and keeps both for every
+    /// Binisoft app.
+    static func connect(token: String, repository: String = defaultRepository) async throws {
+        let value = Connection(repository: repository.trimmingCharacters(in: .whitespacesAndNewlines),
+                               token: token.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard value.repository.split(separator: "/").count == 2, !value.token.isEmpty else { throw Failure.notConnected }
+        let found = try await GitHubAPI(connection: value).repository()
+        guard found.private else { throw Failure.notPrivate }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let json = String(decoding: try encoder.encode(value), as: UTF8.self)
+        guard Keychain.setSharedItem(json, service: keychainService, account: keychainAccount) else { throw Failure.keychain }
+    }
+
+    /// Forgets repository and token – in every Binisoft app.
+    static func disconnect() {
+        Keychain.deleteSharedItem(service: keychainService, account: keychainAccount)
+    }
 
     struct Sent: Sendable {
-        /// The folder in the repository, e.g. "inbox/2026-12-29-0932-iphone-k3fq".
+        /// The folder in the repository, e.g. "maria/2026-12-29-093212".
         let folder: String
         /// The comment on the pull request went out too (that is what reaches the chat).
         let commented: Bool
     }
 
     enum Failure: LocalizedError {
-        case notConfigured
+        case notConnected
+        case notPrivate
+        case keychain
         case denied
-        case noInbox
+        case notFound
         case server(Int, String)
         case offline(String)
 
         var errorDescription: String? {
             switch self {
-            case .notConfigured:
-                return tr("This build can't send – export the notes as text or a zip file.",
-                          "Dieser Build kann nicht senden – exportiere die Notizen als Text oder ZIP-Datei.")
+            case .notConnected:
+                return tr("The test inbox isn't connected.", "Das Test-Postfach ist nicht verbunden.")
+            case .notPrivate:
+                return tr("GitHub says the repository isn't private – nothing was sent.",
+                          "GitHub sagt, das Repository ist nicht privat – es wurde nichts gesendet.")
+            case .keychain:
+                return tr("The keychain didn't take the token.", "Der Schlüsselbund hat den Token nicht angenommen.")
             case .denied:
-                return tr("GitHub refused the token (expired or without access to the inbox). The notes stay here.",
-                          "GitHub hat den Schlüssel abgelehnt (abgelaufen oder ohne Zugriff aufs Postfach). Die Notizen bleiben hier.")
-            case .noInbox:
-                return tr("The inbox repository or its branch \"inbox\" wasn't found. The notes stay here.",
-                          "Das Postfach-Repository oder sein Zweig „inbox“ wurde nicht gefunden. Die Notizen bleiben hier.")
+                return tr("GitHub refused the token (expired, or without access to the repository). The notes stay here.",
+                          "GitHub hat den Token abgelehnt (abgelaufen oder ohne Zugriff aufs Repository). Die Notizen bleiben hier.")
+            case .notFound:
+                return tr("The token doesn't reach the repository. The notes stay here.",
+                          "Mit diesem Token ist das Repository nicht erreichbar. Die Notizen bleiben hier.")
             case .server(let status, let message):
                 return tr("GitHub answered \(status): \(message). The notes stay here.",
                           "GitHub antwortete \(status): \(message). Die Notizen bleiben hier.")
@@ -61,36 +92,55 @@ enum TestFeedbackInbox {
                           "Keine Verbindung (\(message)). Die Notizen bleiben hier – versuch es später noch einmal.")
             }
         }
+
+        /// For log.txt: a status code or a word, never a text.
+        var logCode: String {
+            switch self {
+            case .notConnected: return "not-connected"
+            case .notPrivate: return "not-private"
+            case .keychain: return "keychain"
+            case .denied: return "401/403"
+            case .notFound: return "404/409"
+            case .server(let status, _): return String(status)
+            case .offline: return "offline"
+            }
+        }
     }
 
-    /// Sends feedback.md (`text`) and the pictures, named as the text names them. A send that crosses another one
-    /// (two devices at the same moment) starts again on top of it once.
+    /// Sends notes.md (`text`), the pictures under the names the text gives them and `log`. A send that crosses
+    /// another one (two devices at the same moment) starts again on top of it once.
     @MainActor
-    static func send(text: String, pictures: [(name: String, data: Data)], noteCount: Int) async throws -> Sent {
-        guard let config else { throw Failure.notConfigured }
-        let api = GitHubAPI(config: config)
+    static func send(text: String, pictures: [(name: String, data: Data)], log: String, noteCount: Int) async throws -> Sent {
+        guard let connection else { throw Failure.notConnected }
+        let api = GitHubAPI(connection: connection)
         #if os(iOS)
         // Leaving the app right after tapping still finishes the send.
-        let background = UIApplication.shared.beginBackgroundTask(withName: "Test feedback", expirationHandler: nil)
+        let background = UIApplication.shared.beginBackgroundTask(withName: "Test notes", expirationHandler: nil)
         defer { UIApplication.shared.endBackgroundTask(background) }
         #endif
 
-        let folder = "inbox/" + folderName()
+        let repository = try await api.repository()
+        guard repository.private else { throw Failure.notPrivate }
+        try await api.ensureBranch(from: repository.defaultBranch)
+
+        let folder = app + "/" + folderName()
+        var entries: [TreeEntry] = []
         let textBlob = try await api.blob(Data(text.utf8))
-        var entries = [TreeEntry(path: folder + "/feedback.md", sha: textBlob)]
+        entries.append(TreeEntry(path: folder + "/notes.md", sha: textBlob))
         for picture in pictures {
             let pictureBlob = try await api.blob(picture.data)
             entries.append(TreeEntry(path: folder + "/" + picture.name, sha: pictureBlob))
         }
-        let message = "Test feedback: \(noteCount) " + (noteCount == 1 ? "note" : "notes")
+        let logBlob = try await api.blob(Data(log.utf8))
+        entries.append(TreeEntry(path: folder + "/log.txt", sha: logBlob))
+        let message = "Maria: \(noteCount) " + (noteCount == 1 ? "note" : "notes")
             + (pictures.isEmpty ? "" : ", \(pictures.count) " + (pictures.count == 1 ? "picture" : "pictures"))
 
-        var commit = ""
         for attempt in 0..<2 {
             let head = try await api.head()
             let base = try await api.treeOf(commit: head)
             let tree = try await api.tree(base: base, entries: entries)
-            commit = try await api.commit(message: message, tree: tree, parent: head)
+            let commit = try await api.commit(message: message, tree: tree, parent: head)
             do {
                 try await api.move(to: commit)
                 break
@@ -101,60 +151,29 @@ enum TestFeedbackInbox {
 
         var commented = false
         if let pull = try? await api.openPullRequest() {
-            let body = comment(text: text, folder: folder, commit: commit, repo: config.repo, pictures: pictures.map(\.name))
-            commented = (try? await api.comment(on: pull, body: body)) != nil
+            commented = (try? await api.comment(on: pull, body: comment(text: text, folder: folder))) != nil
         }
         return Sent(folder: folder, commented: commented)
     }
 
-    /// The comment: the text as written, then the pictures (they show on GitHub for whoever can open the inbox).
-    private static func comment(text: String, folder: String, commit: String, repo: String, pictures: [String]) -> String {
+    /// Version 1: the marker line, the text (60,000 characters at most, an invisible character after every "@" so
+    /// nobody gets called), then the folder.
+    static func comment(text: String, folder: String) -> String {
         let limit = 60_000
-        var body = "**Maria test feedback** · `\(folder)`\n\n"
-        body += text.count > limit
-            ? String(text.prefix(limit)) + "\n\n… (shortened – the whole text is in feedback.md)"
+        var body = text.count > limit
+            ? String(text.prefix(limit)) + "\n\n… (shortened – the whole text is in notes.md)"
             : text
-        if !pictures.isEmpty {
-            body += "\n\n" + pictures.map { name in
-                "![\(name)](https://github.com/\(repo)/blob/\(commit)/\(folder)/\(name)?raw=true)"
-            }.joined(separator: "\n")
-        }
-        return body
+        body = body.replacingOccurrences(of: "@", with: "@\u{200B}")
+        return "<!-- binisoft-test-notes v1 app=\(app) -->\n" + body + "\n\n`\(folder)`"
     }
 
-    /// "2026-12-29-0932-iphone-k3fq": when, which kind of device, four letters so two sends never meet.
+    /// "2026-12-29-093212" (UTC, so every device counts the same way).
     private static func folderName() -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd-HHmm"
-        #if os(iOS)
-        let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-        #else
-        let device = "mac"
-        #endif
-        let letters = Array("abcdefghijkmnpqrstuvwxyz23456789")
-        let suffix = String((0..<4).map { _ in letters.randomElement()! })
-        return "\(formatter.string(from: Date()))-\(device)-\(suffix)"
-    }
-
-    private static func info(_ key: String) -> String? {
-        guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
-              !value.isEmpty, !value.contains("$(") else { return nil }
-        return value.trimmingCharacters(in: .whitespaces)
-    }
-
-    private static func fromHex(_ hex: String) -> String? {
-        let chars = Array(hex.lowercased())
-        guard chars.count.isMultiple(of: 2) else { return nil }
-        var bytes: [UInt8] = []
-        bytes.reserveCapacity(chars.count / 2)
-        var i = 0
-        while i < chars.count {
-            guard let byte = UInt8(String(chars[i...i + 1]), radix: 16) else { return nil }
-            bytes.append(byte)
-            i += 2
-        }
-        return String(bytes: bytes, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd-HHmmss"
+        return formatter.string(from: Date())
     }
 }
 
@@ -167,26 +186,46 @@ private struct TreeEntry: Encodable {
     let sha: String
 }
 
-/// The few calls of the GitHub REST API one send needs (git data: blob, tree, commit, ref; a pull request comment).
+/// The few calls of the GitHub REST API a send needs (repository, git data, a pull request comment).
 private struct GitHubAPI {
-    let config: TestFeedbackInbox.Config
+    let connection: TestFeedbackInbox.Connection
+
+    struct Repository: Decodable {
+        let `private`: Bool
+        let defaultBranch: String
+    }
 
     private struct SHA: Decodable { let sha: String }
     private struct Ref: Decodable { let object: SHA }
     private struct Commit: Decodable { let tree: SHA }
     private struct Pull: Decodable { let number: Int }
-    private struct Message: Decodable { let message: String? }
     private struct Created: Decodable { let id: Int }
+    private struct Message: Decodable { let message: String? }
 
-    func blob(_ data: Data) async throws -> String {
-        struct Body: Encodable { let content: String; let encoding: String }
-        let answer: SHA = try await call("POST", "/git/blobs", Body(content: data.base64EncodedString(), encoding: "base64"))
-        return answer.sha
+    func repository() async throws -> Repository {
+        try await call("GET", "")
+    }
+
+    /// `inbox-maria` from the default branch when it isn't there yet.
+    func ensureBranch(from base: String) async throws {
+        do {
+            _ = try await head()
+        } catch TestFeedbackInbox.Failure.notFound {
+            let start: Ref = try await call("GET", "/git/ref/heads/\(base)")
+            struct Body: Encodable { let ref: String; let sha: String }
+            let _: Ref = try await call("POST", "/git/refs", Body(ref: "refs/heads/\(TestFeedbackInbox.branch)", sha: start.object.sha))
+        }
     }
 
     func head() async throws -> String {
         let ref: Ref = try await call("GET", "/git/ref/heads/\(TestFeedbackInbox.branch)")
         return ref.object.sha
+    }
+
+    func blob(_ data: Data) async throws -> String {
+        struct Body: Encodable { let content: String; let encoding: String }
+        let answer: SHA = try await call("POST", "/git/blobs", Body(content: data.base64EncodedString(), encoding: "base64"))
+        return answer.sha
     }
 
     func treeOf(commit: String) async throws -> String {
@@ -212,7 +251,7 @@ private struct GitHubAPI {
     }
 
     func openPullRequest() async throws -> Int? {
-        let owner = config.repo.split(separator: "/").first.map(String.init) ?? ""
+        let owner = connection.repository.split(separator: "/").first.map(String.init) ?? ""
         let pulls: [Pull] = try await call("GET", "/pulls?state=open&head=\(owner):\(TestFeedbackInbox.branch)")
         return pulls.first?.number
     }
@@ -237,23 +276,25 @@ private struct GitHubAPI {
     }
 
     private func decode<Answer: Decodable>(_ data: Data) throws -> Answer {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
         do {
-            return try JSONDecoder().decode(Answer.self, from: data)
+            return try decoder.decode(Answer.self, from: data)
         } catch {
             throw TestFeedbackInbox.Failure.server(200, "unexpected answer")
         }
     }
 
     private func send(_ method: String, _ path: String, _ body: Data?) async throws -> Data {
-        guard let url = URL(string: "https://api.github.com/repos/\(config.repo)\(path)") else {
-            throw TestFeedbackInbox.Failure.notConfigured
+        guard let url = URL(string: "https://api.github.com/repos/\(connection.repository)\(path)") else {
+            throw TestFeedbackInbox.Failure.notConnected
         }
         var request = URLRequest(url: url, timeoutInterval: 90)
         request.httpMethod = method
-        request.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(connection.token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
-        request.setValue("Maria-TestFeedback", forHTTPHeaderField: "User-Agent")
+        request.setValue("Maria-TestNotes", forHTTPHeaderField: "User-Agent")
         if let body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -272,9 +313,10 @@ private struct GitHubAPI {
         case 401, 403:
             throw TestFeedbackInbox.Failure.denied
         case 404, 409:
-            throw TestFeedbackInbox.Failure.noInbox
+            throw TestFeedbackInbox.Failure.notFound
         default:
-            let message = (try? JSONDecoder().decode(Message.self, from: data))?.message ?? HTTPURLResponse.localizedString(forStatusCode: status)
+            let message = (try? JSONDecoder().decode(Message.self, from: data))?.message
+                ?? HTTPURLResponse.localizedString(forStatusCode: status)
             throw TestFeedbackInbox.Failure.server(status, message)
         }
     }

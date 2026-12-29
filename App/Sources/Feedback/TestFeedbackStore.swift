@@ -42,6 +42,7 @@ final class TestFeedbackStore {
 
     init() {
         load()
+        refreshConnection()
     }
 
     // MARK: Files
@@ -217,8 +218,25 @@ final class TestFeedbackStore {
     /// A send is running (the button shows it and waits).
     private(set) var isSending = false
 
-    /// This build can send to the test inbox (TestFlight builds with the token; the screenshot shows the button).
-    var canSend: Bool { isDemo || TestFeedbackInbox.isAvailable }
+    /// The test inbox is connected – in this app or in any other Binisoft app (one shared keychain item). The
+    /// screenshot shows it connected.
+    private(set) var isConnected = false
+
+    func refreshConnection() {
+        isConnected = isDemo || TestFeedbackInbox.isConnected
+    }
+
+    /// Checks the token with GitHub (the repository has to be private) and keeps it for every Binisoft app.
+    func connect(token: String) async throws {
+        try await TestFeedbackInbox.connect(token: token)
+        refreshConnection()
+    }
+
+    /// Forgets the token – in every Binisoft app.
+    func disconnect() {
+        if !isDemo { TestFeedbackInbox.disconnect() }
+        refreshConnection()
+    }
 
     /// What a send takes: the notes not exported yet – or all of them again when every one went out already.
     var sendCount: Int {
@@ -233,7 +251,7 @@ final class TestFeedbackStore {
         let fresh = all.filter { $0.exportedAt == nil }
         let ordered = fresh.isEmpty ? all : fresh
         guard !ordered.isEmpty else { throw CancellationError() }
-        if isDemo { return TestFeedbackInbox.Sent(folder: "inbox/demo", commented: true) }
+        if isDemo { return TestFeedbackInbox.Sent(folder: "maria/demo", commented: true) }
         isSending = true
         defer { isSending = false }
         let text = TestFeedbackReport.markdown(ordered, device: Self.deviceLine, exportedAt: Date())
@@ -244,9 +262,37 @@ final class TestFeedbackStore {
                 pictures.append((TestFeedbackReport.imageName(note: i, image: j), data))
             }
         }
-        let sent = try await TestFeedbackInbox.send(text: text, pictures: pictures, noteCount: ordered.count)
-        markExported(Set(ordered.map(\.id)))
-        return sent
+        let log = sendLog(notes: ordered.count, pictures: pictures.count)
+        do {
+            let sent = try await TestFeedbackInbox.send(text: text, pictures: pictures, log: log, noteCount: ordered.count)
+            remember("sent notes=\(ordered.count) pictures=\(pictures.count) comment=\(sent.commented ? "yes" : "no")")
+            markExported(Set(ordered.map(\.id)))
+            return sent
+        } catch let failure as TestFeedbackInbox.Failure {
+            remember("failed \(failure.logCode)")
+            if case .denied = failure { refreshConnection() }
+            throw failure
+        }
+    }
+
+    /// The last sends, for log.txt: counts and status codes only – never a text, a value or the token.
+    private static let sendLogKey = "testFeedback.sendLog"
+
+    private func remember(_ line: String) {
+        let stamp = ISO8601DateFormatter().string(from: Date())
+        var lines = UserDefaults.standard.stringArray(forKey: Self.sendLogKey) ?? []
+        lines.append(stamp + " " + line)
+        UserDefaults.standard.set(Array(lines.suffix(20)), forKey: Self.sendLogKey)
+    }
+
+    private func sendLog(notes: Int, pictures: Int) -> String {
+        let earlier = UserDefaults.standard.stringArray(forKey: Self.sendLogKey) ?? []
+        return (["Maria test notes v1",
+                 "build \(AppConfig.version)",
+                 "system \(Self.deviceLine)",
+                 "notes \(notes)",
+                 "pictures \(pictures)",
+                 "earlier sends \(earlier.count)"] + earlier).joined(separator: "\n") + "\n"
     }
 
     private var exportFolder: URL {
@@ -348,6 +394,7 @@ final class TestFeedbackStore {
         ]
         draftText = tr("The watch shows the record dot on the wrong side", "Auf der Uhr sitzt der Rekord-Punkt auf der falschen Seite")
         if let sample, let name = store(sample) { draftImages = [name] }
+        refreshConnection()
     }
 }
 

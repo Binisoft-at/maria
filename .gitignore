@@ -16,7 +16,6 @@ Package.resolved
 
 # Local config & secrets – never commit
 Config/Local.xcconfig
-Config/Feedback.xcconfig
 *.p8
 *.p12
 *.mobileprovision

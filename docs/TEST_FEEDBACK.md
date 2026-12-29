@@ -25,29 +25,27 @@ Notizen beim Testen sammeln – mit Bildern – und am Ende alle auf einmal send
 
 ## Senden ans Test-Postfach
 
-„Ans Test-Postfach senden“ (Knopf unter der Liste, auch im Export-Menü) schickt alle neuen Notizen samt Bildern in
-ein **privates** GitHub-Repository (`MARIA_FEEDBACK_REPO` in `Config/Base.xcconfig`, `App/Sources/Feedback/TestFeedbackInbox.swift`):
+Alle Binisoft-Apps senden ihre Testnotizen in **ein** privates Repository, `Binisoft-at/test-notes`. Die Regeln
+(Version 1) stehen in dessen README; Maria setzt sie in `App/Sources/Feedback/TestFeedbackInbox.swift` um:
 
-- Ein Senden = ein Commit auf dem Zweig `inbox`: `inbox/<Datum-Zeit>-<Gerät>-<4 Zeichen>/feedback.md` + `01-1.jpg` …
-  (genau wie die ZIP-Datei).
-- Danach derselbe Text als Kommentar im offenen Pull Request `inbox → main` dieses Repositorys. Die Entwicklungs-Session
-  folgt diesem Pull Request – der Kommentar kommt dort als Nachricht an, als wäre er im Chat getippt. Folgt gerade
-  keine Session, liegt alles im Repository, bis jemand „Feedback“ sagt.
+- **Verbinden, einmal für alle Apps:** In der Liste „Test-Postfach“ einen fein abgestuften GitHub-Token eingeben (nur
+  für dieses Repository, *Contents* und *Pull requests* mit Lesen und Schreiben). Die App fragt GitHub, ob das
+  Repository privat ist, und legt Repository + Token als **einen** Eintrag in den gemeinsamen Schlüsselbund
+  (Dienst `at.binisoft.test-notes`, Konto `github`, synchronisiert über iCloud). Hat eine andere Binisoft-App schon
+  verbunden, ist Maria sofort verbunden. „Test-Postfach trennen“ trennt alle Apps – die App sagt das vorher.
+- **Senden:** „Ans Test-Postfach senden“ (unter der Liste, auch im Export-Menü) schickt alle neuen Notizen. Vorher
+  fragt die App GitHub, ob das Repository privat ist – sonst geht nichts raus.
+- Ein Senden = ein Commit auf dem Zweig `inbox-maria` (legt die App bei Bedarf von `main` an):
+  `maria/<yyyy-MM-dd-HHmmss>/notes.md`, die Bilder (`01-1.jpg` …, so benannt wie im Text) und `log.txt`.
+- Danach ein Kommentar im offenen Pull Request `inbox-maria → main`: erste Zeile
+  `<!-- binisoft-test-notes v1 app=maria -->`, dann der Text (max. 60 000 Zeichen, nach jedem „@“ ein unsichtbares
+  Zeichen) und der Ordner. Die Entwicklungs-Session folgt diesem Pull Request – der Kommentar kommt dort als
+  Nachricht an. Gibt es den Pull Request (noch) nicht, ist der Commit allein die Sendung.
+- `log.txt` enthält nur Zahlen und Statuscodes (Build, Gerät, Anzahl Notizen/Bilder, die letzten Sendungen mit
+  „sent“/„failed 401/403“ …) – nie einen Text, einen Wert oder den Token.
 - Gesendete Notizen bekommen den Haken. Sind alle schon draußen, sendet der Knopf alle noch einmal.
-- Kein Netz, abgelaufener Schlüssel: Meldung, die Notizen bleiben auf dem Gerät.
-
-Einrichtung (einmal):
-1. Privates Repository `Binisoft-at/maria-feedback` mit Zweig `main` (README), Zweig `inbox` und offenem Pull Request
-   `inbox → main` („Test-Feedback-Postfach“, nie mergen).
-2. Fein abgestufter GitHub-Token (Fine-grained PAT) nur für dieses Repository: *Contents* Lesen/Schreiben,
-   *Pull requests* Lesen/Schreiben.
-3. Den Token als Repository-Secret `FEEDBACK_GITHUB_TOKEN` in `Binisoft-at/maria` speichern. Der nächste
-   TestFlight-Build hat ihn (`scripts/ci/testflight.sh` schreibt ihn als Hex in das git-ignorierte
-   `Config/Feedback.xcconfig`, nie auf die Kommandozeile – die Logs werden als Artefakt hochgeladen).
-
-Ohne Secret (Debug, CI, Screenshots) gibt es den Knopf nicht. Der Token steckt im TestFlight-Build und könnte aus ihm
-gelesen werden – er darf nur dieses eine Postfach. **Vor einem App-Store-Release das Secret löschen** (oder den Token
-widerrufen); die App bietet das Senden ohnehin nur in TestFlight- und Debug-Builds an.
+- Kein Netz, abgelehnter Token: Meldung, die Notizen bleiben auf dem Gerät.
+- Kein Token im Build und keiner im Repository: er liegt nur im Schlüsselbund des Besitzers.
 
 ## Export
 

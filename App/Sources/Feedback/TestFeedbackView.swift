@@ -22,6 +22,9 @@ struct TestFeedbackView: View {
     @State private var confirmation: String?
     @State private var asksDeleteAll = false
     @State private var failure: String?
+    @State private var token = ""
+    @State private var isConnecting = false
+    @State private var asksDisconnect = false
     #if os(iOS)
     @State private var picks: [PhotosPickerItem] = []
     #else
@@ -53,12 +56,16 @@ struct TestFeedbackView: View {
         }
         #if os(iOS)
         .onChange(of: picks) { _, items in add(items) }
-        .onAppear { TestFeedbackBubble.suspend(true) }
+        .onAppear {
+            TestFeedbackBubble.suspend(true)
+            store.refreshConnection()
+        }
         #else
         .fileImporter(isPresented: $importsFiles, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
             add(result)
         }
         .frame(minWidth: 520, idealWidth: 600, minHeight: 560, idealHeight: 700)
+        .onAppear { store.refreshConnection() }
         #endif
         .onDisappear {
             store.closeDraft()
@@ -70,6 +77,15 @@ struct TestFeedbackView: View {
             Button(tr("Delete \(store.notes.count) notes", "\(store.notes.count) Notizen löschen"), role: .destructive) { store.deleteAll() }
         } message: {
             Text(tr("The notes and their pictures are removed from this device.", "Die Notizen und ihre Bilder werden von diesem Gerät entfernt."))
+        }
+        .confirmationDialog(tr("Disconnect the test inbox?", "Test-Postfach trennen?"), isPresented: $asksDisconnect, titleVisibility: .visible) {
+            Button(tr("Disconnect in all apps", "In allen Apps trennen"), role: .destructive) {
+                store.disconnect()
+                show(tr("Disconnected – in all Binisoft apps", "Getrennt – in allen Binisoft-Apps"))
+            }
+        } message: {
+            Text(tr("The token is shared by all Binisoft apps: they all stop sending until it is entered again.",
+                    "Den Token teilen sich alle Binisoft-Apps: alle senden erst wieder, wenn er neu eingegeben ist."))
         }
         .alert(tr("That didn't work", "Hat nicht geklappt"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -171,8 +187,30 @@ struct TestFeedbackView: View {
     // MARK: Sending
 
     /// One button: everything new goes to the test inbox – text and pictures, read from there in the coding chat.
+    /// Not connected yet: the token, once for all Binisoft apps.
     @ViewBuilder private var sending: some View {
-        if store.canSend {
+        if !store.isConnected {
+            Section {
+                SecureField(tr("GitHub token", "GitHub-Token"), text: $token)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                Button { connect() } label: {
+                    HStack(spacing: 8) {
+                        if isConnecting { ProgressView().controlSize(.small) }
+                        Text(tr("Connect", "Verbinden"))
+                    }
+                    .fontWeight(.semibold)
+                }
+                .disabled(isConnecting || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } header: {
+                Text(tr("Test inbox", "Test-Postfach"))
+            } footer: {
+                Text(tr("Once for all Binisoft apps: a fine-grained token for \(TestFeedbackInbox.defaultRepository) only (Contents and Pull requests, read and write). It stays in the shared keychain.",
+                        "Einmal für alle Binisoft-Apps: ein fein abgestufter Token nur für \(TestFeedbackInbox.defaultRepository) (Contents und Pull requests, Lesen und Schreiben). Er liegt im gemeinsamen Schlüsselbund."))
+            }
+        } else {
             Section {
                 Button { send() } label: {
                     HStack(spacing: 8) {
@@ -194,6 +232,25 @@ struct TestFeedbackView: View {
                           "Alles ist schon draußen – das sendet alle Notizen noch einmal.")
                      : tr("Text and pictures go to the private test inbox on GitHub and arrive in the coding chat from there.",
                           "Text und Bilder gehen ins private Test-Postfach auf GitHub und kommen von dort in den Entwicklungs-Chat."))
+            }
+            Section {
+                Button(role: .destructive) { asksDisconnect = true } label: {
+                    Label(tr("Disconnect test inbox…", "Test-Postfach trennen …"), systemImage: "minus.circle")
+                }
+            }
+        }
+    }
+
+    private func connect() {
+        isConnecting = true
+        Task {
+            defer { isConnecting = false }
+            do {
+                try await store.connect(token: token)
+                token = ""
+                show(tr("Connected – for all Binisoft apps", "Verbunden – für alle Binisoft-Apps"))
+            } catch {
+                failure = error.localizedDescription
             }
         }
     }
@@ -217,7 +274,7 @@ struct TestFeedbackView: View {
 
     private var exportMenu: some View {
         Menu {
-            if store.canSend {
+            if store.isConnected {
                 Button { send() } label: {
                     Label(tr("Send to the test inbox", "Ans Test-Postfach senden"), systemImage: "paperplane")
                 }

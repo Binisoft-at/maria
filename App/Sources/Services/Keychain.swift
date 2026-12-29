@@ -81,6 +81,38 @@ enum Keychain {
         delete(account)
     }
 
+    // MARK: One item for every Binisoft app under its own service
+
+    /// An item all Binisoft apps read under their common `service` (e.g. the test-notes inbox, `at.binisoft.test-notes`).
+    /// Without the shared group (unsigned build) it stays in this app.
+    static func sharedItem(service: String, account: String) -> String? {
+        read(itemQuery(service: service, account: account))
+    }
+
+    @discardableResult
+    static func setSharedItem(_ value: String, service: String, account: String) -> Bool {
+        write(value, to: itemQuery(service: service, account: account))
+    }
+
+    /// Removes the item – for every Binisoft app.
+    static func deleteSharedItem(service: String, account: String) {
+        SecItemDelete(itemQuery(service: service, account: account) as CFDictionary)
+    }
+
+    private static func itemQuery(service: String, account: String) -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: kCFBooleanTrue as Any,
+        ]
+        if let sharedGroup { query[kSecAttrAccessGroup as String] = sharedGroup }
+        #if os(macOS)
+        query[kSecUseDataProtectionKeychain as String] = true
+        #endif
+        return query
+    }
+
     // MARK: Queries
 
     private static func read(_ base: [String: Any]) -> String? {
